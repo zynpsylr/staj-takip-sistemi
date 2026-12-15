@@ -24,6 +24,7 @@ class InternshipKind(str, enum.Enum):
 class Status(str, enum.Enum):
     """Başvurunun durumu. Geçişler services/workflow.py içinde tanımlıdır."""
 
+    TASLAK = "taslak"  # öğrenci EK-1'i dolduruyor / imzalatıyor, henüz göndermedi
     HOCA_INCELEMESINDE = "hoca_incelemesinde"
     DUZELTME_ISTENDI = "duzeltme_istendi"
     ONAYLANDI = "onaylandi"
@@ -75,7 +76,8 @@ class Application(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    status: Mapped[Status] = mapped_column(Enum(Status, native_enum=False), default=Status.HOCA_INCELEMESINDE)
+    status: Mapped[Status] = mapped_column(Enum(Status, native_enum=False), default=Status.TASLAK)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
@@ -105,8 +107,15 @@ class Application(Base):
     company_staff_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     company_contact_phone: Mapped[str] = mapped_column(String(30))
     company_field: Mapped[str] = mapped_column(String(255), default="")  # yazılım / donanım faaliyeti
-    supervisor_name: Mapped[str] = mapped_column(String(200), default="")  # sorumlu mühendis
+    company_fax: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    company_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    engineer_info: Mapped[str | None] = mapped_column(String(255), nullable=True)  # mühendis sayısı ve alanı
+    abroad: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
+    # EK-1 "İşveren veya yetkilisinin" bölümü
+    supervisor_name: Mapped[str] = mapped_column(String(200), default="")
     supervisor_title: Mapped[str] = mapped_column(String(200), default="")
+    supervisor_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    supervisor_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
     # Yalnızca ücretli stajda
     tax_no: Mapped[str | None] = mapped_column(String(20), nullable=True)
     tax_office: Mapped[str | None] = mapped_column(String(100), nullable=True)

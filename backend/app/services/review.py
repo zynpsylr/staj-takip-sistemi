@@ -51,7 +51,7 @@ def previous_days(db: Session, app: Application) -> float:
     """Aynı öğrencinin diğer (reddedilmemiş) stajlarının toplam günü."""
     others = db.scalars(select(Application).where(Application.student_id == app.student_id,
                                                   Application.id != app.id)).all()
-    return sum(o.work_days for o in others if o.status != Status.DUZELTME_ISTENDI)
+    return sum(o.work_days for o in others if o.status not in (Status.DUZELTME_ISTENDI, Status.TASLAK))
 
 
 def run_checks(db: Session, app: Application, applied_on: date | None = None) -> None:

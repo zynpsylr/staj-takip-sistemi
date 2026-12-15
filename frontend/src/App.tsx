@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { api, getToken, setToken, type User } from './api'
 import ApplicationDetail from './pages/ApplicationDetail'
-import ApplicationFormPage from './pages/ApplicationForm'
+import ApplicationWizard from './pages/ApplicationWizard'
+import Ek1Print from './pages/Ek1Print'
+import InfoPage from './pages/InfoPage'
 import CalendarPage from './pages/CalendarPage'
 import CommissionHome from './pages/CommissionHome'
 import { Login, Register, Verify } from './pages/Auth'
@@ -48,50 +50,66 @@ export default function App() {
 
   return (
     <AuthContext.Provider value={{ user, refresh, logout }}>
-      <header className="topbar">
-        <Link to="/" className="brand">Staj Takip Sistemi</Link>
-        {user && (
-          <nav>
-            {user.role === 'commission' ? (
-              <>
-                <Link to="/">Başvurular</Link>
-                <Link to="/takvim">Akademik takvim</Link>
-              </>
-            ) : (
-              <>
-                <Link to="/">Stajlarım</Link>
-                <Link to="/basvuru/yeni">Yeni başvuru</Link>
-              </>
-            )}
-            <span className="muted">{user.full_name}</span>
-            <button className="link" onClick={logout}>Çıkış</button>
-          </nav>
-        )}
-      </header>
-      <main>
-        <Routes>
-          <Route path="/giris" element={<Login />} />
-          <Route path="/kayit" element={<Register />} />
-          <Route path="/dogrula" element={<Verify />} />
-          {!user && <Route path="*" element={<Navigate to="/giris" replace />} />}
-          {user?.role === 'student' && (
-            <>
-              <Route path="/" element={<StudentHome />} />
-              <Route path="/basvuru/yeni" element={<ApplicationFormPage />} />
-              <Route path="/basvuru/:id/duzelt" element={<ApplicationFormPage />} />
-              <Route path="/basvuru/:id" element={<ApplicationDetail />} />
-            </>
-          )}
-          {user?.role === 'commission' && (
-            <>
-              <Route path="/" element={<CommissionHome />} />
-              <Route path="/basvuru/:id" element={<ApplicationDetail />} />
-              <Route path="/takvim" element={<CalendarPage />} />
-            </>
-          )}
-          {user && <Route path="*" element={<Navigate to="/" replace />} />}
-        </Routes>
-      </main>
+      <Routes>
+        {/* Yazdırma sayfası menüsüz açılır */}
+        {user?.role === 'student' && <Route path="/yazdir/ek1/:id" element={<Ek1Print />} />}
+        <Route
+          path="*"
+          element={
+            <div className={user ? 'shell' : ''}>
+              {user && (
+                <aside className="sidebar">
+                  <Link to="/" className="brand">Staj Takip Sistemi</Link>
+                  <nav>
+                    {user.role === 'commission' ? (
+                      <>
+                        <NavLink to="/" end>Başvurular</NavLink>
+                        <NavLink to="/takvim">Akademik takvim</NavLink>
+                      </>
+                    ) : (
+                      <>
+                        <NavLink to="/" end>Stajlarım</NavLink>
+                        <NavLink to="/basvuru/yeni">Yeni başvuru</NavLink>
+                      </>
+                    )}
+                    <NavLink to="/bilgi">Staj hakkında</NavLink>
+                  </nav>
+                  <div className="sidebar-foot">
+                    <div>{user.full_name}</div>
+                    <div className="small">{user.role === 'commission' ? 'Staj komisyonu' : user.email}</div>
+                    <button className="link" onClick={logout}>Çıkış</button>
+                  </div>
+                </aside>
+              )}
+              <main>
+                <Routes>
+                  <Route path="/giris" element={<Login />} />
+                  <Route path="/kayit" element={<Register />} />
+                  <Route path="/dogrula" element={<Verify />} />
+                  {!user && <Route path="*" element={<Navigate to="/giris" replace />} />}
+                  {user && <Route path="/bilgi" element={<InfoPage />} />}
+                  {user?.role === 'student' && (
+                    <>
+                      <Route path="/" element={<StudentHome />} />
+                      <Route path="/basvuru/yeni" element={<ApplicationWizard />} />
+                      <Route path="/basvuru/:id/adim" element={<ApplicationWizard />} />
+                      <Route path="/basvuru/:id" element={<ApplicationDetail />} />
+                    </>
+                  )}
+                  {user?.role === 'commission' && (
+                    <>
+                      <Route path="/" element={<CommissionHome />} />
+                      <Route path="/basvuru/:id" element={<ApplicationDetail />} />
+                      <Route path="/takvim" element={<CalendarPage />} />
+                    </>
+                  )}
+                  {user && <Route path="*" element={<Navigate to="/" replace />} />}
+                </Routes>
+              </main>
+            </div>
+          }
+        />
+      </Routes>
     </AuthContext.Provider>
   )
 }

@@ -1,6 +1,7 @@
 export type Role = 'student' | 'commission'
 
 export type Status =
+  | 'taslak'
   | 'hoca_incelemesinde'
   | 'duzeltme_istendi'
   | 'onaylandi'
@@ -13,6 +14,7 @@ export type Status =
   | 'aktarildi'
 
 export const STATUS_LABELS: Record<Status, string> = {
+  taslak: 'Taslak (imza bekleniyor)',
   hoca_incelemesinde: 'Hoca incelemesinde',
   duzeltme_istendi: 'Düzeltme istendi',
   onaylandi: 'Onaylandı',
@@ -69,8 +71,14 @@ export interface ApplicationForm {
   company_staff_count: number | null
   company_contact_phone: string
   company_field: string
+  company_fax: string | null
+  company_email: string | null
+  engineer_info: string | null
+  abroad: boolean | null
   supervisor_name: string
   supervisor_title: string
+  supervisor_email: string | null
+  supervisor_phone: string | null
   tax_no: string | null
   tax_office: string | null
   bank_name: string | null
@@ -83,6 +91,7 @@ export interface Application extends ApplicationForm {
   status_label: string
   end_date: string
   created_at: string
+  submitted_at: string | null
   commission_note: string | null
   checks: Check[] | null
   documents: Doc[]

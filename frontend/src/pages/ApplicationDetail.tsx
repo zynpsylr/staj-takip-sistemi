@@ -50,8 +50,11 @@ export default function ApplicationDetail() {
         {app.status === 'duzeltme_istendi' && (
           <div className="note">
             <strong>Komisyon notu:</strong> {app.commission_note}
-            {!commission && <p><Link className="button" to={`/basvuru/${app.id}/duzelt`}>Düzelt ve yeniden gönder</Link></p>}
+            {!commission && <p><Link className="button" to={`/basvuru/${app.id}/adim`}>Düzelt ve yeniden gönder</Link></p>}
           </div>
+        )}
+        {app.status === 'taslak' && !commission && (
+          <p className="info">Bu başvuru henüz gönderilmedi. <Link to={`/basvuru/${app.id}/adim`}>Tamamla ve gönder</Link></p>
         )}
         {app.status === 'imzali_belge_yuklendi' && !commission && (
           <p className="info">
