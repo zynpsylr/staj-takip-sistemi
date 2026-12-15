@@ -10,7 +10,8 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import CalendarEntry, CalendarKind as K
+from .models import CalendarEntry, CalendarKind as K, Role, User
+from .security import hash_password
 
 ENTRIES = [
     (K.DERS, date(2025, 9, 15), date(2026, 1, 2), "2025-2026 Güz yarıyılı"),
@@ -30,4 +31,23 @@ def seed_calendar(db: Session) -> None:
     if db.scalar(select(CalendarEntry).limit(1)) is not None:
         return
     db.add_all(CalendarEntry(kind=k, start=s, end=e, label=label) for k, s, e, label in ENTRIES)
+    db.commit()
+
+
+DEMO_PASSWORD = "demo1234"
+DEMO_ACCOUNTS = [
+    ("Demo öğrenci", "ogrenci@ogr.balikesir.edu.tr", "Deneme Öğrenci", Role.STUDENT, "202113709001"),
+    ("Demo hoca", "hoca@balikesir.edu.tr", "Staj Komisyonu", Role.COMMISSION, None),
+]
+
+
+def seed_demo_users(db: Session) -> None:
+    """DEMO_MODE açıkken demo hesaplarını doğrulanmış ve şifresi DEMO_PASSWORD olacak şekilde hazırlar."""
+    for _, email, name, role, student_no in DEMO_ACCOUNTS:
+        user = db.scalar(select(User).where(User.email == email))
+        if user is None:
+            user = User(email=email, full_name=name, role=role, student_no=student_no, password_hash="")
+            db.add(user)
+        user.password_hash = hash_password(DEMO_PASSWORD)
+        user.role, user.email_verified, user.verify_token = role, True, None
     db.commit()

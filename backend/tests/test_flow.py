@@ -117,3 +117,22 @@ def test_end_date_endpoint(client):
     student = login(client, "veli@ogr.balikesir.edu.tr")
     r = client.get("/api/calendar/end-date", headers=student, params={"start": "2026-07-13", "days": 20})
     assert r.json() == {"end_date": "2026-08-10", "earliest_summer_start": "2026-07-13"}
+
+
+def test_demo_mode(client, monkeypatch):
+    from app.config import get_settings
+    from app.db import SessionLocal
+    from app.seed import seed_demo_users
+
+    assert client.get("/api/auth/demo").json() == {"enabled": False, "accounts": []}
+    monkeypatch.setattr(get_settings(), "demo_mode", True)
+    with SessionLocal() as db:
+        seed_demo_users(db)
+        seed_demo_users(db)  # ikinci çalıştırma hesapları çoğaltmaz
+    accounts = client.get("/api/auth/demo").json()["accounts"]
+    assert [a["label"] for a in accounts] == ["Demo öğrenci", "Demo hoca"]
+    for a, role in zip(accounts, ["student", "commission"]):
+        r = client.post("/api/auth/login", data={"username": a["email"], "password": a["password"]})
+        assert r.status_code == 200
+        me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"})
+        assert me.json()["role"] == role

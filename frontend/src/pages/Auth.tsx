@@ -7,12 +7,23 @@ export function Login() {
   const { refresh } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState('')
+  const [demo, setDemo] = useState<{ label: string; email: string; password: string }[]>([])
+
+  useEffect(() => {
+    api<{ enabled: boolean; accounts: { label: string; email: string; password: string }[] }>('/api/auth/demo')
+      .then((r) => setDemo(r.accounts))
+      .catch(() => setDemo([]))
+  }, [])
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    setError('')
     const form = new FormData(e.currentTarget)
-    const body = new URLSearchParams({ username: String(form.get('email')), password: String(form.get('password')) })
+    await signIn(String(form.get('email')), String(form.get('password')))
+  }
+
+  async function signIn(email: string, password: string) {
+    setError('')
+    const body = new URLSearchParams({ username: email, password })
     const res = await fetch('/api/auth/login', { method: 'POST', body })
     const data = await res.json()
     if (!res.ok) return setError(data.detail ?? 'Giriş yapılamadı')
@@ -29,6 +40,18 @@ export function Login() {
       {error && <p className="error">{error}</p>}
       <button type="submit">Giriş yap</button>
       <p className="muted">Hesabın yok mu? <Link to="/kayit">Kayıt ol</Link></p>
+      {demo.length > 0 && (
+        <div className="demo">
+          <p className="muted small">Deneme için tek tıkla giriş:</p>
+          <div className="row">
+            {demo.map((a) => (
+              <button key={a.email} type="button" className="secondary" onClick={() => signIn(a.email, a.password)}>
+                {a.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </form>
   )
 }

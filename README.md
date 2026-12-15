@@ -45,6 +45,35 @@ cd frontend && npm install && npm run dev                               # http:/
 e-postalar (doğrulama bağlantısı dahil) `backend/data/outbox/` klasörüne `.eml` olarak yazılır. Kayıttan
 sonra doğrulama bağlantısını oradan açabilirsin.
 
+## Windows
+
+İlk kurulum (PowerShell, proje klasöründe):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r backend\requirements.txt
+cd frontend; npm install; cd ..
+```
+
+Sonra her seferinde `.\baslat.ps1` ile başlat. İki pencere açılır (arka uç ve arayüz) ve tarayıcıda
+http://localhost:5173 açılır; durdurmak için pencereleri kapat. Betik izin vermezse:
+`powershell -ExecutionPolicy Bypass -File .\baslat.ps1`.
+
+Not: PowerShell `npm run dev -- --port 5173` komutundaki `--` kısmını yutar; arayüzü `npx vite --port 5173`
+ile başlat.
+
+## Demo hesapları
+
+`DEMO_MODE=true` ile başlatınca (baslat.ps1 bunu açar) iki doğrulanmış hesap hazırlanır ve giriş
+sayfasında tek tıkla giriş düğmeleri görünür:
+
+| Rol | E-posta | Şifre |
+| --- | --- | --- |
+| Öğrenci | ogrenci@ogr.balikesir.edu.tr | demo1234 |
+| Staj komisyonu | hoca@balikesir.edu.tr | demo1234 |
+
+Gerçek kullanımda `DEMO_MODE` kapalı olmalıdır.
+
 ## Hesaplar ve roller
 
 - **Öğrenci:** `@ogr.balikesir.edu.tr` uzantılı e-postayla kayıt olur, e-postasını doğrular.

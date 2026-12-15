@@ -75,3 +75,4 @@ th { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
 .notes li.unread { font-weight: 600; }
 .weekdays { margin: 8px 0; }
 .dispatch { border-color: var(--accent); }
+.demo { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; }

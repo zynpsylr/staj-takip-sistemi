@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     staff_email_domain: str = "balikesir.edu.tr"
     # Virgülle ayrılmış staj komisyonu e-postaları; bu adreslerle kayıt olan kişi komisyon rolü alır.
     commission_emails: str = ""
+    # Geliştirme/sunum için: açıkken doğrulanmış demo hesapları oluşturulur ve giriş sayfasında
+    # tek tıkla giriş düğmeleri görünür. Gerçek kullanımda kapalı olmalı.
+    demo_mode: bool = False
 
     upload_dir: Path = Path("./data/uploads")
     outbox_dir: Path = Path("./data/outbox")
