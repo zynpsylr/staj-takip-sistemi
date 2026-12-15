@@ -12,7 +12,7 @@ export default function StudentHome() {
     api<Notification[]>('/api/notifications').then(setNotes)
   }, [])
 
-  const totalDays = (apps ?? []).filter((a) => a.status !== 'duzeltme_istendi').reduce((s, a) => s + a.work_days, 0)
+  const totalDays = (apps ?? []).filter((a) => !['duzeltme_istendi', 'taslak'].includes(a.status)).reduce((s, a) => s + a.work_days, 0)
 
   return (
     <div className="grid">
@@ -25,7 +25,7 @@ export default function StudentHome() {
         {apps === null && <p>Yükleniyor…</p>}
         {apps?.length === 0 && <p>Henüz başvurun yok.</p>}
         {apps?.map((a) => (
-          <Link key={a.id} to={`/basvuru/${a.id}`} className="card card-link">
+          <Link key={a.id} to={a.status === 'taslak' ? `/basvuru/${a.id}/adim` : `/basvuru/${a.id}`} className="card card-link">
             <div className="row-between">
               <strong>{a.company_name}</strong>
               <StatusBadge status={a.status} />
@@ -34,6 +34,7 @@ export default function StudentHome() {
               {a.internship_no}. staj · {fmtDate(a.start_date)} – {fmtDate(a.end_date)} · {a.work_days} iş günü
             </p>
             <Stepper status={a.status} />
+            {a.status === 'taslak' && <p className="small"><span className="button secondary">Devam et</span></p>}
             {a.status === 'duzeltme_istendi' && a.commission_note && (
               <p className="note">Komisyon notu: {a.commission_note}</p>
             )}

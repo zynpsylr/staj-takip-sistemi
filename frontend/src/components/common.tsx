@@ -8,6 +8,7 @@ export function StatusBadge({ status }: { status: Status }) {
 
 /** Öğrencinin başvurusunun hangi aşamada olduğunu gösteren adım çubuğu. */
 export function Stepper({ status }: { status: Status }) {
+  if (status === 'taslak') return <p className="small muted">Taslak: başvuru henüz gönderilmedi.</p>
   const idx = status === 'duzeltme_istendi' ? 0 : STEPS.indexOf(status)
   return (
     <ol className="stepper">

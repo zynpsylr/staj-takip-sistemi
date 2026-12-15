@@ -9,6 +9,7 @@ S = Status
 
 # (mevcut durum, yeni durum) -> geçişi yapabilecek rol
 TRANSITIONS: dict[tuple[Status, Status], Role] = {
+    (S.TASLAK, S.HOCA_INCELEMESINDE): Role.STUDENT,  # öğrenci imzalı EK-1'i yükleyip gönderir
     (S.HOCA_INCELEMESINDE, S.ONAYLANDI): Role.COMMISSION,
     (S.HOCA_INCELEMESINDE, S.DUZELTME_ISTENDI): Role.COMMISSION,
     (S.DUZELTME_ISTENDI, S.HOCA_INCELEMESINDE): Role.STUDENT,  # öğrenci düzeltip yeniden gönderir
@@ -25,6 +26,7 @@ TRANSITIONS: dict[tuple[Status, Status], Role] = {
 }
 
 LABELS = {
+    S.TASLAK: "Taslak (imza bekleniyor)",
     S.HOCA_INCELEMESINDE: "Hoca incelemesinde",
     S.DUZELTME_ISTENDI: "Düzeltme istendi",
     S.ONAYLANDI: "Onaylandı",
@@ -72,6 +74,8 @@ def record(db: Session, app: Application, target: Status, actor: User, note: str
     app.status = target
     if target == S.DUZELTME_ISTENDI:
         app.commission_note = note
+    if target == S.TASLAK:
+        return
     message = MESSAGES.get(target, f"Başvurunuzun durumu: {LABELS[target]}")
     if note and target in (S.DUZELTME_ISTENDI, S.DEFTER_DUZELTME_ISTENDI):
         message += f"\nKomisyon notu: {note}"

@@ -46,8 +46,14 @@ class ApplicationIn(BaseModel):
     company_staff_count: int | None = None
     company_contact_phone: str
     company_field: str = ""
+    company_fax: str | None = None
+    company_email: str | None = None
+    engineer_info: str | None = None
+    abroad: bool | None = False
     supervisor_name: str = ""
     supervisor_title: str = ""
+    supervisor_email: str | None = None
+    supervisor_phone: str | None = None
     tax_no: str | None = None
     tax_office: str | None = None
     bank_name: str | None = None
@@ -78,6 +84,7 @@ class ApplicationOut(ApplicationIn):
     status_label: str = ""
     end_date: date
     created_at: datetime
+    submitted_at: datetime | None = None
     commission_note: str | None
     checks: list[dict] | None
     documents: list[DocumentOut] = []

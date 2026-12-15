@@ -137,17 +137,20 @@ def run_rule_checks(app, periods: list[cal.Period], applied_on: date, has_ek2: b
     window = application_window(app.kind.value, applied_on, app.start_date)
     r.append(CheckResult(13, "Başvuru zamanı uygun", WARN if window else OK, " ".join(window)))
 
+    ek3_missing = [name for name, v in [("doğum tarihi", app.birth_date), ("telefon", app.phone),
+                                         ("e-posta", app.email), ("işletme adresi", app.company_address),
+                                         ("personel sayısı", app.company_staff_count),
+                                         ("işletme telefonu", app.company_contact_phone)] if not v]
     if app.paid:
-        r.append(CheckResult(21, "Ücretli stajda EK-2 yüklü", OK if has_ek2 else WARN,
-                             "" if has_ek2 else "Ücret alınacaksa EK-2 formu yüklenmeli."))
         bank_ok = all([app.tax_no, app.tax_office, app.bank_name, app.iban])
-        r.append(CheckResult(22, "EK-3 ücretli staj alanları dolu", OK if bank_ok else WARN,
+        r.append(CheckResult(21, "Ücretli stajda EK-2 bilgileri dolu", OK if bank_ok else WARN,
                              "" if bank_ok else "Vergi no, vergi dairesi, banka ve IBAN gerekli."))
         r.append(CheckResult(23, "IBAN geçerli", OK if valid_iban(app.iban or "") else WARN))
     else:
         r.append(CheckResult(21, "EK-2", OK, "Ücretsiz staj, gerekmez."))
-        r.append(CheckResult(22, "EK-3 alanları dolu", OK))
         r.append(CheckResult(23, "IBAN", OK, "Ücretsiz staj, gerekmez."))
+    r.append(CheckResult(22, "EK-3 alanları dolu", WARN if ek3_missing else OK,
+                         "Eksik: " + ", ".join(ek3_missing) if ek3_missing else ""))
     return r
 
 

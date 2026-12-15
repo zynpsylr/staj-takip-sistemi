@@ -1,5 +1,3 @@
-import json
-
 from openpyxl import load_workbook
 
 from app.services.excel import EK3_COLUMNS
@@ -17,11 +15,14 @@ PDF = ("ek1.pdf", b"%PDF-1.4 test", "application/pdf")
 
 
 def apply(client, headers, **overrides):
-    files = {"ek1": PDF}
-    if overrides.get("paid"):
-        files["ek2"] = ("ek2.pdf", b"%PDF-1.4 ek2", "application/pdf")
-    return client.post("/api/applications", headers=headers,
-                       data={"data": json.dumps({**FORM, **overrides})}, files=files)
+    """Taslak oluştur, imzalı EK-1'i yükle, gönder."""
+    r = client.post("/api/applications", headers=headers, json={**FORM, **overrides})
+    assert r.status_code == 201, r.text
+    app_id = r.json()["id"]
+    assert r.json()["status"] == "taslak"
+    r = client.post(f"/api/applications/{app_id}/ek1", headers=headers, files={"file": PDF})
+    assert r.status_code == 200, r.text
+    return client.post(f"/api/applications/{app_id}/submit", headers=headers)
 
 
 def test_register_requires_school_email(client):
@@ -34,8 +35,14 @@ def test_full_application_flow(client):
     student = login(client, "ayse@ogr.balikesir.edu.tr", name="Ayşe Yılmaz")
     hoca = login(client, "hoca@balikesir.edu.tr", name="Staj Komisyonu")
 
+    # Taslak komisyona görünmez, EK-1 yüklenmeden gönderilemez
+    draft = client.post("/api/applications", headers=student, json=FORM).json()
+    assert client.get("/api/review/applications", headers=hoca).json() == []
+    assert client.post(f"/api/applications/{draft['id']}/submit", headers=student).status_code == 400
+    assert client.delete(f"/api/applications/{draft['id']}", headers=student).status_code == 204
+
     r = apply(client, student)
-    assert r.status_code == 201, r.text
+    assert r.status_code == 200, r.text
     app = r.json()
     assert app["status"] == "hoca_incelemesinde"
     assert app["end_date"] == "2026-08-10"  # 15 Temmuz tatili nedeniyle bir gün kaydı
@@ -57,10 +64,14 @@ def test_full_application_flow(client):
     # Öğrenci bildirimi görür ve yeniden yükler
     notes = client.get("/api/notifications", headers=student).json()
     assert "Kaşe okunmuyor" in notes[0]["message"]
-    r = client.put(f"/api/applications/{app['id']}", headers=student,
-                   data={"data": json.dumps(FORM)}, files={"ek1": ("ek1-v2.pdf", b"%PDF v2", "application/pdf")})
+    assert client.put(f"/api/applications/{app['id']}", headers=student, json=FORM).status_code == 200
+    client.post(f"/api/applications/{app['id']}/ek1", headers=student,
+                files={"file": ("ek1-v2.pdf", b"%PDF v2", "application/pdf")})
+    r = client.post(f"/api/applications/{app['id']}/submit", headers=student)
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "hoca_incelemesinde"
+    # İncelemedeki başvuru değiştirilemez
+    assert client.put(f"/api/applications/{app['id']}", headers=student, json=FORM).status_code == 409
     assert sum(d["active"] for d in r.json()["documents"] if d["kind"] == "ek1") == 1
 
     # Onay
@@ -99,18 +110,18 @@ def test_full_application_flow(client):
                     files={"file": ("imzali.pdf", b"%PDF imzali", "application/pdf")})
     assert r.json()["status"] == "imzali_belge_yuklendi"
     history = [e["to_status"] for e in r.json()["events"]]
-    assert history == ["hoca_incelemesinde", "duzeltme_istendi", "hoca_incelemesinde", "onaylandi",
+    assert history == ["taslak", "hoca_incelemesinde", "duzeltme_istendi", "hoca_incelemesinde", "onaylandi",
                        "buroya_gonderildi", "imzali_belge_yuklendi"]
 
     # Öğrenci başkasının başvurusunu göremez
     assert client.get(f"/api/applications/{app2['id']}", headers=student).status_code == 404
 
 
-def test_paid_requires_ek2(client):
+def test_paid_requires_ek2_info(client):
     student = login(client, "ali@ogr.balikesir.edu.tr")
-    r = client.post("/api/applications", headers=student,
-                    data={"data": json.dumps({**FORM, "paid": True})}, files={"ek1": PDF})
+    r = apply(client, student, paid=True)
     assert r.status_code == 400
+    assert "EK-2" in r.json()["detail"]
 
 
 def test_end_date_endpoint(client):

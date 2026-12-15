@@ -42,6 +42,8 @@ def list_applications(status: Status | None = None, q: str | None = None,
     stmt = select(Application).order_by(Application.updated_at.desc())
     if status:
         stmt = stmt.where(Application.status == status)
+    else:
+        stmt = stmt.where(Application.status != Status.TASLAK)  # taslaklar komisyona görünmez
     if q:
         like = f"%{q}%"
         stmt = stmt.where(Application.full_name.ilike(like) | Application.student_no.ilike(like)

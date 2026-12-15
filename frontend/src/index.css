@@ -14,13 +14,10 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-main { max-width: 1180px; margin: 0 auto; padding: 24px; }
+main { max-width: 1180px; margin: 0 auto; padding: 24px; width: 100%; }
 h1 { font-size: 1.5rem; margin: 0 0 12px; }
 h2 { font-size: 1.1rem; margin: 20px 0 8px; }
 a { color: var(--accent); }
-.topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; background: #12284a; }
-.topbar a, .topbar .link, .topbar .muted { color: #fff; }
-.topbar nav { display: flex; gap: 16px; align-items: center; }
 .brand { font-weight: 700; text-decoration: none; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 12px; }
 .card-link { display: block; color: inherit; text-decoration: none; }
@@ -76,3 +73,65 @@ th { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
 .weekdays { margin: 8px 0; }
 .dispatch { border-color: var(--accent); }
 .demo { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; }
+
+/* Kenar menü */
+.shell { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+.sidebar { align-self: start; background: #12284a; color: #fff; display: flex; flex-direction: column; padding: 20px 14px; position: sticky; top: 0; height: 100vh; }
+.sidebar .brand { color: #fff; font-size: 1.05rem; margin: 0 8px 24px; }
+.sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+.sidebar nav a { color: #d6e0f0; text-decoration: none; padding: 9px 10px; border-radius: 6px; }
+.sidebar nav a:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.sidebar nav a.active { background: #fff; color: #12284a; font-weight: 600; }
+.sidebar-foot { margin-top: auto; padding: 12px 8px 0; border-top: 1px solid rgba(255,255,255,0.15); }
+.sidebar-foot .small { color: #b7c4da; word-break: break-all; margin: 2px 0 8px; }
+.sidebar-foot .link { color: #fff; }
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; }
+  .sidebar { position: static; height: auto; }
+}
+
+/* Başvuru sihirbazı */
+.wizard { max-width: 960px; }
+.info-box ol { margin: 0 0 8px; padding-left: 20px; line-height: 1.7; }
+.info-box h2 { margin-top: 0; }
+.doc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.doc-card { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.doc-card:hover:not(:disabled) { border-color: var(--accent); }
+.doc-card.open { border-color: var(--accent); box-shadow: 0 0 0 2px #d4e2fa; }
+.pill { font-size: 0.75rem; padding: 3px 8px; border-radius: 999px; background: #eef1f6; color: var(--muted); }
+.pill-ok { background: #e8f6ee; color: var(--ok); }
+.pill-wait { background: #fff1e6; color: var(--warn); }
+.sign-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line); }
+@media (max-width: 700px) { .sign-steps { grid-template-columns: 1fr; } }
+h3 { margin: 0 0 6px; }
+.info-page { max-width: 900px; }
+.info-page ul, .info-page ol { line-height: 1.7; padding-left: 20px; }
+.info-page h2 { margin-top: 0; }
+
+/* EK-1 yazdırma */
+.print-page { background: #e9ecf1; min-height: 100vh; padding: 16px 0 32px; }
+.print-bar { max-width: 210mm; margin: 0 auto 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ek1 { width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; padding: 12mm 12mm; font-family: 'Times New Roman', serif; font-size: 10pt; color: #000; }
+.ek1 table { border-collapse: collapse; width: 100%; background: #fff; }
+.ek1 td, .ek1 th { border: 1px solid #000; padding: 3px 5px; font-size: 9.5pt; color: #000; }
+.ek1 th { font-weight: 600; width: 22%; }
+.ek1-head td { font-size: 8.5pt; }
+.ek1-title { text-align: center; width: 62%; font-size: 10pt !important; line-height: 1.5; }
+.ek1-no { text-align: right; font-weight: 700; margin: 6px 0 2px; }
+.ek1 h4 { text-align: center; margin: 4px 0; }
+.ek1-intro { text-align: justify; margin: 0 0 6px; text-indent: 2em; }
+.ek1-grid th.sec { text-align: center; background: #f0f0f0; width: auto; }
+.ek1-grid .tiny { font-size: 7pt; font-weight: 400; }
+.ek1-grid td.sign { height: 70px; }
+.ek1-approve { margin-top: 6px; }
+.ek1-approve td { width: 50%; vertical-align: top; }
+.ek1-approve p { text-align: justify; font-size: 8.5pt; margin: 4px 0; }
+.sign-line { display: flex; justify-content: space-between; margin-top: 18px; padding-right: 30%; }
+.ek1-notes p { font-size: 8pt; margin: 3px 0; text-align: justify; }
+@media print {
+  @page { size: A4; margin: 0; }
+  .no-print { display: none !important; }
+  .print-page { background: #fff; padding: 0; }
+  .ek1 { margin: 0; box-shadow: none; }
+}
+.badge-taslak { background: #f2f4f7; color: var(--muted); border: 1px dashed #c8ccd4; }
