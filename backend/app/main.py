@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
 from .db import Base, SessionLocal, engine
 from .routers import applications, auth, commission
-from .seed import seed_calendar
+from .seed import seed_calendar, seed_demo_users
 
 
 @asynccontextmanager
@@ -18,6 +18,8 @@ async def lifespan(_: FastAPI):
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         seed_calendar(db)
+        if s.demo_mode:
+            seed_demo_users(db)
     yield
 
 

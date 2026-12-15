@@ -10,6 +10,7 @@ from ..db import get_db
 from ..models import Role, User
 from ..schemas import RegisterIn, TokenOut, UserOut
 from ..security import create_token, current_user, hash_password, verify_password
+from ..seed import DEMO_ACCOUNTS, DEMO_PASSWORD
 from ..services.mail import send_mail
 
 router = APIRouter(prefix="/api/auth", tags=["giriş"])
@@ -62,3 +63,12 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(current_user)):
     return user
+
+
+@router.get("/demo")
+def demo_accounts():
+    """Giriş sayfasındaki tek tıkla giriş düğmeleri için demo hesapları (yalnızca DEMO_MODE açıkken)."""
+    if not get_settings().demo_mode:
+        return {"enabled": False, "accounts": []}
+    return {"enabled": True, "accounts": [{"label": label, "email": email, "password": DEMO_PASSWORD}
+                                          for label, email, *_ in DEMO_ACCOUNTS]}
