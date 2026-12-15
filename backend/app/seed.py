@@ -7,30 +7,64 @@ Sabit resmi tatiller (1 Ocak, 23 Nisan, ...) services/calendar.py içinde her y�
 
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .models import CalendarEntry, CalendarKind as K, Role, User
 from .security import hash_password
 
+# Kaynak: oidb.balikesir.edu.tr/akademik-takvim, Mühendislik Fakültesinin bulunduğu
+# bölüm (2025-2026: 29.08.2025 Senato kararıyla güncellenen takvim; 2026-2027: EK-2).
+# Dini bayramlar Diyanet takvimine göredir.
 ENTRIES = [
-    (K.DERS, date(2025, 9, 15), date(2026, 1, 2), "2025-2026 Güz yarıyılı"),
-    (K.SINAV, date(2026, 1, 5), date(2026, 1, 16), "Güz yarıyıl sonu sınavları"),
-    (K.SINAV, date(2026, 1, 26), date(2026, 2, 1), "Güz bütünleme sınavları"),
-    (K.DERS, date(2026, 2, 9), date(2026, 6, 9), "2025-2026 Bahar yarıyılı"),
-    (K.SINAV, date(2026, 6, 10), date(2026, 6, 23), "Bahar yarıyıl sonu sınavları"),
-    (K.SINAV, date(2026, 7, 1), date(2026, 7, 7), "Bahar bütünleme sınavları"),
+    # 2025-2026
+    (K.DERS, date(2025, 9, 22), date(2026, 1, 9), "2025-2026 Güz yarıyılı"),
+    (K.SINAV, date(2025, 11, 10), date(2025, 11, 18), "2025-2026 Güz ara sınav haftası"),
+    (K.SINAV, date(2026, 1, 12), date(2026, 1, 23), "2025-2026 Güz yarıyıl sonu sınavları"),
+    (K.SINAV, date(2026, 2, 2), date(2026, 2, 6), "2025-2026 Güz bütünleme sınavları"),
+    (K.DERS, date(2026, 2, 16), date(2026, 6, 16), "2025-2026 Bahar yarıyılı"),
+    (K.SINAV, date(2026, 4, 6), date(2026, 4, 14), "2025-2026 Bahar ara sınav haftası"),
+    (K.SINAV, date(2026, 6, 17), date(2026, 6, 30), "2025-2026 Bahar yarıyıl sonu sınavları"),
+    (K.SINAV, date(2026, 7, 8), date(2026, 7, 14), "2025-2026 Bahar bütünleme sınavları"),
     (K.ARIFE, date(2026, 3, 19), date(2026, 3, 19), "Ramazan Bayramı arifesi"),
     (K.TATIL, date(2026, 3, 20), date(2026, 3, 22), "Ramazan Bayramı"),
     (K.ARIFE, date(2026, 5, 26), date(2026, 5, 26), "Kurban Bayramı arifesi"),
     (K.TATIL, date(2026, 5, 27), date(2026, 5, 30), "Kurban Bayramı"),
+    # 2026-2027
+    (K.DERS, date(2026, 9, 14), date(2027, 1, 3), "2026-2027 Güz yarıyılı"),
+    (K.SINAV, date(2026, 10, 31), date(2026, 11, 8), "2026-2027 Güz ara sınav haftası"),
+    (K.SINAV, date(2027, 1, 4), date(2027, 1, 15), "2026-2027 Güz yarıyıl sonu sınavları"),
+    (K.SINAV, date(2027, 1, 25), date(2027, 1, 29), "2026-2027 Güz bütünleme sınavları"),
+    (K.DERS, date(2027, 2, 8), date(2027, 6, 9), "2026-2027 Bahar yarıyılı"),
+    (K.SINAV, date(2027, 4, 5), date(2027, 4, 13), "2026-2027 Bahar ara sınav haftası"),
+    (K.SINAV, date(2027, 6, 10), date(2027, 6, 18), "2026-2027 Bahar yarıyıl sonu sınavları"),
+    (K.SINAV, date(2027, 6, 28), date(2027, 7, 2), "2026-2027 Bahar bütünleme sınavları"),
+    (K.ARIFE, date(2027, 3, 8), date(2027, 3, 8), "Ramazan Bayramı arifesi"),
+    (K.TATIL, date(2027, 3, 9), date(2027, 3, 11), "Ramazan Bayramı"),
+    (K.ARIFE, date(2027, 5, 15), date(2027, 5, 15), "Kurban Bayramı arifesi"),
+    (K.TATIL, date(2027, 5, 16), date(2027, 5, 19), "Kurban Bayramı"),
+]
+
+# İlk sürümde yanlış girilmiş tarihler: varsa veritabanından silinir.
+STALE = [
+    (K.DERS, date(2025, 9, 15), date(2026, 1, 2)),
+    (K.SINAV, date(2026, 1, 5), date(2026, 1, 16)),
+    (K.SINAV, date(2026, 1, 26), date(2026, 2, 1)),
+    (K.DERS, date(2026, 2, 9), date(2026, 6, 9)),
+    (K.SINAV, date(2026, 6, 10), date(2026, 6, 23)),
+    (K.SINAV, date(2026, 7, 1), date(2026, 7, 7)),
 ]
 
 
 def seed_calendar(db: Session) -> None:
-    if db.scalar(select(CalendarEntry).limit(1)) is not None:
-        return
-    db.add_all(CalendarEntry(kind=k, start=s, end=e, label=label) for k, s, e, label in ENTRIES)
+    """Resmi takvimdeki kayıtlardan eksik olanları ekler, eski hatalı kayıtları siler.
+    Komisyonun elle eklediği kayıtlara dokunmaz."""
+    for kind, start, end in STALE:
+        db.execute(delete(CalendarEntry).where(
+            CalendarEntry.kind == kind, CalendarEntry.start == start, CalendarEntry.end == end))
+    existing = {(e.kind, e.start, e.end) for e in db.scalars(select(CalendarEntry))}
+    db.add_all(CalendarEntry(kind=k, start=s, end=e, label=label)
+               for k, s, e, label in ENTRIES if (k, s, e) not in existing)
     db.commit()
 
 

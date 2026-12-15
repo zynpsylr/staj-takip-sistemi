@@ -26,7 +26,6 @@ export default function Ek1Print() {
   }, [id])
 
   if (!app) return <p className="center">Yükleniyor…</p>
-  const yaz = app.kind === 'yaz'
 
   return (
     <div className="print-page">
@@ -34,6 +33,15 @@ export default function Ek1Print() {
         <span>Formu kontrol et, sonra 2 nüsha yazdır. İmza ve kaşe alanlarını boş bırak.</span>
         <button onClick={() => window.print()}>Yazdır / PDF olarak kaydet</button>
       </div>
+      <Ek1Sheet app={app} previous={previous} />
+    </div>
+  )
+}
+
+/** EK-1 formunun kendisi; hem yazdırma sayfasında hem hocanın belge görüntüleyicisinde kullanılır. */
+export function Ek1Sheet({ app, previous }: { app: Application; previous: string }) {
+  const yaz = app.kind === 'yaz'
+  return (
       <article className="ek1">
         <table className="ek1-head">
           <tbody>
@@ -128,6 +136,5 @@ export default function Ek1Print() {
           <p>3- Bilgisayar ortamında 2 nüsha doldurulacaktır. Her staj türü için ayrı ayrı düzenlenecektir.</p>
         </div>
       </article>
-    </div>
   )
 }

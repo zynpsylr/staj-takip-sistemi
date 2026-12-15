@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api, getToken, type Application } from '../api'
-import { ChecksList, DocumentList, History, StatusBadge, Stepper, Summary } from '../components/common'
+import { AiNotice, DocumentViewer, History, StatusBadge, Stepper, Summary } from '../components/common'
+import { Ek1Sheet } from './Ek1Print'
 
 export default function ApplicationDetail() {
   const { id } = useParams()
@@ -47,6 +48,7 @@ export default function ApplicationDetail() {
           <StatusBadge status={app.status} />
         </div>
         <Stepper status={app.status} />
+        {commission && app.checks && <AiNotice checks={app.checks} />}
         {app.status === 'duzeltme_istendi' && (
           <div className="note">
             <strong>Komisyon notu:</strong> {app.commission_note}
@@ -66,14 +68,10 @@ export default function ApplicationDetail() {
         <h2>Bilgiler</h2>
         <Summary app={app} />
         <h2>Belgeler</h2>
-        <DocumentList docs={app.documents} />
-
-        {commission && app.checks && (
-          <>
-            <h2>Ön kontrol (24 madde)</h2>
-            <ChecksList checks={app.checks} />
-          </>
-        )}
+        <DocumentViewer
+          docs={app.documents}
+          extra={[{ key: 'ek1-form', label: 'EK-1 formu (girilen bilgiler)', render: () => <Ek1Sheet app={app} previous="—" /> }]}
+        />
       </section>
 
       <aside>

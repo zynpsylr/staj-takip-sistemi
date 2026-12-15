@@ -6,7 +6,7 @@ from conftest import OUTBOX, login
 FORM = {
     "full_name": "Ayşe Yılmaz", "tc_no": "10000000146", "student_no": "202113709001",
     "phone": "05321234567", "birth_date": "2003-04-05", "email": "ayse@ogr.balikesir.edu.tr",
-    "internship_no": 1, "kind": "yaz", "start_date": "2026-07-13", "work_days": 20,
+    "internship_no": 1, "kind": "yaz", "start_date": "2026-07-20", "work_days": 20,
     "company_name": "Örnek Yazılım A.Ş.", "company_address": "Balıkesir", "company_staff_count": 40,
     "company_contact_phone": "02661234567", "company_field": "Yazılım geliştirme",
     "supervisor_name": "Ali Veli", "supervisor_title": "Bilgisayar Mühendisi",
@@ -45,7 +45,7 @@ def test_full_application_flow(client):
     assert r.status_code == 200, r.text
     app = r.json()
     assert app["status"] == "hoca_incelemesinde"
-    assert app["end_date"] == "2026-08-10"  # 15 Temmuz tatili nedeniyle bir gün kaydı
+    assert app["end_date"] == "2026-08-14"  # 15 Temmuz tatili nedeniyle bir gün kaydı
     checks = {c["no"]: c for c in app["checks"]}
     assert len(checks) == 24
     assert checks[9]["result"] == "ok"
@@ -126,8 +126,8 @@ def test_paid_requires_ek2_info(client):
 
 def test_end_date_endpoint(client):
     student = login(client, "veli@ogr.balikesir.edu.tr")
-    r = client.get("/api/calendar/end-date", headers=student, params={"start": "2026-07-13", "days": 20})
-    assert r.json() == {"end_date": "2026-08-10", "earliest_summer_start": "2026-07-13"}
+    r = client.get("/api/calendar/end-date", headers=student, params={"start": "2026-07-20", "days": 20})
+    assert r.json() == {"end_date": "2026-08-14", "earliest_summer_start": "2026-07-20"}
 
 
 def test_demo_mode(client, monkeypatch):

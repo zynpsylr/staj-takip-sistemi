@@ -1,4 +1,5 @@
-import { STATUS_LABELS, download, fmtDate, fmtDateTime, type Application, type Check, type Doc, type Status } from '../api'
+import { useEffect, useState, type ReactNode } from 'react'
+import { STATUS_LABELS, download, getToken, fmtDate, fmtDateTime, type Application, type Check, type Doc, type Status } from '../api'
 
 const STEPS: Status[] = ['hoca_incelemesinde', 'onaylandi', 'buroya_gonderildi', 'imzali_belge_yuklendi']
 
@@ -21,31 +22,22 @@ export function Stepper({ status }: { status: Status }) {
   )
 }
 
-const RESULT_TEXT = { ok: 'Uygun', uyari: 'Uyarı', bilinmiyor: 'Bakılmalı' }
-
-export function ChecksList({ checks }: { checks: Check[] }) {
-  const warnings = checks.filter((c) => c.result === 'uyari').length
-  const unknown = checks.filter((c) => c.result === 'bilinmiyor').length
+/**
+ * Ön kontrolün hocaya gösterilen kısa özeti: uzun tablo yerine tek uyarı.
+ * Kontroller yalnızca uyarıdır; başvuruyu reddetmez ya da geri göndermez.
+ */
+export function AiNotice({ checks }: { checks: Check[] }) {
+  const warnings = checks.filter((c) => c.result === 'uyari')
+  if (!warnings.length)
+    return <div className="ai-notice ai-ok">Yapay zekâ başvuruyu inceledi, herhangi bir sorun bulmadı.</div>
   return (
-    <div>
-      <p className="muted">
-        {warnings} uyarı, {unknown} madde elle bakılmalı. Kontroller yalnızca uyarıdır; karar komisyonundur.
-      </p>
-      <table className="checks">
-        <tbody>
-          {checks.map((c) => (
-            <tr key={c.no} className={`check-${c.result}`}>
-              <td>{c.no}</td>
-              <td>
-                {c.title}
-                {c.message && <div className="muted small">{c.message}</div>}
-              </td>
-              <td className="small">{c.source === 'yz' ? 'YZ' : 'Kural'}</td>
-              <td className="result">{RESULT_TEXT[c.result]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="ai-notice ai-warn">
+      <strong>Yapay zekâ başvuruyu inceledi: {warnings.length} konuda eksik olabilir, kontrol etmen gerekiyor.</strong>
+      <ul>
+        {warnings.map((c) => (
+          <li key={c.no}>{c.message || c.title}</li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -58,20 +50,64 @@ const DOC_LABELS: Record<Doc['kind'], string> = {
   sicil: 'Staj sicil fişi',
 }
 
-export function DocumentList({ docs }: { docs: Doc[] }) {
+/** Belgeleri indirmeden sayfanın içinde gösterir. `extra` ile sistemde üretilen belgeler (ör. EK-1) eklenir. */
+export function DocumentViewer({ docs, extra = [] }: { docs: Doc[]; extra?: { key: string; label: string; render: () => ReactNode }[] }) {
   const active = docs.filter((d) => d.active)
-  if (!active.length) return <p className="muted">Belge yok.</p>
+  const [sel, setSel] = useState<string | null>(null)
+  const [url, setUrl] = useState<{ src: string; type: string } | null>(null)
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    setUrl(null)
+    setErr('')
+    const doc = active.find((d) => `doc-${d.id}` === sel)
+    if (!doc) return
+    let src = ''
+    fetch(`/api/documents/${doc.id}`, { headers: { Authorization: `Bearer ${getToken()}` } })
+      .then((r) => (r.ok ? r.blob() : Promise.reject()))
+      .then((b) => {
+        src = URL.createObjectURL(b)
+        setUrl({ src, type: b.type })
+      })
+      .catch(() => setErr('Belge açılamadı'))
+    return () => {
+      if (src) URL.revokeObjectURL(src)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel])
+
+  if (!active.length && !extra.length) return <p className="muted">Belge yok.</p>
+  const current = active.find((d) => `doc-${d.id}` === sel)
+  const ex = extra.find((e) => e.key === sel)
   return (
-    <ul className="docs">
-      {active.map((d) => (
-        <li key={d.id}>
-          <button className="link" onClick={() => download(`/api/documents/${d.id}`, d.original_name)}>
+    <div>
+      <div className="doc-tabs">
+        {extra.map((e) => (
+          <button key={e.key} className={sel === e.key ? 'on' : ''} onClick={() => setSel(sel === e.key ? null : e.key)}>
+            {e.label}
+          </button>
+        ))}
+        {active.map((d) => (
+          <button key={d.id} className={sel === `doc-${d.id}` ? 'on' : ''}
+            onClick={() => setSel(sel === `doc-${d.id}` ? null : `doc-${d.id}`)}>
             {DOC_LABELS[d.kind]}
           </button>
-          <span className="muted small"> {d.original_name}, {fmtDateTime(d.uploaded_at)}</span>
-        </li>
-      ))}
-    </ul>
+        ))}
+      </div>
+      {ex && <div className="doc-frame doc-frame-html">{ex.render()}</div>}
+      {current && (
+        <div className="doc-frame">
+          <div className="row-between small muted doc-meta">
+            <span>{current.original_name}, {fmtDateTime(current.uploaded_at)}</span>
+            <button className="link" onClick={() => download(`/api/documents/${current.id}`, current.original_name)}>İndir</button>
+          </div>
+          {err && <p className="error">{err}</p>}
+          {url && (url.type.startsWith('image/')
+            ? <img src={url.src} alt={current.original_name} />
+            : <iframe src={url.src} title={current.original_name} />)}
+        </div>
+      )}
+    </div>
   )
 }
 
