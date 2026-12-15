@@ -1,0 +1,52 @@
+import os
+import re
+import tempfile
+from pathlib import Path
+
+import pytest
+
+_tmp = Path(tempfile.mkdtemp())
+os.environ.update({
+    "DATABASE_URL": os.environ.get("TEST_DATABASE_URL", f"sqlite:///{_tmp / 'test.db'}"),
+    "UPLOAD_DIR": str(_tmp / "uploads"),
+    "OUTBOX_DIR": str(_tmp / "outbox"),
+    "COMMISSION_EMAILS": "hoca@balikesir.edu.tr",
+    "AI_PROVIDER": "mock",
+    "SECRET_KEY": "test-anahtari-en-az-otuz-iki-karakter-uzunlugunda",
+})
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.db import Base, SessionLocal, engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.seed import seed_calendar  # noqa: E402
+
+OUTBOX = _tmp / "outbox"
+
+
+@pytest.fixture()
+def client():
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        seed_calendar(db)
+    with TestClient(app) as c:
+        yield c
+
+
+def latest_verify_token() -> str:
+    files = sorted(OUTBOX.glob("*.eml"), key=lambda p: p.stat().st_mtime)
+    for f in reversed(files):
+        m = re.search(r"token=([\w-]+)", f.read_text(errors="ignore"))
+        if m:
+            return m.group(1)
+    raise AssertionError("doğrulama e-postası yok")
+
+
+def login(client, email: str, password: str = "sifre12345", name: str = "Test Kişi") -> dict:
+    r = client.post("/api/auth/register", json={"email": email, "password": password, "full_name": name})
+    assert r.status_code == 201, r.text
+    assert client.post("/api/auth/verify", params={"token": latest_verify_token()}).status_code == 200
+    r = client.post("/api/auth/login", data={"username": email, "password": password})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}

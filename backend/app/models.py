@@ -1,0 +1,192 @@
+import enum
+from datetime import date, datetime, timezone
+
+from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Role(str, enum.Enum):
+    STUDENT = "student"
+    COMMISSION = "commission"
+
+
+class InternshipKind(str, enum.Enum):
+    YAZ = "yaz"  # yaz dönemi stajı (EK-1)
+    DONEM_ICI = "donem_ici"  # dönem içi staj (EK-1A)
+
+
+class Status(str, enum.Enum):
+    """Başvurunun durumu. Geçişler services/workflow.py içinde tanımlıdır."""
+
+    HOCA_INCELEMESINDE = "hoca_incelemesinde"
+    DUZELTME_ISTENDI = "duzeltme_istendi"
+    ONAYLANDI = "onaylandi"
+    BUROYA_GONDERILDI = "buroya_gonderildi"
+    IMZALI_BELGE_YUKLENDI = "imzali_belge_yuklendi"
+    # Faz 3 (defter, sicil fişi, aktarım)
+    DEFTER_BEKLENIYOR = "defter_bekleniyor"
+    DEFTER_INCELEMEDE = "defter_incelemede"
+    DEFTER_DUZELTME_ISTENDI = "defter_duzeltme_istendi"
+    STAJ_ONAYLANDI = "staj_onaylandi"
+    AKTARILDI = "aktarildi"
+
+
+class DocKind(str, enum.Enum):
+    EK1 = "ek1"  # Zorunlu Staj Kabul Formu (yaz: EK-1, dönem içi: EK-1A)
+    EK2 = "ek2"  # İşsizlik Fonu Katkısı Bilgi Formu (yalnızca ücretli staj)
+    IMZALI_KABUL = "imzali_kabul"  # komisyonun imzalayıp geri gönderdiği belge
+    DEFTER = "defter"
+    SICIL = "sicil"
+
+
+class CalendarKind(str, enum.Enum):
+    TATIL = "tatil"  # resmi tatil: iş günü sayılmaz
+    ARIFE = "arife"  # yarım gün sayılır
+    SINAV = "sinav"  # final / bütünleme: aktif öğrenci staj yapamaz
+    DERS = "ders"  # dönem (ders) süresi: yalnızca dönem içi staj kuralları uygulanır
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    full_name: Mapped[str] = mapped_column(String(200))
+    role: Mapped[Role] = mapped_column(Enum(Role, native_enum=False))
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    verify_token: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    student_no: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    applications: Mapped[list["Application"]] = relationship(back_populates="student")
+
+
+class Application(Base):
+    """Bir staj başvurusu. Formdaki alanlar EK-3 Excel sütunlarıyla birebir eşleşir."""
+
+    __tablename__ = "applications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[Status] = mapped_column(Enum(Status, native_enum=False), default=Status.HOCA_INCELEMESINDE)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+    # Öğrenci bilgileri (EK-3)
+    full_name: Mapped[str] = mapped_column(String(200))
+    tc_no: Mapped[str] = mapped_column(String(11))
+    department: Mapped[str] = mapped_column(String(100), default="Bilgisayar Mühendisliği")
+    student_no: Mapped[str] = mapped_column(String(30))
+    phone: Mapped[str] = mapped_column(String(20))
+    birth_date: Mapped[date] = mapped_column(Date)
+    email: Mapped[str] = mapped_column(String(255))
+
+    # Staj bilgileri
+    internship_no: Mapped[int] = mapped_column(Integer, default=1)  # 1. veya 2. staj (ya da tek seferde 40 gün)
+    kind: Mapped[InternshipKind] = mapped_column(Enum(InternshipKind, native_enum=False))
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    work_days: Mapped[float] = mapped_column(Float)
+    saturday_included: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Dönem içi stajda çalışılan hafta günleri (0=Pzt ... 5=Cmt)
+    weekdays: Mapped[list[int] | None] = mapped_column(JSON, nullable=True)
+    paid: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    # İşletme bilgileri
+    company_name: Mapped[str] = mapped_column(String(255))
+    company_address: Mapped[str] = mapped_column(Text)
+    company_staff_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    company_contact_phone: Mapped[str] = mapped_column(String(30))
+    company_field: Mapped[str] = mapped_column(String(255), default="")  # yazılım / donanım faaliyeti
+    supervisor_name: Mapped[str] = mapped_column(String(200), default="")  # sorumlu mühendis
+    supervisor_title: Mapped[str] = mapped_column(String(200), default="")
+    # Yalnızca ücretli stajda
+    tax_no: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    tax_office: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    bank_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    iban: Mapped[str | None] = mapped_column(String(34), nullable=True)
+
+    commission_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    checks: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
+    dispatch_id: Mapped[int | None] = mapped_column(ForeignKey("dispatches.id"), nullable=True)
+
+    student: Mapped[User] = relationship(back_populates="applications")
+    documents: Mapped[list["Document"]] = relationship(back_populates="application", cascade="all, delete-orphan")
+    events: Mapped[list["StatusEvent"]] = relationship(
+        back_populates="application", cascade="all, delete-orphan", order_by="StatusEvent.id"
+    )
+
+
+class Document(Base):
+    __tablename__ = "documents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
+    kind: Mapped[DocKind] = mapped_column(Enum(DocKind, native_enum=False))
+    original_name: Mapped[str] = mapped_column(String(255))
+    stored_path: Mapped[str] = mapped_column(String(500))
+    content_type: Mapped[str] = mapped_column(String(100))
+    uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)  # yeniden yüklenince eskisi pasif olur
+
+    application: Mapped[Application] = relationship(back_populates="documents")
+
+
+class StatusEvent(Base):
+    """İşlem geçmişi: kim, ne zaman, hangi durumdan hangisine, hangi notla."""
+
+    __tablename__ = "status_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
+    from_status: Mapped[Status | None] = mapped_column(Enum(Status, native_enum=False), nullable=True)
+    to_status: Mapped[Status] = mapped_column(Enum(Status, native_enum=False))
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    application: Mapped[Application] = relationship(back_populates="events")
+
+
+class Dispatch(Base):
+    """Staj bürosuna yapılan toplu gönderim (tek e-posta + tek EK-3 Excel)."""
+
+    __tablename__ = "dispatches"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    sent_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    recipient: Mapped[str] = mapped_column(String(255))
+    excel_path: Mapped[str] = mapped_column(String(500))
+    application_ids: Mapped[list[int]] = mapped_column(JSON)
+
+
+class CalendarEntry(Base):
+    """Akademik takvim ve resmi tatiller. Hoca her yıl günceller."""
+
+    __tablename__ = "calendar_entries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[CalendarKind] = mapped_column(Enum(CalendarKind, native_enum=False))
+    start: Mapped[date] = mapped_column(Date)
+    end: Mapped[date] = mapped_column(Date)
+    label: Mapped[str] = mapped_column(String(200))
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    message: Mapped[str] = mapped_column(Text)
+    application_id: Mapped[int | None] = mapped_column(ForeignKey("applications.id"), nullable=True)
+    read: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

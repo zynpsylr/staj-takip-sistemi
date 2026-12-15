@@ -1,0 +1,34 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from .config import get_settings
+from .db import Base, SessionLocal, engine
+from .routers import applications, auth, commission
+from .seed import seed_calendar
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    s = get_settings()
+    if s.database_url.startswith("sqlite"):
+        from pathlib import Path
+        Path("./data").mkdir(exist_ok=True)
+    Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        seed_calendar(db)
+    yield
+
+
+app = FastAPI(title="Staj Takip Sistemi", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=[get_settings().public_url], allow_credentials=True,
+                   allow_methods=["*"], allow_headers=["*"])
+app.include_router(auth.router)
+app.include_router(applications.router)
+app.include_router(commission.router)
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True}

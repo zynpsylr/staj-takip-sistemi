@@ -1,0 +1,119 @@
+import json
+
+from openpyxl import load_workbook
+
+from app.services.excel import EK3_COLUMNS
+from conftest import OUTBOX, login
+
+FORM = {
+    "full_name": "Ayşe Yılmaz", "tc_no": "10000000146", "student_no": "202113709001",
+    "phone": "05321234567", "birth_date": "2003-04-05", "email": "ayse@ogr.balikesir.edu.tr",
+    "internship_no": 1, "kind": "yaz", "start_date": "2026-07-13", "work_days": 20,
+    "company_name": "Örnek Yazılım A.Ş.", "company_address": "Balıkesir", "company_staff_count": 40,
+    "company_contact_phone": "02661234567", "company_field": "Yazılım geliştirme",
+    "supervisor_name": "Ali Veli", "supervisor_title": "Bilgisayar Mühendisi",
+}
+PDF = ("ek1.pdf", b"%PDF-1.4 test", "application/pdf")
+
+
+def apply(client, headers, **overrides):
+    files = {"ek1": PDF}
+    if overrides.get("paid"):
+        files["ek2"] = ("ek2.pdf", b"%PDF-1.4 ek2", "application/pdf")
+    return client.post("/api/applications", headers=headers,
+                       data={"data": json.dumps({**FORM, **overrides})}, files=files)
+
+
+def test_register_requires_school_email(client):
+    r = client.post("/api/auth/register", json={"email": "x@gmail.com", "password": "sifre12345",
+                                                "full_name": "Dış Kişi"})
+    assert r.status_code == 400
+
+
+def test_full_application_flow(client):
+    student = login(client, "ayse@ogr.balikesir.edu.tr", name="Ayşe Yılmaz")
+    hoca = login(client, "hoca@balikesir.edu.tr", name="Staj Komisyonu")
+
+    r = apply(client, student)
+    assert r.status_code == 201, r.text
+    app = r.json()
+    assert app["status"] == "hoca_incelemesinde"
+    assert app["end_date"] == "2026-08-10"  # 15 Temmuz tatili nedeniyle bir gün kaydı
+    checks = {c["no"]: c for c in app["checks"]}
+    assert len(checks) == 24
+    assert checks[9]["result"] == "ok"
+    assert checks[17]["source"] == "yz"
+
+    # Öğrenci başkasının işlemini yapamaz
+    assert client.post(f"/api/review/applications/{app['id']}/approve", headers=student, json={}).status_code == 403
+
+    # Hoca düzeltme ister, not zorunlu
+    assert client.post(f"/api/review/applications/{app['id']}/request-revision", headers=hoca,
+                       json={}).status_code == 400
+    r = client.post(f"/api/review/applications/{app['id']}/request-revision", headers=hoca,
+                    json={"note": "Kaşe okunmuyor"})
+    assert r.json()["status"] == "duzeltme_istendi"
+
+    # Öğrenci bildirimi görür ve yeniden yükler
+    notes = client.get("/api/notifications", headers=student).json()
+    assert "Kaşe okunmuyor" in notes[0]["message"]
+    r = client.put(f"/api/applications/{app['id']}", headers=student,
+                   data={"data": json.dumps(FORM)}, files={"ek1": ("ek1-v2.pdf", b"%PDF v2", "application/pdf")})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "hoca_incelemesinde"
+    assert sum(d["active"] for d in r.json()["documents"] if d["kind"] == "ek1") == 1
+
+    # Onay
+    r = client.post(f"/api/review/applications/{app['id']}/approve", headers=hoca, json={})
+    assert r.json()["status"] == "onaylandi"
+
+    # İkinci öğrenci, ücretli staj
+    student2 = login(client, "mehmet@ogr.balikesir.edu.tr", name="Mehmet Kaya")
+    r = apply(client, student2, full_name="Mehmet Kaya", email="mehmet@ogr.balikesir.edu.tr", paid=True,
+              tax_no="1234567890", tax_office="Karesi", bank_name="Ziraat",
+              iban="TR33 0006 1005 1978 6457 8413 26")
+    app2 = r.json()
+    client.post(f"/api/review/applications/{app2['id']}/approve", headers=hoca, json={})
+
+    # Onaylanmamış başvuru gönderilemez; ikisi birlikte gönderilir
+    before = len(list(OUTBOX.glob("*.eml")))
+    r = client.post("/api/review/dispatch", headers=hoca, json={"application_ids": [app["id"], app2["id"]]})
+    assert r.status_code == 201, r.text
+    d = r.json()
+    assert d["recipient"] == "mfstaj@balikesir.edu.tr"
+    assert len(list(OUTBOX.glob("*.eml"))) > before
+
+    excel = client.get(f"/api/review/dispatches/{d['id']}/excel", headers=hoca)
+    assert excel.status_code == 200
+    path = OUTBOX.parent / "check.xlsx"
+    path.write_bytes(excel.content)
+    ws = load_workbook(path).active
+    rows = list(ws.values)
+    assert list(rows[0]) == EK3_COLUMNS
+    assert len(rows) == 3
+    paid_row = next(r for r in rows[1:] if r[1] == "Mehmet Kaya")
+    assert paid_row[-1].startswith("TR33")
+
+    # İmzalı belge yüklenir
+    r = client.post(f"/api/review/applications/{app['id']}/signed-document", headers=hoca,
+                    files={"file": ("imzali.pdf", b"%PDF imzali", "application/pdf")})
+    assert r.json()["status"] == "imzali_belge_yuklendi"
+    history = [e["to_status"] for e in r.json()["events"]]
+    assert history == ["hoca_incelemesinde", "duzeltme_istendi", "hoca_incelemesinde", "onaylandi",
+                       "buroya_gonderildi", "imzali_belge_yuklendi"]
+
+    # Öğrenci başkasının başvurusunu göremez
+    assert client.get(f"/api/applications/{app2['id']}", headers=student).status_code == 404
+
+
+def test_paid_requires_ek2(client):
+    student = login(client, "ali@ogr.balikesir.edu.tr")
+    r = client.post("/api/applications", headers=student,
+                    data={"data": json.dumps({**FORM, "paid": True})}, files={"ek1": PDF})
+    assert r.status_code == 400
+
+
+def test_end_date_endpoint(client):
+    student = login(client, "veli@ogr.balikesir.edu.tr")
+    r = client.get("/api/calendar/end-date", headers=student, params={"start": "2026-07-13", "days": 20})
+    assert r.json() == {"end_date": "2026-08-10", "earliest_summer_start": "2026-07-13"}

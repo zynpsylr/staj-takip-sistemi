@@ -1,0 +1,53 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Uygulama ayarları. Değerler ortam değişkenlerinden veya .env dosyasından okunur."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "sqlite:///./data/staj.db"
+    secret_key: str = "degistir-bunu"
+    token_minutes: int = 60 * 12
+
+    # Kayıt yalnızca bu alan adlarındaki e-postalara açıktır.
+    student_email_domain: str = "ogr.balikesir.edu.tr"
+    staff_email_domain: str = "balikesir.edu.tr"
+    # Virgülle ayrılmış staj komisyonu e-postaları; bu adreslerle kayıt olan kişi komisyon rolü alır.
+    commission_emails: str = ""
+
+    upload_dir: Path = Path("./data/uploads")
+    outbox_dir: Path = Path("./data/outbox")
+    max_upload_mb: int = 15
+
+    # Staj bürosu (sigorta girişleri). Ayarlardan değiştirilebilir.
+    staj_burosu_email: str = "mfstaj@balikesir.edu.tr"
+
+    # E-posta: smtp_host boşsa e-postalar outbox klasörüne .eml olarak yazılır.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    mail_from: str = "staj-sistemi@balikesir.edu.tr"
+    public_url: str = "http://localhost:5173"
+
+    # Yapay zeka: "mock" (varsayılan, API anahtarı gerekmez) veya "openai".
+    ai_provider: str = "mock"
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4.1-mini"
+
+    # Bölüm kuralları (fakülteye yayılınca bölüm bazlı tabloya taşınacak).
+    required_days_per_internship: int = 20
+    total_required_days: int = 40
+
+    @property
+    def commission_email_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.commission_emails.split(",") if e.strip()}
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

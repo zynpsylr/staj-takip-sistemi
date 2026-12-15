@@ -1,0 +1,64 @@
+import secrets
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..config import get_settings
+from ..db import get_db
+from ..models import Role, User
+from ..schemas import RegisterIn, TokenOut, UserOut
+from ..security import create_token, current_user, hash_password, verify_password
+from ..services.mail import send_mail
+
+router = APIRouter(prefix="/api/auth", tags=["giriş"])
+
+
+@router.post("/register", status_code=201)
+def register(body: RegisterIn, db: Session = Depends(get_db)):
+    s = get_settings()
+    email = body.email.lower()
+    domain = email.split("@")[1]
+    if email in s.commission_email_set:
+        role = Role.COMMISSION
+    elif domain == s.student_email_domain:
+        role = Role.STUDENT
+    else:
+        raise HTTPException(400, f"Yalnızca @{s.student_email_domain} uzantılı okul e-postasıyla kayıt olunabilir")
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(409, "Bu e-posta ile kayıtlı bir hesap var")
+    token = secrets.token_urlsafe(24)
+    user = User(email=email, password_hash=hash_password(body.password), full_name=body.full_name,
+                role=role, student_no=body.student_no, verify_token=token)
+    db.add(user)
+    db.commit()
+    link = f"{s.public_url}/dogrula?token={token}"
+    send_mail(email, "Staj sistemi: e-posta doğrulama",
+              f"Merhaba {body.full_name},\n\nHesabınızı etkinleştirmek için bağlantıya tıklayın:\n{link}\n")
+    return {"message": "Doğrulama bağlantısı e-posta adresinize gönderildi."}
+
+
+@router.post("/verify")
+def verify(token: str, db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(User.verify_token == token))
+    if user is None:
+        raise HTTPException(400, "Doğrulama bağlantısı geçersiz")
+    user.email_verified, user.verify_token = True, None
+    db.commit()
+    return {"message": "E-posta doğrulandı, giriş yapabilirsiniz."}
+
+
+@router.post("/login", response_model=TokenOut)
+def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(User.email == form.username.lower()))
+    if user is None or not verify_password(form.password, user.password_hash):
+        raise HTTPException(401, "E-posta veya şifre hatalı")
+    if not user.email_verified:
+        raise HTTPException(403, "Önce e-posta adresinizi doğrulayın")
+    return TokenOut(access_token=create_token(user))
+
+
+@router.get("/me", response_model=UserOut)
+def me(user: User = Depends(current_user)):
+    return user

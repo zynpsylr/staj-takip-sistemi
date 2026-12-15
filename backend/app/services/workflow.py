@@ -1,0 +1,79 @@
+"""Başvuru durum makinesi. Her geçiş kaydedilir ve öğrenciye bildirim gider."""
+
+from sqlalchemy.orm import Session
+
+from ..models import Application, Notification, Role, Status, StatusEvent, User
+from .mail import send_mail
+
+S = Status
+
+# (mevcut durum, yeni durum) -> geçişi yapabilecek rol
+TRANSITIONS: dict[tuple[Status, Status], Role] = {
+    (S.HOCA_INCELEMESINDE, S.ONAYLANDI): Role.COMMISSION,
+    (S.HOCA_INCELEMESINDE, S.DUZELTME_ISTENDI): Role.COMMISSION,
+    (S.DUZELTME_ISTENDI, S.HOCA_INCELEMESINDE): Role.STUDENT,  # öğrenci düzeltip yeniden gönderir
+    (S.ONAYLANDI, S.DUZELTME_ISTENDI): Role.COMMISSION,  # gönderilmeden önce geri alınabilir
+    (S.ONAYLANDI, S.BUROYA_GONDERILDI): Role.COMMISSION,
+    (S.BUROYA_GONDERILDI, S.IMZALI_BELGE_YUKLENDI): Role.COMMISSION,
+    # Faz 3
+    (S.IMZALI_BELGE_YUKLENDI, S.DEFTER_BEKLENIYOR): Role.COMMISSION,
+    (S.DEFTER_BEKLENIYOR, S.DEFTER_INCELEMEDE): Role.STUDENT,
+    (S.DEFTER_INCELEMEDE, S.DEFTER_DUZELTME_ISTENDI): Role.COMMISSION,
+    (S.DEFTER_DUZELTME_ISTENDI, S.DEFTER_INCELEMEDE): Role.STUDENT,
+    (S.DEFTER_INCELEMEDE, S.STAJ_ONAYLANDI): Role.COMMISSION,
+    (S.STAJ_ONAYLANDI, S.AKTARILDI): Role.COMMISSION,
+}
+
+LABELS = {
+    S.HOCA_INCELEMESINDE: "Hoca incelemesinde",
+    S.DUZELTME_ISTENDI: "Düzeltme istendi",
+    S.ONAYLANDI: "Onaylandı",
+    S.BUROYA_GONDERILDI: "Staj bürosuna gönderildi",
+    S.IMZALI_BELGE_YUKLENDI: "İmzalı belge yüklendi",
+    S.DEFTER_BEKLENIYOR: "Defter bekleniyor",
+    S.DEFTER_INCELEMEDE: "Defter incelemede",
+    S.DEFTER_DUZELTME_ISTENDI: "Defter düzeltme istendi",
+    S.STAJ_ONAYLANDI: "Staj onaylandı",
+    S.AKTARILDI: "Aktarıldı, danışman notu bekleniyor",
+}
+
+MESSAGES = {
+    S.HOCA_INCELEMESINDE: "Staj başvurunuz alındı ve komisyon incelemesine düştü.",
+    S.DUZELTME_ISTENDI: "Staj evraklarınızda eksiklik tespit edildi. Lütfen düzeltip tekrar yükleyiniz.",
+    S.ONAYLANDI: "Staj evraklarınız doğru olarak onaylanmıştır.",
+    S.BUROYA_GONDERILDI: "Bilgileriniz sigorta girişi için staj bürosuna gönderilmiştir.",
+    S.IMZALI_BELGE_YUKLENDI: (
+        "Komisyonun imzaladığı belge sisteme yüklendi. Staj başlangıcından 3 gün önce "
+        "e-Devlet'ten 4A işe giriş bildirgenizi kontrol ediniz; SGK girişi yoksa staja başlamayınız."
+    ),
+    S.STAJ_ONAYLANDI: "Stajınız komisyon tarafından onaylanmıştır.",
+    S.AKTARILDI: "Staj süreciniz komisyon tarafından tamamlanmıştır. Danışmanınızın OBS not girişi beklenmektedir.",
+}
+
+
+class TransitionError(Exception):
+    pass
+
+
+def can_transition(current: Status, target: Status, role: Role) -> bool:
+    return TRANSITIONS.get((current, target)) == role
+
+
+def transition(db: Session, app: Application, target: Status, actor: User, note: str | None = None) -> None:
+    if not can_transition(app.status, target, actor.role):
+        raise TransitionError(f"{LABELS[app.status]} durumundan {LABELS[target]} durumuna geçilemez.")
+    record(db, app, target, actor, note)
+
+
+def record(db: Session, app: Application, target: Status, actor: User, note: str | None = None) -> None:
+    """Geçişi doğrulamadan kaydeder (ilk başvuru oluşturma için)."""
+    db.add(StatusEvent(application=app, from_status=app.status if app.id else None,
+                       to_status=target, actor_id=actor.id, note=note))
+    app.status = target
+    if target == S.DUZELTME_ISTENDI:
+        app.commission_note = note
+    message = MESSAGES.get(target, f"Başvurunuzun durumu: {LABELS[target]}")
+    if note and target in (S.DUZELTME_ISTENDI, S.DEFTER_DUZELTME_ISTENDI):
+        message += f"\nKomisyon notu: {note}"
+    db.add(Notification(user_id=app.student_id, application_id=app.id, message=message))
+    send_mail(app.email, f"Staj başvurusu: {LABELS[target]}", message)
