@@ -48,7 +48,7 @@ export default function InfoPage() {
         <ol className="steps">
           <li>Staj yerini bul (sorumluluk öğrencidedir).</li>
           <li>Bu sistemde <Link to="/basvuru/yeni">Yeni başvuru</Link> aç.</li>
-          <li>Başvuru bilgilerini doldur; resmi formlar bu bilgilerle hazırlanır, yazdıkların taslak olarak kendiliğinden kaydedilir. Formu indir ya da sistemden staj yerine e-postayla gönder.</li>
+          <li>Başvuru bilgilerini doldur; resmi formlar bu bilgilerle hazırlanır, yazdıkların taslak olarak kendiliğinden kaydedilir. Formu indir ya da Paylaş ile işyerine gönder.</li>
           <li>İşyeri kendi bölümünü <strong>ıslak imza ve ıslak kaşe</strong> ile onaylar, sen öğrenci onayını imzalarsın. Fotoğraftan yapıştırılmış imza ya da kaşe kabul edilmez.</li>
           <li>İmzalı EK-1/EK-1A'yı (ücretliysen EK-2'yi de) taratıp ekle. Dönem içi stajda transkripti ekle. Önizlemede her şeyi kontrol edip başvuruyu gönder; başvuru doğrudan hocaya gider.</li>
           <li>Başvuru staj başlangıcından <strong>en geç 15, en erken 30 gün önce</strong> yapılmalıdır (form üzerinde 20 gün kuralı da yazar).</li>

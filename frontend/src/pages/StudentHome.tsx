@@ -21,7 +21,6 @@ export default function StudentHome() {
   const list = apps ?? []
   const doneDays = list.filter((a) => FINISHED.includes(a.status)).reduce((s, a) => s + a.work_days, 0)
   const activeDays = list.filter((a) => !FINISHED.includes(a.status) && !NOT_COUNTED.includes(a.status)).reduce((s, a) => s + a.work_days, 0)
-  const pct = (d: number) => `${Math.min(100, (d / 40) * 100)}%`
 
   const action = (a: Application) => {
     if (a.status === 'taslak') return { to: `/basvuru/${a.id}/adim`, label: 'Devam et' }
@@ -33,26 +32,13 @@ export default function StudentHome() {
 
   return (
     <div className="home">
-      <div className="page-head">
+      <div className="row-between">
         <h1>Stajlarım</h1>
-        <Link className="button" to="/basvuru/yeni">+ Yeni başvuru</Link>
+        <Link className="button" to="/basvuru/yeni">Yeni başvuru</Link>
       </div>
 
-      <section className="card progress-card">
-        <div className="row-between">
-          <strong>Zorunlu staj: 40 iş günü</strong>
-          <span className="small muted">{doneDays} gün tamamlandı{activeDays > 0 && ` · ${activeDays} gün süreçte`}</span>
-        </div>
-        <div className="days-bar">
-          <span className="done" style={{ width: pct(doneDays) }} />
-          <span className="active" style={{ width: pct(activeDays) }} />
-        </div>
-        <div className="days-legend small muted">
-          <span><i className="done" /> Onaylanan</span>
-          <span><i className="active" /> Başvurusu yapılan</span>
-          <span>İki staj: 20 + 20 iş günü</span>
-        </div>
-      </section>
+      <p className="muted">Mezuniyet için 40 iş günü gerekir. Başvurulardaki toplam: {doneDays + activeDays} gün.</p>
+
 
       {localDraft && (
         <p className="info">

@@ -283,3 +283,18 @@ input.readonly { background: #f6f7f9; color: var(--muted); }
 .doc-check li.miss .mark { background: var(--err); }
 .submit-card ul { margin-top: 0; }
 @media (max-width: 700px) { .wiz-steps { flex-direction: column; } }
+
+/* Kenar çubuğu: çan ve kullanıcı */
+.sidebar { z-index: 20; }
+.brand-row { display: flex; align-items: center; justify-content: space-between; margin: 0 0 24px 8px; }
+.brand-row .brand { margin: 0; }
+.bell { position: relative; }
+.sidebar .icon-btn { color: #d6e0f0; }
+.sidebar .icon-btn:hover, .sidebar .icon-btn.on { background: rgba(255,255,255,0.12); color: #fff; }
+.sidebar .icon-btn .count { border-color: #12284a; }
+.bell .dropdown { left: 0; right: auto; color: var(--ink); }
+.user-row { display: flex; align-items: center; gap: 10px; }
+.user-row .avatar { background: #fff; color: #12284a; flex: none; }
+.user-row .small { margin: 2px 0 0; }
+.sidebar-foot .link { margin-top: 10px; }
+.add-file input[type=file] { display: none; }

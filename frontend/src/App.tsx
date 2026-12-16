@@ -8,7 +8,7 @@ import CalendarPage from './pages/CalendarPage'
 import CommissionHome from './pages/CommissionHome'
 import { Login, Register, Verify } from './pages/Auth'
 import StudentHome from './pages/StudentHome'
-import { Topbar } from './components/Topbar'
+import { NotificationBell, UserFoot } from './components/Topbar'
 
 interface AuthState {
   user: User | null
@@ -57,7 +57,10 @@ export default function App() {
             <div className={user ? 'shell' : ''}>
               {user && (
                 <aside className="sidebar">
-                  <Link to="/" className="brand">Staj Takip Sistemi</Link>
+                  <div className="brand-row">
+                    <Link to="/" className="brand">Staj Takip Sistemi</Link>
+                    <NotificationBell />
+                  </div>
                   <nav>
                     {user.role === 'commission' ? (
                       <>
@@ -73,10 +76,10 @@ export default function App() {
                       </>
                     )}
                   </nav>
+                  <UserFoot />
                 </aside>
               )}
               <main>
-                {user && <Topbar />}
                 <Routes>
                   <Route path="/giris" element={<Login />} />
                   <Route path="/kayit" element={<Register />} />

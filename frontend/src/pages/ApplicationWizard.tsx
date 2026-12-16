@@ -25,6 +25,8 @@ const REQUIRED: [keyof ApplicationForm, string][] = [
 type Panel = 'ek1' | 'ek2' | 'ek3' | 'transkript'
 type Draft = { form: ApplicationForm; synced: boolean; at: string }
 
+const formNameOf = (f: ApplicationForm) => (f.kind === 'donem_ici' ? 'EK-1A' : 'EK-1')
+
 export const draftKey = (userId: number, appId: number | 'yeni') => `staj-taslak-${userId}-${appId}`
 
 function pick(a: Application): ApplicationForm {
@@ -71,9 +73,6 @@ export default function ApplicationWizard() {
   const [restored, setRestored] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [showSend, setShowSend] = useState(false)
-  const [sendTo, setSendTo] = useState('')
-  const [sendNote, setSendNote] = useState('')
   const [sendMsg, setSendMsg] = useState('')
 
   const appRef = useRef<Application | null>(null)
@@ -249,20 +248,28 @@ export default function ApplicationWizard() {
     await download(`/api/applications/${a.id}/forms/${which}?download=true`, `${names[which]}_${a.student_no || 'staj'}.${ext}`)
   }
 
-  async function send(which: 'ek1' | 'ek2') {
+  /** Doldurulmuş formu cihazın paylaş menüsüyle (WhatsApp, e-posta, Drive…) paylaşır. */
+  async function shareForm(which: 'ek1' | 'ek2', blank: string, title: string) {
     setSendMsg('')
     const a = await flush()
-    if (!a) return setSendMsg('Göndermek için önce doğum tarihini ve staj başlama tarihini gir.')
-    setBusy(true)
-    try {
-      await api(`/api/applications/${a.id}/forms/${which}/send`, { method: 'POST', body: JSON.stringify({ to: sendTo, note: sendNote || null }) })
-      setSendMsg(`Form ${sendTo} adresine gönderildi.`)
-      setShowSend(false)
-    } catch (e) {
-      setSendMsg((e as ApiError).message)
-    } finally {
-      setBusy(false)
+    const url = a ? `/api/applications/${a.id}/forms/${which}` : `/api/forms/blank/${blank}`
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${getToken()}` } })
+    if (!res.ok) return setSendMsg('Form hazırlanamadı')
+    const name = `${which === 'ek1' ? formNameOf(form!) : 'EK-2'}_${form?.student_no || 'staj'}.pdf`
+    const file = new File([await res.blob()], name, { type: 'application/pdf' })
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title })
+      } catch {
+        /* kullanıcı paylaşımı kapattı */
+      }
+      return
     }
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(file)
+    link.download = name
+    link.click()
+    setSendMsg('Bu tarayıcı doğrudan paylaşmayı desteklemiyor; PDF indirildi, istediğin yerden paylaşabilirsin.')
   }
 
   async function submit() {
@@ -466,25 +473,7 @@ export default function ApplicationWizard() {
       <span className="small muted">Bilgilerin forma yazıldı; istersen PDF'in üzerinde düzeltebilirsin.</span>
       <span className="spacer" />
       <button type="button" onClick={() => downloadForm(which, blank, title)}>PDF indir</button>
-      <button type="button" className="secondary" onClick={() => {
-        setSendTo(form.supervisor_email || form.company_email || '')
-        setShowSend(!showSend)
-      }}>İşyerine e-postayla gönder</button>
-    </div>
-  )
-
-  const sendBox = (which: 'ek1' | 'ek2') => showSend && (
-    <div className="send-box">
-      <label>
-        Alıcı e-posta (işyeri yetkilisi)
-        <input type="email" value={sendTo} onChange={(e) => setSendTo(e.target.value)} />
-      </label>
-      <label>
-        Not (isteğe bağlı)
-        <textarea rows={2} value={sendNote} onChange={(e) => setSendNote(e.target.value)}
-          placeholder="İmzalayıp kaşeledikten sonra bana geri gönderebilir misiniz?" />
-      </label>
-      <button type="button" disabled={busy || !sendTo} onClick={() => send(which)}>Gönder</button>
+      <button type="button" className="secondary" onClick={() => shareForm(which, blank, title)}>Paylaş</button>
     </div>
   )
 
@@ -508,7 +497,6 @@ export default function ApplicationWizard() {
 
   const goto = (n: 1 | 2 | 3) => {
     setStep(n)
-    setShowSend(false)
     setSendMsg('')
     window.scrollTo({ top: 0 })
   }
@@ -670,13 +658,13 @@ export default function ApplicationWizard() {
       {step === 2 && (
         <>
           <p className="muted">
-            Bilgilerin aşağıdaki resmi formlara yazıldı. Formu indir ya da işyerine e-postayla gönder, ıslak imza ve
+            Bilgilerin aşağıdaki resmi formlara yazıldı. Formu indir ya da Paylaş ile işyerine gönder, ıslak imza ve
             kaşeyle imzalat, tarayıp <strong>Formu ekle</strong> ile ekle. Formu kendin doldurduysan doğrudan ekleyebilirsin.
           </p>
           <div className="doc-cards">
             {tabs.map((t) => (
               <button key={t.k} type="button" className={`doc-card ${panel === t.k ? 'open' : ''}`}
-                onClick={() => { setPanel(t.k); setShowSend(false); setSendMsg('') }}>
+                onClick={() => { setPanel(t.k); setSendMsg('') }}>
                 <strong>{t.title}</strong>
                 <span className="small muted">{t.sub}</span>
                 <span className={`pill ${t.ok ? 'pill-ok' : 'pill-wait'}`}>{t.state}</span>
@@ -688,7 +676,6 @@ export default function ApplicationWizard() {
             <section>
               {uploadBox('ek1', `İmzalı ve kaşeli ${formName} formunu ekle`)}
               {toolbar('ek1', donem ? 'ek1a' : 'ek1', `${formName} Zorunlu Staj Kabul Formu`)}
-              {sendBox('ek1')}
               {sendMsg && <p className="small">{sendMsg}</p>}
               <PdfFormEditor kind={donem ? 'ek1a' : 'ek1'} render={render(false)} />
             </section>
@@ -698,7 +685,6 @@ export default function ApplicationWizard() {
             <section>
               {uploadBox('ek2', 'Öğrenci ve firma imzalı EK-2 formunu ekle')}
               {toolbar('ek2', 'ek2', 'EK-2 İşsizlik Fonu Katkısı Bilgi Formu')}
-              {sendBox('ek2')}
               {sendMsg && <p className="small">{sendMsg}</p>}
               <PdfFormEditor kind="ek2" render={render(true)} />
             </section>

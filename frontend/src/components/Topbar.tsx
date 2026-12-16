@@ -15,13 +15,11 @@ export const PersonIcon = () => (
   </svg>
 )
 
-/** Üst çubuk: tıklanınca açılan bildirim çanı ve kullanıcı / çıkış. */
-export function Topbar() {
-  const { user, logout } = useAuth()
+/** Kenar çubuğundaki bildirim çanı: tıklanınca bildirimler açılır, tek tek ya da hepsi silinir. */
+export function NotificationBell() {
   const navigate = useNavigate()
   const [notes, setNotes] = useState<Notification[]>([])
   const [open, setOpen] = useState(false)
-  const [menu, setMenu] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
   const load = () => api<Notification[]>('/api/notifications').then(setNotes).catch(() => undefined)
@@ -31,13 +29,9 @@ export function Topbar() {
     return () => clearInterval(t)
   }, [])
 
-  // Dışarı tıklayınca kapat
   useEffect(() => {
     const close = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false)
-        setMenu(false)
-      }
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
     }
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
@@ -46,7 +40,6 @@ export function Topbar() {
   const unread = notes.filter((n) => !n.read).length
 
   async function toggle() {
-    setMenu(false)
     setOpen(!open)
     if (!open && unread) {
       await api('/api/notifications/read', { method: 'POST' })
@@ -66,55 +59,51 @@ export function Topbar() {
   }
 
   return (
-    <header className="topbar" ref={ref}>
-      <div className="topbar-item">
-        <button type="button" className={`icon-btn ${open ? 'on' : ''}`} onClick={toggle} aria-label="Bildirimler" title="Bildirimler">
-          <BellIcon />
-          {unread > 0 && <span className="count">{unread}</span>}
-        </button>
-        {open && (
-          <div className="dropdown notif">
-            <div className="dropdown-head">
-              <strong>Bildirimler</strong>
-              {notes.length > 0 && <button type="button" className="link small" onClick={clearAll}>Tümünü sil</button>}
-            </div>
-            {notes.length === 0 && <p className="muted empty">Bildirim yok.</p>}
-            <ul>
-              {notes.map((n) => (
-                <li key={n.id} className={n.read ? '' : 'unread'}>
-                  <button type="button" className="notif-body" onClick={() => {
-                    if (n.application_id) navigate(`/basvuru/${n.application_id}`)
-                    setOpen(false)
-                  }}>
-                    <span className="notif-msg">{n.message}</span>
-                    <span className="small muted">{fmtDateTime(n.created_at)}</span>
-                  </button>
-                  <button type="button" className="x" onClick={() => remove(n.id)} aria-label="Bildirimi sil" title="Sil">×</button>
-                </li>
-              ))}
-            </ul>
+    <div className="bell" ref={ref}>
+      <button type="button" className={`icon-btn ${open ? 'on' : ''}`} onClick={toggle} aria-label="Bildirimler" title="Bildirimler">
+        <BellIcon />
+        {unread > 0 && <span className="count">{unread}</span>}
+      </button>
+      {open && (
+        <div className="dropdown notif">
+          <div className="dropdown-head">
+            <strong>Bildirimler</strong>
+            {notes.length > 0 && <button type="button" className="link small" onClick={clearAll}>Tümünü sil</button>}
           </div>
-        )}
+          {notes.length === 0 && <p className="muted empty">Bildirim yok.</p>}
+          <ul>
+            {notes.map((n) => (
+              <li key={n.id} className={n.read ? '' : 'unread'}>
+                <button type="button" className="notif-body" onClick={() => {
+                  if (n.application_id) navigate(`/basvuru/${n.application_id}`)
+                  setOpen(false)
+                }}>
+                  <span className="notif-msg">{n.message}</span>
+                  <span className="small muted">{fmtDateTime(n.created_at)}</span>
+                </button>
+                <button type="button" className="x" onClick={() => remove(n.id)} aria-label="Bildirimi sil" title="Sil">×</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Kenar çubuğunun altı: kişi simgesi, ad, e-posta ve çıkış. */
+export function UserFoot() {
+  const { user, logout } = useAuth()
+  return (
+    <div className="sidebar-foot">
+      <div className="user-row">
+        <span className="avatar"><PersonIcon /></span>
+        <div>
+          <div>{user?.full_name}</div>
+          <div className="small">{user?.role === 'commission' ? 'Staj komisyonu' : user?.email}</div>
+        </div>
       </div>
-      <div className="topbar-item">
-        <button type="button" className={`user-btn ${menu ? 'on' : ''}`} onClick={() => { setOpen(false); setMenu(!menu) }}>
-          <span className="avatar"><PersonIcon /></span>
-          <span className="user-name">{user?.full_name}</span>
-        </button>
-        {menu && (
-          <div className="dropdown user-menu">
-            <div className="dropdown-head">
-              <div>
-                <strong>{user?.full_name}</strong>
-                <div className="small muted">{user?.role === 'commission' ? 'Staj komisyonu' : user?.email}</div>
-              </div>
-            </div>
-            <button type="button" className="menu-item" onClick={logout}>
-              <PersonIcon /> Çıkış yap
-            </button>
-          </div>
-        )}
-      </div>
-    </header>
+      <button className="link" onClick={logout}>Çıkış</button>
+    </div>
   )
 }
