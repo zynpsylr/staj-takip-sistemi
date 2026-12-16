@@ -1,24 +1,49 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { STATUS_LABELS, download, getToken, fmtDate, fmtDateTime, type Application, type Check, type Doc, type Status } from '../api'
 
-const STEPS: Status[] = ['hoca_incelemesinde', 'onaylandi', 'buroya_gonderildi', 'imzali_belge_yuklendi']
-
 export function StatusBadge({ status }: { status: Status }) {
   return <span className={`badge badge-${status}`}>{STATUS_LABELS[status]}</span>
 }
 
-/** Öğrencinin başvurusunun hangi aşamada olduğunu gösteren adım çubuğu. */
-export function Stepper({ status }: { status: Status }) {
-  if (status === 'taslak') return <p className="small muted">Taslak: başvuru henüz gönderilmedi.</p>
-  const idx = status === 'duzeltme_istendi' ? 0 : STEPS.indexOf(status)
+interface Phase { title: string; statuses: Status[]; hint: Partial<Record<Status, string>> }
+
+/** Öğrencinin gözünden staj süreci: başvurudan stajın onaylanmasına kadar altı aşama. */
+const PHASES: Phase[] = [
+  { title: 'Başvuru formları', statuses: ['taslak', 'duzeltme_istendi'],
+    hint: { taslak: 'Formları doldur, imzalat, yükle ve gönder.', duzeltme_istendi: 'Hoca düzeltme istedi: notu oku, düzeltip yeniden gönder.' } },
+  { title: 'Hoca onayı', statuses: ['hoca_incelemesinde'], hint: { hoca_incelemesinde: 'Başvurun hocanın incelemesinde. Sonuç e-postayla da gelir.' } },
+  { title: 'Staj bürosu ve SGK', statuses: ['onaylandi', 'buroya_gonderildi'],
+    hint: { onaylandi: 'Onaylandı. Hoca, sigorta girişi için staj bürosuna gönderecek.', buroya_gonderildi: 'Sigorta girişi için staj bürosuna gönderildi.' } },
+  { title: 'Staj', statuses: ['imzali_belge_yuklendi'],
+    hint: { imzali_belge_yuklendi: "Başlamadan 3 gün önce e-Devlet'ten 4A işe giriş bildirgeni kontrol et; SGK girişi yoksa staja başlama. Sigortan yapılınca stajı OBS'ye gir. Staj bitince defter ve sicil fişini yükle." } },
+  { title: 'Defter ve sicil fişi', statuses: ['defter_bekleniyor', 'defter_incelemede', 'defter_duzeltme_istendi'],
+    hint: { defter_bekleniyor: 'Staj defterini ve sicil fişini yükleyip gönder.', defter_incelemede: 'Defterin hocanın incelemesinde.', defter_duzeltme_istendi: 'Hoca defterde düzeltme istedi: notu oku, yeniden yükle.' } },
+  { title: 'Tamamlandı', statuses: ['staj_onaylandi', 'aktarildi'],
+    hint: { staj_onaylandi: 'Stajın onaylandı.', aktarildi: 'Süreç tamamlandı; danışmanının OBS not girişi bekleniyor.' } },
+]
+
+export const phaseOf = (status: Status) => PHASES.findIndex((p) => p.statuses.includes(status))
+export const nextStep = (status: Status) => PHASES[phaseOf(status)]?.hint[status] ?? ''
+const WARN: Status[] = ['duzeltme_istendi', 'defter_duzeltme_istendi']
+
+/** Başvurunun süreçteki yeri: tamamlanan aşamalar yeşil tikli, şu anki aşama vurgulu. */
+export function Stepper({ status, compact = false }: { status: Status; compact?: boolean }) {
+  const idx = phaseOf(status)
+  const done = (i: number) => i < idx || (i === idx && i === PHASES.length - 1)
   return (
-    <ol className="stepper">
-      {STEPS.map((s, i) => (
-        <li key={s} className={i < idx || (i === idx && i === STEPS.length - 1) ? 'done' : i === idx ? 'current' : ''}>
-          {i === 0 && status === 'duzeltme_istendi' ? 'Düzeltme istendi' : STATUS_LABELS[s]}
-        </li>
-      ))}
-    </ol>
+    <div className={`journey ${compact ? 'compact' : ''}`}>
+      <ol>
+        {PHASES.map((p, i) => (
+          <li key={p.title} className={done(i) ? 'done' : i === idx ? (WARN.includes(status) ? 'current warn' : 'current') : ''}>
+            <span className="dot">{done(i) ? '✓' : WARN.includes(status) && i === idx ? '!' : i + 1}</span>
+            <span className="t">{p.title}</span>
+          </li>
+        ))}
+      </ol>
+      {!compact && nextStep(status) && (
+        <p className={`journey-next ${WARN.includes(status) ? 'warn' : ''}`}><strong>Şimdi:</strong> {nextStep(status)}</p>
+      )}
+    </div>
   )
 }
 

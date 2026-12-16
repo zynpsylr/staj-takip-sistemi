@@ -8,6 +8,7 @@ import CalendarPage from './pages/CalendarPage'
 import CommissionHome from './pages/CommissionHome'
 import { Login, Register, Verify } from './pages/Auth'
 import StudentHome from './pages/StudentHome'
+import { Topbar } from './components/Topbar'
 
 interface AuthState {
   user: User | null
@@ -72,14 +73,10 @@ export default function App() {
                       </>
                     )}
                   </nav>
-                  <div className="sidebar-foot">
-                    <div>{user.full_name}</div>
-                    <div className="small">{user.role === 'commission' ? 'Staj komisyonu' : user.email}</div>
-                    <button className="link" onClick={logout}>Çıkış</button>
-                  </div>
                 </aside>
               )}
               <main>
+                {user && <Topbar />}
                 <Routes>
                   <Route path="/giris" element={<Login />} />
                   <Route path="/kayit" element={<Register />} />

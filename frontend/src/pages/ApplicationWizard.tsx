@@ -65,6 +65,7 @@ export default function ApplicationWizard() {
   const [panel, setPanel] = useState<Panel>('ek1')
   const [endDate, setEndDate] = useState<string | null>(null)
   const [previous, setPrevious] = useState('Yok')
+  const autoNo = useRef(1)
   const [saveState, setSaveState] = useState('')
   const [restored, setRestored] = useState(false)
   const [error, setError] = useState('')
@@ -119,6 +120,7 @@ export default function ApplicationWizard() {
   useEffect(() => {
     api<Application[]>('/api/applications').then((list) => {
       const done = list.filter((o) => o.id !== Number(id) && COUNTED.includes(o.status))
+      autoNo.current = Math.min(2, list.filter((o) => o.id !== Number(id) && !['taslak', 'duzeltme_istendi'].includes(o.status)).length + 1)
       setPrevious(done.length ? done.map((o) => `${o.work_days} gün (${o.kind === 'yaz' ? 'yaz' : 'dönem içi'})`).join(', ') : 'Yok')
     })
   }, [id])
@@ -153,7 +155,7 @@ export default function ApplicationWizard() {
       try {
         const a = await api<Application>(cur ? `/api/applications/${cur.id}` : '/api/applications', {
           method: cur ? 'PUT' : 'POST',
-          body: JSON.stringify(payload(f)),
+          body: JSON.stringify(payload(cur ? f : { ...f, internship_no: autoNo.current })),
         })
         appRef.current = a
         if (!cur) localStorage.removeItem(key('yeni'))
@@ -236,9 +238,10 @@ export default function ApplicationWizard() {
     setApp(data)
   }
 
-  async function downloadForm(which: 'ek1' | 'ek2' | 'ek3') {
+  async function downloadForm(which: 'ek1' | 'ek2' | 'ek3', blank?: string, title?: string) {
     setError('')
     const a = await flush()
+    if (!a && blank) return download(`/api/forms/blank/${blank}`, `${title}.pdf`) // henüz bir şey yazılmadıysa boş form
     if (!a) return setError('İndirmek için önce doğum tarihini ve staj başlama tarihini gir.')
     const names = { ek1: a.kind === 'yaz' ? 'EK-1' : 'EK-1A', ek2: 'EK-2', ek3: 'EK-3' }
     const ext = which === 'ek3' ? 'xlsx' : 'pdf'
@@ -444,30 +447,21 @@ export default function ApplicationWizard() {
   const toolbar = (which: 'ek1' | 'ek2', blank: string, title: string) => (
     <div className="pdf-toolbar">
       {which === 'ek1' && (
-        <>
-          <label className="inline">
-            Staj türü
-            <select value={form.kind} onChange={(e) => set('kind', e.target.value as ApplicationForm['kind'])}>
-              <option value="yaz">Yaz stajı (EK-1)</option>
-              <option value="donem_ici">Dönem içi staj (EK-1A)</option>
-            </select>
-          </label>
-          <label className="inline">
-            Kaçıncı staj
-            <select value={form.internship_no} onChange={(e) => set('internship_no', Number(e.target.value))}>
-              <option value={1}>1. staj</option>
-              <option value={2}>2. staj</option>
-            </select>
-          </label>
-        </>
+        <div className="seg" role="group" aria-label="Staj türü">
+          <button type="button" className={form.kind === 'yaz' ? 'on' : ''} onClick={() => set('kind', 'yaz')}>
+            EK-1 · Yaz / ara dönem stajı
+          </button>
+          <button type="button" className={form.kind === 'donem_ici' ? 'on' : ''} onClick={() => set('kind', 'donem_ici')}>
+            EK-1A · Dönem içi staj
+          </button>
+        </div>
       )}
       <span className="spacer" />
-      <button type="button" onClick={() => downloadForm(which)}>PDF indir</button>
+      <button type="button" onClick={() => downloadForm(which, blank, title)}>PDF indir</button>
       <button type="button" className="secondary" onClick={() => {
         setSendTo(form.supervisor_email || form.company_email || '')
         setShowSend(!showSend)
       }}>İşyerine e-postayla gönder</button>
-      <button type="button" className="link" onClick={() => download(`/api/forms/blank/${blank}`, `${title} (boş).pdf`)}>Boş form</button>
     </div>
   )
 

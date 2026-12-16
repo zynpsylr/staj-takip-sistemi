@@ -126,6 +126,25 @@ def upload_signed(app_id: int, file: UploadFile = File(...), user: User = Depend
     return to_out(app)
 
 
+@router.post("/review/applications/{app_id}/defter/approve", response_model=ApplicationOut)
+def approve_defter(app_id: int, body: ReviewIn, user: User = Depends(commission_only), db: Session = Depends(get_db)):
+    """Defter ve sicil fişi uygun: staj onaylanır."""
+    app = get_app(db, app_id)
+    do_transition(db, app, Status.STAJ_ONAYLANDI, user, body.note)
+    db.commit()
+    return to_out(app)
+
+
+@router.post("/review/applications/{app_id}/defter/request-revision", response_model=ApplicationOut)
+def defter_revision(app_id: int, body: ReviewIn, user: User = Depends(commission_only), db: Session = Depends(get_db)):
+    if not (body.note or "").strip():
+        raise HTTPException(400, "Öğrenciye defterde neyi düzeltmesi gerektiğini yazın")
+    app = get_app(db, app_id)
+    do_transition(db, app, Status.DEFTER_DUZELTME_ISTENDI, user, body.note)
+    db.commit()
+    return to_out(app)
+
+
 # --- Akademik takvim ---
 
 @router.get("/calendar", response_model=list[CalendarOut])

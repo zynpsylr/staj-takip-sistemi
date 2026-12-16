@@ -72,12 +72,23 @@ REQUIRED_ON_SUBMIT = [
     ("işyeri adresi", "company_address"), ("işveren/yetkili adı", "supervisor_name"),
 ]
 STUDENT_UPLOADS = {"ek1": DocKind.EK1, "ek2": DocKind.EK2, "transkript": DocKind.TRANSKRIPT}
+# Staj bittikten sonra: staj defteri (PDF) ve işyerinin doldurduğu sicil fişinin taraması
+END_UPLOADS = {"defter": DocKind.DEFTER, "sicil": DocKind.SICIL}
+END_STATUSES = (Status.IMZALI_BELGE_YUKLENDI, Status.DEFTER_BEKLENIYOR, Status.DEFTER_DUZELTME_ISTENDI)
 
 
 @router.post("/applications/{app_id}/documents/{kind}", response_model=ApplicationOut)
 def upload_document(app_id: int, kind: str, file: UploadFile = File(..., description="İmzalı belgenin taraması"),
                     user: User = Depends(student_only), db: Session = Depends(get_db)):
     """Öğrencinin yüklediği taramalar: imzalı EK-1/EK-1A, imzalı EK-2 (ücretliyse), transkript (dönem içi)."""
+    if kind in END_UPLOADS:
+        app = own_app(db, app_id, user)
+        if app.status not in END_STATUSES:
+            raise HTTPException(409, "Staj defteri ve sicil fişi, komisyon imzalı belgeyi yükledikten sonra yüklenir")
+        save_upload(db, app, END_UPLOADS[kind], file, user)
+        db.commit()
+        db.refresh(app)
+        return to_out(app)
     if kind not in STUDENT_UPLOADS:
         raise HTTPException(404, "Bilinmeyen belge türü")
     app = own_app(db, app_id, user, editable=True)
@@ -106,6 +117,23 @@ def submit(app_id: int, user: User = Depends(student_only), db: Session = Depend
     note = "Öğrenci düzeltip yeniden gönderdi" if app.status == Status.DUZELTME_ISTENDI else None
     workflow.transition(db, app, Status.HOCA_INCELEMESINDE, user, note)
     app.submitted_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(app)
+    return to_out(app)
+
+
+@router.post("/applications/{app_id}/defter/submit", response_model=ApplicationOut)
+def submit_defter(app_id: int, user: User = Depends(student_only), db: Session = Depends(get_db)):
+    """Staj bitince: yüklenen defter ve sicil fişini komisyonun incelemesine gönderir."""
+    app = own_app(db, app_id, user)
+    if app.status not in END_STATUSES:
+        raise HTTPException(409, "Bu başvuru için şu an defter gönderilemez")
+    missing = [label for k, label in ((DocKind.DEFTER, "staj defteri"), (DocKind.SICIL, "sicil fişi"))
+               if not active_doc(app, k)]
+    if missing:
+        raise HTTPException(400, "Önce yükleyin: " + ", ".join(missing))
+    note = "Öğrenci defteri düzeltip yeniden gönderdi" if app.status == Status.DEFTER_DUZELTME_ISTENDI else None
+    workflow.transition(db, app, Status.DEFTER_INCELEMEDE, user, note)
     db.commit()
     db.refresh(app)
     return to_out(app)
@@ -147,6 +175,15 @@ def download_document(doc_id: int, user: User = Depends(current_user), db: Sessi
 def notifications(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return db.scalars(select(Notification).where(Notification.user_id == user.id)
                       .order_by(Notification.created_at.desc()).limit(50)).all()
+
+
+@router.delete("/notifications/{note_id}", status_code=204)
+def delete_notification(note_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    n = db.get(Notification, note_id)
+    if n is None or n.user_id != user.id:
+        raise HTTPException(404, "Bildirim bulunamadı")
+    db.delete(n)
+    db.commit()
 
 
 @router.post("/notifications/read")

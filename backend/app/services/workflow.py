@@ -1,5 +1,6 @@
 """Başvuru durum makinesi. Her geçiş kaydedilir ve öğrenciye bildirim gider."""
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Application, Notification, Role, Status, StatusEvent, User
@@ -18,6 +19,7 @@ TRANSITIONS: dict[tuple[Status, Status], Role] = {
     (S.BUROYA_GONDERILDI, S.IMZALI_BELGE_YUKLENDI): Role.COMMISSION,
     # Faz 3
     (S.IMZALI_BELGE_YUKLENDI, S.DEFTER_BEKLENIYOR): Role.COMMISSION,
+    (S.IMZALI_BELGE_YUKLENDI, S.DEFTER_INCELEMEDE): Role.STUDENT,  # staj bitince defter + sicil fişi
     (S.DEFTER_BEKLENIYOR, S.DEFTER_INCELEMEDE): Role.STUDENT,
     (S.DEFTER_INCELEMEDE, S.DEFTER_DUZELTME_ISTENDI): Role.COMMISSION,
     (S.DEFTER_DUZELTME_ISTENDI, S.DEFTER_INCELEMEDE): Role.STUDENT,
@@ -48,6 +50,8 @@ MESSAGES = {
         "Komisyonun imzaladığı belge sisteme yüklendi. Staj başlangıcından 3 gün önce "
         "e-Devlet'ten 4A işe giriş bildirgenizi kontrol ediniz; SGK girişi yoksa staja başlamayınız."
     ),
+    S.DEFTER_INCELEMEDE: "Staj defteriniz ve sicil fişiniz alındı, komisyon incelemesine düştü.",
+    S.DEFTER_DUZELTME_ISTENDI: "Staj defterinizde eksiklik tespit edildi. Lütfen düzeltip tekrar yükleyiniz.",
     S.STAJ_ONAYLANDI: "Stajınız komisyon tarafından onaylanmıştır.",
     S.AKTARILDI: "Staj süreciniz komisyon tarafından tamamlanmıştır. Danışmanınızın OBS not girişi beklenmektedir.",
 }
@@ -72,7 +76,7 @@ def record(db: Session, app: Application, target: Status, actor: User, note: str
     db.add(StatusEvent(application=app, from_status=app.status if app.id else None,
                        to_status=target, actor_id=actor.id, note=note))
     app.status = target
-    if target == S.DUZELTME_ISTENDI:
+    if target in (S.DUZELTME_ISTENDI, S.DEFTER_DUZELTME_ISTENDI):
         app.commission_note = note
     if target == S.TASLAK:
         return
@@ -81,3 +85,18 @@ def record(db: Session, app: Application, target: Status, actor: User, note: str
         message += f"\nKomisyon notu: {note}"
     db.add(Notification(user_id=app.student_id, application_id=app.id, message=message))
     send_mail(app.email, f"Staj başvurusu: {LABELS[target]}", message)
+    if target in TO_COMMISSION:
+        notify_commission(db, app, TO_COMMISSION[target].format(name=app.full_name, no=app.student_no))
+
+
+# Öğrenci bir şey gönderdiğinde hocaya giden bildirim
+TO_COMMISSION = {
+    S.HOCA_INCELEMESINDE: "{name} ({no}) staj başvurusunu gönderdi, incelemeni bekliyor.",
+    S.DEFTER_INCELEMEDE: "{name} ({no}) staj defterini ve sicil fişini yükledi, incelemeni bekliyor.",
+}
+
+
+def notify_commission(db: Session, app: Application, message: str) -> None:
+    for u in db.scalars(select(User).where(User.role == Role.COMMISSION)):
+        db.add(Notification(user_id=u.id, application_id=app.id, message=message))
+        send_mail(u.email, "Staj sistemi: incelemeni bekleyen iş", message)

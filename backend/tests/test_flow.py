@@ -168,7 +168,7 @@ def test_paid_requires_signed_ek2_and_donem_ici_requires_transcript(client):
 def test_unknown_document_kind(client):
     student = login(client, "can@ogr.balikesir.edu.tr")
     r = client.post("/api/applications", headers=student, json=FORM)
-    r = client.post(f"/api/applications/{r.json()['id']}/documents/sicil", headers=student, files={"file": PDF})
+    r = client.post(f"/api/applications/{r.json()['id']}/documents/vesika", headers=student, files={"file": PDF})
     assert r.status_code == 404
 
 
@@ -203,3 +203,39 @@ def test_calendar_overview(client):
     labels = [h["label"] for h in y["holidays"]]
     assert "Ramazan Bayramı" in labels and "Cumhuriyet Bayramı" in labels and "Zafer Bayramı" in labels
     assert by["2025-2026"]["summer"]["ends_before"] == "2026-09-14"
+
+
+def test_defter_sicil_and_notifications(client):
+    student = login(client, "zey@ogr.balikesir.edu.tr", name="Zey Test")
+    hoca = login(client, "hoca@balikesir.edu.tr", name="Staj Komisyonu")
+    r = apply(client, student, full_name="Zey Test", email="zey@ogr.balikesir.edu.tr")
+    app_id = r.json()["id"]
+
+    # Öğrenci gönderince hocaya bildirim düşer, silinebilir
+    notes = client.get("/api/notifications", headers=hoca).json()
+    assert any("başvurusunu gönderdi" in n["message"] for n in notes)
+    assert client.delete(f"/api/notifications/{notes[0]['id']}", headers=student).status_code == 404
+    assert client.delete(f"/api/notifications/{notes[0]['id']}", headers=hoca).status_code == 204
+
+    # Defter, imzalı belge yüklenmeden yüklenemez
+    up = lambda kind: client.post(f"/api/applications/{app_id}/documents/{kind}", headers=student,  # noqa: E731
+                                  files={"file": (f"{kind}.pdf", b"%PDF d", "application/pdf")})
+    assert up("defter").status_code == 409
+    client.post(f"/api/review/applications/{app_id}/approve", headers=hoca, json={})
+    client.post("/api/review/dispatch", headers=hoca, json={"application_ids": [app_id]})
+    client.post(f"/api/review/applications/{app_id}/signed-document", headers=hoca,
+                files={"file": ("imzali.pdf", b"%PDF imzali", "application/pdf")})
+
+    assert up("defter").status_code == 200
+    assert client.post(f"/api/applications/{app_id}/defter/submit", headers=student).status_code == 400  # sicil yok
+    assert up("sicil").status_code == 200
+    r = client.post(f"/api/applications/{app_id}/defter/submit", headers=student)
+    assert r.json()["status"] == "defter_incelemede"
+    assert any("defterini" in n["message"] for n in client.get("/api/notifications", headers=hoca).json())
+
+    r = client.post(f"/api/review/applications/{app_id}/defter/request-revision", headers=hoca, json={"note": "Kaşe eksik"})
+    assert r.json()["status"] == "defter_duzeltme_istendi" and r.json()["commission_note"] == "Kaşe eksik"
+    assert up("defter").status_code == 200
+    assert client.post(f"/api/applications/{app_id}/defter/submit", headers=student).json()["status"] == "defter_incelemede"
+    r = client.post(f"/api/review/applications/{app_id}/defter/approve", headers=hoca, json={})
+    assert r.json()["status"] == "staj_onaylandi"
