@@ -60,7 +60,8 @@ def make_app(**kw):
                 start_date=date(2026, 7, 13), end_date=date(2026, 8, 10), work_days=20,
                 saturday_included=False, weekdays=None, paid=False,
                 tax_no=None, tax_office=None, bank_name=None, iban=None, birth_date=date(2003, 4, 5),
-                company_address="Balıkesir", company_staff_count=40, company_contact_phone="02661234567", documents=[])
+                company_address="Balıkesir", company_staff_count=40, company_contact_phone="02661234567",
+                documents=[SimpleNamespace(kind=SimpleNamespace(value="ek2"), active=True)])
     base.update(kw)
     base["kind"] = SimpleNamespace(value=kw.get("kind_value", "yaz"))
     return SimpleNamespace(**base)
@@ -77,7 +78,7 @@ def test_rule_checks_clean_application():
 
 def test_rule_checks_flag_problems():
     app = make_app(start_date=date(2026, 7, 1), end_date=date(2026, 7, 20), work_days=10,
-                   paid=True, iban="TR00", tc_no="123")
+                   paid=True, iban="TR00", tc_no="123", documents=[])
     r = by_no(run_rule_checks(app, P, date(2026, 6, 20), has_ek2=False))
     for no in (4, 7, 8, 9, 10, 21, 23):
         assert r[no].result == "uyari", no

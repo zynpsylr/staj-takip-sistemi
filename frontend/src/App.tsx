@@ -68,6 +68,7 @@ export default function App() {
                         <NavLink to="/" end>Stajlarım</NavLink>
                         <NavLink to="/basvuru/yeni">Yeni başvuru</NavLink>
                         <NavLink to="/bilgi">Staj hakkında</NavLink>
+                        <NavLink to="/takvim">Akademik takvim</NavLink>
                       </>
                     )}
                   </nav>
@@ -87,6 +88,7 @@ export default function App() {
                   {user?.role === 'student' && (
                     <>
                       <Route path="/bilgi" element={<InfoPage />} />
+                      <Route path="/takvim" element={<CalendarPage />} />
                       <Route path="/" element={<StudentHome />} />
                       <Route path="/basvuru/yeni" element={<ApplicationWizard />} />
                       <Route path="/basvuru/:id/adim" element={<ApplicationWizard />} />

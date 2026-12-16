@@ -72,6 +72,7 @@ export interface ApplicationForm {
   company_contact_phone: string
   company_field: string
   company_fax: string | null
+  company_sgk_no: string | null
   company_email: string | null
   engineer_info: string | null
   abroad: boolean | null

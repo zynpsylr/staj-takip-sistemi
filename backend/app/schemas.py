@@ -27,11 +27,12 @@ class UserOut(BaseModel):
 
 
 class ApplicationIn(BaseModel):
-    full_name: str
-    tc_no: str
+    """Taslak kaydı eksik alanlarla yapılabilir; eksikler gönderirken kontrol edilir."""
+    full_name: str = ""
+    tc_no: str = ""
     department: str = "Bilgisayar Mühendisliği"
-    student_no: str
-    phone: str
+    student_no: str = ""
+    phone: str = ""
     birth_date: date
     email: EmailStr
     internship_no: int = Field(1, ge=1, le=2)
@@ -41,12 +42,13 @@ class ApplicationIn(BaseModel):
     saturday_included: bool = False
     weekdays: list[int] | None = None
     paid: bool = False
-    company_name: str
-    company_address: str
+    company_name: str = ""
+    company_address: str = ""
     company_staff_count: int | None = None
-    company_contact_phone: str
+    company_contact_phone: str = ""
     company_field: str = ""
     company_fax: str | None = None
+    company_sgk_no: str | None = None
     company_email: str | None = None
     engineer_info: str | None = None
     abroad: bool | None = False

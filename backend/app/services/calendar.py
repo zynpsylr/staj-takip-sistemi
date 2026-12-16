@@ -96,3 +96,43 @@ def earliest_summer_start(year: int, periods: list[Period]) -> date | None:
     while d.weekday() != 0:
         d += timedelta(days=1)
     return d
+
+
+SOURCE_URL = "https://oidb.balikesir.edu.tr/akademik-takvim"
+
+
+def academic_years(periods: list[Period]) -> list[str]:
+    """Takvimdeki güz yarıyıllarından öğretim yıllarını çıkarır: ["2025-2026", "2026-2027"]."""
+    return sorted({f"{p.start.year}-{p.start.year + 1}" for p in periods
+                   if p.kind == CalendarKind.DERS and p.start.month >= 8})
+
+
+def year_overview(year: str, periods: list[Period]) -> dict:
+    """Bir öğretim yılının staj açısından özeti: dönemler, sınavlar, tatiller ve staj pencereleri."""
+    y0 = int(year[:4])
+    lo, hi = date(y0, 9, 1), date(y0 + 1, 8, 31)
+    inside = [p for p in periods if lo <= p.start <= hi]
+    inside += [p for y in (y0, y0 + 1) for p in fixed_holidays(y) if lo <= p.start <= hi]
+    inside = sorted(set(inside), key=lambda p: (p.start, p.end))
+
+    def items(kinds):
+        return [{"kind": p.kind.value, "start": p.start, "end": p.end, "label": p.label}
+                for p in inside if p.kind in kinds]
+
+    summer_start = earliest_summer_start(y0 + 1, periods)
+    next_fall = min((p.start for p in periods if p.kind == CalendarKind.DERS and p.start.year == y0 + 1
+                     and p.start.month >= 8), default=None)
+    exams = [p for p in inside if p.kind == CalendarKind.SINAV]
+    return {
+        "year": year,
+        "terms": items({CalendarKind.DERS}),
+        "exams": items({CalendarKind.SINAV}),
+        "holidays": items({CalendarKind.TATIL, CalendarKind.ARIFE}),
+        "summer": {
+            "earliest_start": summer_start,
+            "ends_before": next_fall,
+            "after_exam": max((p.end for p in exams if p.end.month in (6, 7, 8)), default=None),
+            "application": {"start": date(y0 + 1, 6, 1), "end": date(y0 + 1, 7, 15)},
+        },
+        "source": SOURCE_URL,
+    }

@@ -22,37 +22,43 @@ from ..models import Application, InternshipKind
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 FONT = "LiberationSans"
 
-# Resmi PDF'lerde (form sözlüğü olmayan) metin kutusu annotasyonları var. Konumları bu
-# kutulardan okunur; kutular çıktıdan kaldırılır, metin sayfanın üstüne yazılır.
-EK1_MAP = {
-    "fill_2": "tc", "fill_4": "name", "fill_5": "birth", "fill_3": "previous", "fill_6": "student_no",
-    "EPosta Adresi Telefon No": "contact", "fill_8": "company_name", "fill_9": "abroad", "fill_10": "company_field",
-    "fill_11": "start", "Telefon No": "company_phone", "fill_13": "end", "Faks No": "company_fax",
-    "EPosta Adresi": "company_email", "fill_15": "kind_days", "fill_17": "staff", "fill_18": "saturday",
-    "fill_19": "engineers", "fill_20": "paid", "fill_21": "sup_name", "fill_22": "sup_title",
-    "EPosta adresi": "sup_email", "Telefon No_2": "sup_phone",
-}
-EK1A_MAP = {
-    "fill_8": "tc", "fill_10": "name", "fill_11": "birth", "fill_9": "previous", "fill_12": "student_no",
-    "EPosta Adresi Telefon No": "contact", "fill_14": "company_name", "fill_15": "abroad", "fill_16": "company_field",
-    "fill_17": "start", "Telefon No": "company_phone", "fill_19": "end", "Faks No": "company_fax",
-    "EPosta Adresi": "company_email", "fill_21": "kind_days", "fill_23": "staff", "fill_24": "saturday",
-    "fill_25": "engineers", "fill_26": "paid", "fill_27": "sup_name", "fill_28": "sup_title",
-    "EPosta adresi": "sup_email", "Telefon No_2": "sup_phone",
-    # Dönem içi staj günleri (Pzt..Cmt)
-    "Check Box21": "wd0", "Check Box20": "wd1", "Check Box22": "wd2", "Check Box23": "wd3",
-    "Check Box24": "wd4", "Check Box25": "wd5",
-}
+PAGE_H = 841.89  # A4
+
+# EK-1 (KDYS.FR.0400, 10.11.2025) ve EK-1A (KDYS.FR.0398) fakültenin yayımladığı Word
+# dosyalarından PDF'e çevrildi. Kutular sayfanın üstünden ölçüldü: (alan, x0, üst, x1, alt).
+_EK1_TOP = [
+    ("department_short", 43, 125, 151, 137),
+    ("tc", 156, 183, 283, 211), ("student_no", 410, 183, 561, 211), ("name", 156, 211, 283, 234),
+    ("previous", 410, 211, 561, 234), ("birth", 156, 234, 283, 258), ("contact", 410, 234, 561, 258),
+    ("company_name", 128, 270, 254, 305), ("abroad", 424, 270, 554, 305), ("company_sgk", 128, 305, 254, 329),
+    ("start", 424, 305, 554, 329), ("company_field", 128, 329, 254, 343), ("end", 424, 329, 554, 343),
+    ("company_phone", 128, 343, 254, 357), ("saturday", 424, 343, 554, 357), ("company_fax", 128, 357, 254, 371),
+    ("kind_days", 424, 357, 554, 386), ("company_email", 128, 371, 254, 386), ("staff", 128, 386, 254, 400),
+    ("paid", 424, 386, 554, 400), ("engineers", 128, 400, 554, 423),
+    ("sup_name", 108, 438, 378, 452), ("sup_title", 108, 452, 378, 466), ("sup_email", 108, 466, 378, 480),
+    ("sup_phone", 108, 480, 378, 495),
+]
+_EK1A_DAYS = [(f"wd{i}", x0, 522, x1, 534) for i, (x0, x1) in
+              enumerate([(40, 123), (123, 210), (210, 294), (294, 382), (382, 469), (469, 554)])]
+
+
+def _from_top(rows):
+    return [(k, [x0, PAGE_H - bottom, x1, PAGE_H - top]) for k, x0, top, x1, bottom in rows]
+
+
+# EK-2 (KDYS.FR.0298 Rev. 01, 11.02.2026) PDF'inde kutular hazır: adlarından eşlenir.
 EK2_MAP = {
-    "fill_3": "name", "TC Kimlik No": "tc", "fill_5": "birth", "fill_6": "student_no", "Bölüm": "department",
-    "Telefon ve EPosta": "contact", "fill_9": "tax_no", "Vergi Dairesi": "tax_office", "fill_11": "company_name",
-    "fill_12": "staff", "TelFax": "company_phone", "Adres": "company_address", "fill_15": "bank",
-    "İBAN": "iban", "TL Rakamla": "wage", "Tarih32_af_date": "start", "Tarih33_af_date": "end",
-    "fill_2": "days", "fill_24": "name",
+    "fill_2": "name", "TC Kimlik No": "tc", "fill_4": "birth", "fill_5": "student_no", "Bölüm": "department",
+    "Telefon ve EPosta": "contact", "fill_8": "tax_no", "fill_9": "company_sgk", "Vergi Dairesi": "tax_office",
+    "fill_11": "company_name", "fill_12": "staff", "TelFax": "company_phone", "Adres": "company_address",
+    "fill_15": "bank", "İBAN": "iban_no_tr", "TL Rakamla": "wage", "Tarih32_af_date": "start",
+    "Tarih33_af_date": "end", "fill_1": "days", "fill_24": "name",
     # Girişteki "…/…/20… - …/…/20…" boşlukları
     "Text1": "start_d", "Text2": "start_m", "Text3": "start_y", "Text111": "end_d", "Text222": "end_m",
     "Text333": "end_y",
 }
+COVER = {"department_short"}  # altındaki noktalı çizgi beyazla örtülür
+
 
 CENTERED = {f"wd{i}" for i in range(6)} | {f"{p}_{q}" for p in ("start", "end") for q in "dmy"}
 
@@ -93,6 +99,9 @@ def _values(app: Application, previous: str) -> dict[str, str]:
         "sup_email": app.supervisor_email or "", "sup_phone": app.supervisor_phone or "",
         "tax_no": app.tax_no or "", "tax_office": app.tax_office or "", "bank": app.bank_name or "",
         "iban": app.iban or "", "wage": app.wage or "",
+        "iban_no_tr": (app.iban or "").replace(" ", "").upper().removeprefix("TR"),
+        "department_short": app.department.removesuffix(" Mühendisliği") if app.department else "",
+        "company_sgk": app.company_sgk_no or "",
         "start_d": f"{app.start_date:%d}" if app.start_date else "", "start_m": f"{app.start_date:%m}" if app.start_date else "",
         "start_y": f"{app.start_date:%y}" if app.start_date else "", "end_d": f"{app.end_date:%d}" if app.end_date else "",
         "end_m": f"{app.end_date:%m}" if app.end_date else "", "end_y": f"{app.end_date:%y}" if app.end_date else "",
@@ -125,27 +134,55 @@ def _write(c: canvas.Canvas, text: str, rect: list[float], center: bool = False)
         c.drawString(x0 + 2, baseline, text)
 
 
-def _fill(template: Path, mapping: dict[str, str], vals: dict[str, str]) -> bytes:
-    out = PdfWriter(clone_from=str(template))
+def _widgets(template: Path) -> dict[str, list[float]]:
+    page = PdfReader(str(template)).pages[0]
+    annots = page.get("/Annots")
+    annots = annots.get_object() if annots else []
+    return {str(a.get_object().get("/T")): [float(v) for v in a.get_object()["/Rect"]]
+            for a in annots if a.get_object().get("/Subtype") == "/Widget"}
+
+
+@lru_cache
+def boxes(kind: str) -> tuple[tuple[str, tuple[float, ...]], ...]:
+    """Formdaki doldurulacak kutular: (alan, (x0, y0, x1, y1)) — PDF koordinatı, sol alt köşe."""
+    if kind == "ek1":
+        rows = _from_top(_EK1_TOP)
+    elif kind == "ek1a":
+        rows = _from_top(_EK1_TOP + _EK1A_DAYS)
+    elif kind == "ek2":
+        w = _widgets(template_path("ek2"))
+        rows = [(key, w[name]) for name, key in EK2_MAP.items() if name in w]
+    else:
+        raise KeyError(kind)
+    return tuple((k, tuple(round(v, 1) for v in r)) for k, r in rows)
+
+
+LAYOUT_KINDS = ("ek1", "ek1a", "ek2")
+
+
+def layout(kind: str) -> dict:
+    return {"width": 595.3, "height": PAGE_H,
+            "fields": [{"key": k, "rect": list(r)} for k, r in boxes(kind)]}
+
+
+def _fill(kind: str, vals: dict[str, str]) -> bytes:
+    out = PdfWriter(clone_from=str(template_path(kind)))
     page = out.pages[0]
     w, h = float(page.mediabox.width), float(page.mediabox.height)
     annots = page.get("/Annots")
-    annots = annots.get_object() if annots else []
-    boxes, keep = {}, []
-    for ref in annots:
-        a = ref.get_object()
-        if a.get("/Subtype") == "/Widget":
-            boxes[str(a.get("/T"))] = [float(v) for v in a["/Rect"]]
-        else:
-            keep.append(ref)
-    page[NameObject("/Annots")] = ArrayObject(keep)
+    if annots:  # resmi PDF'teki boş form kutularını kaldır, yazı sayfanın üstüne basılır
+        keep = [ref for ref in annots.get_object() if ref.get_object().get("/Subtype") != "/Widget"]
+        page[NameObject("/Annots")] = ArrayObject(keep)
 
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=(w, h))
-    c.setFillColorRGB(0, 0, 0.55)  # el yazısından ayrılsın diye koyu mavi
-    for name, key in mapping.items():
-        if name in boxes:
-            _write(c, vals.get(key, ""), boxes[name], center=key in CENTERED)
+    for key, rect in boxes(kind):
+        text = vals.get(key, "")
+        if key in COVER and text:
+            c.setFillColorRGB(1, 1, 1)
+            c.rect(rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1], stroke=0, fill=1)
+        c.setFillColorRGB(0, 0, 0.55)  # el yazısından ayrılsın diye koyu mavi
+        _write(c, text, list(rect), center=key in CENTERED)
     c.save()
     buf.seek(0)
     page.merge_page(PdfReader(buf).pages[0])
@@ -159,10 +196,9 @@ def template_path(kind: str) -> Path:
 
 
 def fill_ek1(app: Application, previous: str) -> bytes:
-    """Yaz stajında EK-1, dönem içinde EK-1A (staj günleri işaretli)."""
-    yaz = app.kind == InternshipKind.YAZ
-    return _fill(template_path("ek1" if yaz else "ek1a"), EK1_MAP if yaz else EK1A_MAP, _values(app, previous))
+    """Yaz/ara dönem stajında EK-1 (KDYS.FR.0400), dönem içinde EK-1A (KDYS.FR.0398, staj günleri işaretli)."""
+    return _fill("ek1" if app.kind == InternshipKind.YAZ else "ek1a", _values(app, previous))
 
 
 def fill_ek2(app: Application) -> bytes:
-    return _fill(template_path("ek2"), EK2_MAP, _values(app, ""))
+    return _fill("ek2", _values(app, ""))

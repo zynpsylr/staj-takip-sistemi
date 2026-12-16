@@ -4,6 +4,7 @@ Sütunlar Mühendislik Fakültesi'nin "MF_Staj ve Staj Ücretlerine İşsizlik F
 (EK-3) şablonuyla aynı sıradadır. İşletme sütunları yalnızca ücretli stajda zorunludur.
 """
 
+import io
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -32,6 +33,12 @@ def ek3_row(i: int, a) -> list:
 
 
 def write_ek3(applications: list, path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(ek3_bytes(applications))
+    return path
+
+
+def ek3_bytes(applications: list) -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "page 1"
@@ -43,6 +50,6 @@ def write_ek3(applications: list, path: Path) -> Path:
         ws.append(ek3_row(i, a))
     for col in ws.columns:
         ws.column_dimensions[col[0].column_letter].width = 18
-    path.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(path)
-    return path
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

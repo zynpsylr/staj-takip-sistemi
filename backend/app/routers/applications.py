@@ -66,6 +66,11 @@ def update_draft(app_id: int, body: ApplicationIn, user: User = Depends(student_
     return to_out(app)
 
 
+REQUIRED_ON_SUBMIT = [
+    ("ad soyad", "full_name"), ("T.C. kimlik no", "tc_no"), ("öğrenci numarası", "student_no"),
+    ("telefon", "phone"), ("işyeri adı", "company_name"), ("işyeri telefonu", "company_contact_phone"),
+    ("işyeri adresi", "company_address"), ("işveren/yetkili adı", "supervisor_name"),
+]
 STUDENT_UPLOADS = {"ek1": DocKind.EK1, "ek2": DocKind.EK2, "transkript": DocKind.TRANSKRIPT}
 
 
@@ -90,8 +95,11 @@ def submit(app_id: int, user: User = Depends(student_only), db: Session = Depend
         raise HTTPException(400, "Önce imzalı ve kaşeli EK-1 formunu yükleyin")
     if app.paid and not all([app.tax_no, app.tax_office, app.bank_name, app.iban]):
         raise HTTPException(400, "Ücretli stajda EK-2 bilgileri (vergi no, vergi dairesi, banka, IBAN) gerekli")
-    if app.paid and not active_doc(app, DocKind.EK2):
-        raise HTTPException(400, "Ücretli stajda öğrenci ve firma tarafından imzalanmış EK-2 formunu yükleyin")
+    missing = [label for label, v in REQUIRED_ON_SUBMIT if not getattr(app, v)]
+    if missing:
+        raise HTTPException(400, "Eksik bilgi: " + ", ".join(missing))
+    if not active_doc(app, DocKind.EK2):
+        raise HTTPException(400, "Öğrenci ve firma tarafından imzalanmış EK-2 formunu yükleyin")
     if app.kind == InternshipKind.DONEM_ICI and not active_doc(app, DocKind.TRANSKRIPT):
         raise HTTPException(400, "Dönem içi stajda OBS'den alınan e-imzalı ya da ıslak imzalı transkripti yükleyin")
     run_checks(db, app)

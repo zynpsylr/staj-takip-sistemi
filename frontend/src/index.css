@@ -123,13 +123,56 @@ h3 { margin: 0 0 6px; }
 .grid > section, .grid > aside { min-width: 0; }
 
 /* Resmi form önizlemesi */
-.form-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 12px; }
-.form-split > .card { margin-bottom: 0; }
-@media (max-width: 1100px) { .form-split { grid-template-columns: 1fr; } }
-.official { position: sticky; top: 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
-.official-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
 .pdf-frame { width: 100%; height: 72vh; border: 1px solid var(--line); border-radius: 4px; background: #e9ecf1; }
-.official-actions { margin-top: 10px; }
 .send-box { margin-top: 10px; padding: 10px; background: #f6f7f9; border-radius: 6px; }
 .upload-box { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
 .doc-frame .pdf-frame { height: 80vh; border: 0; }
+
+/* Resmi PDF üzerinde doldurma */
+.pdf-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px 8px 0 0; border-bottom: 0; }
+.pdf-toolbar label.inline { display: flex; align-items: center; gap: 6px; margin: 0; }
+.pdf-toolbar select { width: auto; }
+.pdf-toolbar .spacer { flex: 1; }
+.pdf-editor { position: relative; width: 100%; max-width: 1000px; margin: 0 auto 16px; background: #fff; border: 1px solid var(--line); box-shadow: 0 2px 12px rgba(20, 30, 60, .12); min-height: 300px; }
+.pdf-canvas { display: block; width: 100%; }
+.pdf-loading { position: absolute; inset: 40px 0 auto; text-align: center; }
+.pdf-field { position: absolute; display: flex; align-items: stretch; box-sizing: border-box; padding: 1px; }
+.pf-input, .pdf-field select.pf-input { width: 100%; height: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding: 0 4px; border: 0; border-radius: 2px; background: rgba(214, 228, 255, .55); color: #0b2a66; font: inherit; font-family: Arial, Helvetica, sans-serif; }
+.pf-input:hover { background: rgba(200, 218, 255, .8); }
+.pf-input:focus { outline: 2px solid var(--accent); background: #fff; }
+.pf-input::placeholder { color: #7a8bb0; font-style: italic; }
+.pf-input[type=date] { padding: 0 2px; }
+.pf-num { width: 4.2em; flex: none; text-align: center; }
+.pf-ro { display: flex; align-items: center; height: 100%; padding: 0 4px; color: #0b2a66; font-family: Arial, Helvetica, sans-serif; white-space: nowrap; overflow: hidden; }
+.pf-pair { display: flex; gap: 3px; width: 100%; height: 100%; align-items: stretch; }
+.pf-check { display: flex; width: 100%; height: 100%; margin: 0; cursor: pointer; align-items: center; justify-content: center; background: rgba(214, 228, 255, .55); font-weight: 700; color: #0b2a66; }
+.pf-check input { position: absolute; opacity: 0; pointer-events: none; }
+.pf-check:focus-within { outline: 2px solid var(--accent); }
+.upload-card { max-width: 1000px; margin: 0 auto 16px; }
+.save-state { font-size: 13px; color: var(--muted); max-width: 55%; text-align: right; }
+details.info-box summary { cursor: pointer; }
+details.info-box[open] summary { margin-bottom: 8px; }
+/* EK-3: Excel satırı */
+.sheet-wrap { overflow-x: auto; border: 1px solid #c8ccd2; }
+.sheet { border-collapse: collapse; font-size: 13px; min-width: max-content; }
+.sheet th, .sheet td { border: 1px solid #d4d7dc; padding: 0; }
+.sheet thead th { background: #eef0f3; font-weight: 500; color: #555; padding: 2px 6px; }
+.sheet .rowhead { background: #eef0f3; color: #555; font-weight: 500; padding: 0 8px; }
+.sheet td.sheet-head { font-weight: 700; padding: 6px 8px; max-width: 170px; white-space: normal; vertical-align: top; background: #fafbfc; }
+.sheet td { min-width: 130px; padding: 0 6px; height: 30px; }
+.sheet td input, .sheet td select { width: 100%; border: 0; background: transparent; padding: 4px 0; font: inherit; margin: 0; }
+.sheet td input:focus, .sheet td select:focus { outline: 2px solid #1d6f42; background: #fff; }
+/* Akademik takvim */
+.calendar .tabs { display: flex; gap: 6px; }
+.staj-summary h2 { margin-top: 0; }
+.staj-summary .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 10px; }
+.staj-summary .facts > div { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.staj-summary .facts > div.hl { border-color: var(--accent); background: #eef4ff; }
+.staj-summary .facts strong { font-size: 1.05rem; }
+.cal-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+.cal-cols h3 { margin: 4px 0 8px; }
+.cal-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.cal-list li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.cal-list li strong { white-space: nowrap; font-weight: 600; }
+details.card summary { cursor: pointer; }
+details.card[open] summary { margin-bottom: 10px; }

@@ -108,6 +108,7 @@ class Application(Base):
     company_staff_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     company_contact_phone: Mapped[str] = mapped_column(String(30))
     company_field: Mapped[str] = mapped_column(String(255), default="")  # yazılım / donanım faaliyeti
+    company_sgk_no: Mapped[str | None] = mapped_column(String(40), nullable=True)  # İşyeri SGK sicil no
     company_fax: Mapped[str | None] = mapped_column(String(30), nullable=True)
     company_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     engineer_info: Mapped[str | None] = mapped_column(String(255), nullable=True)  # mühendis sayısı ve alanı

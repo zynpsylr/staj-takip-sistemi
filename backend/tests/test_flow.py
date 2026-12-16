@@ -14,7 +14,7 @@ FORM = {
 PDF = ("ek1.pdf", b"%PDF-1.4 test", "application/pdf")
 
 
-def apply(client, headers, uploads=("ek1",), **overrides):
+def apply(client, headers, uploads=("ek1", "ek2"), **overrides):
     """Taslak oluştur, imzalı belgeleri yükle, gönder."""
     r = client.post("/api/applications", headers=headers, json={**FORM, **overrides})
     assert r.status_code == 201, r.text
@@ -153,7 +153,7 @@ def test_demo_mode(client, monkeypatch):
 def test_paid_requires_signed_ek2_and_donem_ici_requires_transcript(client):
     student = login(client, "zeynep@ogr.balikesir.edu.tr")
     bank = dict(tax_no="1234567890", tax_office="Karesi", bank_name="Ziraat", iban="TR33 0006 1005 1978 6457 8413 26")
-    r = apply(client, student, paid=True, **bank)
+    r = apply(client, student, uploads=("ek1",), paid=True, **bank)
     assert r.status_code == 400 and "EK-2" in r.json()["detail"]
     r = apply(client, student, uploads=("ek1", "ek2"), paid=True, **bank)
     assert r.status_code == 200, r.text
@@ -161,7 +161,7 @@ def test_paid_requires_signed_ek2_and_donem_ici_requires_transcript(client):
     donem = dict(kind="donem_ici", weekdays=[0, 2, 4], start_date="2027-03-01", internship_no=2)
     r = apply(client, student, **donem)
     assert r.status_code == 400 and "transkript" in r.json()["detail"]
-    r = apply(client, student, uploads=("ek1", "transkript"), **donem)
+    r = apply(client, student, uploads=("ek1", "ek2", "transkript"), **donem)
     assert r.status_code == 200, r.text
 
 
@@ -191,3 +191,15 @@ def test_filled_forms_and_send(client):
 
     other = login(client, "baska@ogr.balikesir.edu.tr")
     assert client.get(f"/api/applications/{app['id']}/forms/ek1", headers=other).status_code == 404
+
+
+def test_calendar_overview(client):
+    student = login(client, "takvim@ogr.balikesir.edu.tr")
+    years = client.get("/api/calendar/overview", headers=student).json()
+    by = {y["year"]: y for y in years}
+    assert {"2025-2026", "2026-2027"} <= set(by)
+    y = by["2026-2027"]
+    assert y["summer"]["earliest_start"] == "2027-07-05"  # bütünleme 28 Haz - 2 Tem 2027
+    labels = [h["label"] for h in y["holidays"]]
+    assert "Ramazan Bayramı" in labels and "Cumhuriyet Bayramı" in labels and "Zafer Bayramı" in labels
+    assert by["2025-2026"]["summer"]["ends_before"] == "2026-09-14"

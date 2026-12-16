@@ -133,6 +133,13 @@ def list_calendar(_: User = Depends(current_user), db: Session = Depends(get_db)
     return db.scalars(select(CalendarEntry).order_by(CalendarEntry.start)).all()
 
 
+@router.get("/calendar/overview")
+def calendar_overview(_: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Resmi akademik takvimin staj açısından özeti, öğretim yılı bazında."""
+    periods = load_periods(db)
+    return [cal.year_overview(y, periods) for y in cal.academic_years(periods)]
+
+
 @router.post("/calendar", response_model=CalendarOut, status_code=201)
 def add_calendar(body: CalendarIn, _: User = Depends(commission_only), db: Session = Depends(get_db)):
     if body.end < body.start:
