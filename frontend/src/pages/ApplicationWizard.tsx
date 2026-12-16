@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api, fmtDate, getToken, ApiError, type Application, type ApplicationForm } from '../api'
+import { OfficialFormPanel } from '../components/OfficialForm'
 
 const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt']
 
@@ -39,6 +40,7 @@ export default function ApplicationWizard() {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
   const [busy, setBusy] = useState(false)
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
     if (!id) return
@@ -87,7 +89,6 @@ export default function ApplicationWizard() {
       work_days: Number(form.work_days),
       company_staff_count: form.company_staff_count ? Number(form.company_staff_count) : null,
       weekdays: form.kind === 'donem_ici' ? form.weekdays : null,
-      ...(form.paid ? {} : { tax_no: null, tax_office: null, bank_name: null, iban: null, wage: null }),
     }
     setBusy(true)
     try {
@@ -97,7 +98,8 @@ export default function ApplicationWizard() {
       })
       setApp(a)
       setForm(pick(a))
-      setSaved('Kaydedildi.')
+      setSaved('Kaydedildi, resmi form güncellendi.')
+      setVersion((v) => v + 1)
       setPanel(next)
       if (!id) navigate(`/basvuru/${a.id}/adim`, { replace: true })
     } catch (err) {
@@ -176,10 +178,10 @@ export default function ApplicationWizard() {
       <section className="card info-box">
         <h2>1. Başvurmadan önce</h2>
         <ol>
-          <li><strong>{formName} Zorunlu Staj Kabul Formu</strong>nu aşağıdan doldur ve 2 nüsha yazdır.</li>
-          <li>Formu staj yapacağın yere <strong>ıslak imza ve kaşe</strong> ile onaylat, öğrenci onayı bölümünü sen imzala.</li>
+          <li><strong>{formName} Zorunlu Staj Kabul Formu</strong>nu burada doldur; bilgilerin resmi formun üzerine yazılır. İstersen boş resmi formu indirip kendin de doldurabilirsin.</li>
+          <li>Formu indir ya da doğrudan <strong>staj yerine e-postayla gönder</strong>. İşyeri kendi bölümünü <strong>imzalayıp kaşeler</strong>, sen de öğrenci onayı bölümünü imzalarsın.</li>
           <li>İmzalı formu <strong>tarat</strong> (PDF ya da fotoğraf) ve buraya yükle.</li>
-          <li>Ücretli stajsan <strong>EK-2 İşsizlik Fonu Katkısı Bilgi Formu</strong>nu doldur, yazdır; sen ve firma imzalayın, taratıp yükle.</li>
+          <li>Ücretli stajsan <strong>EK-2 İşsizlik Fonu Katkısı Bilgi Formu</strong>nu da aynı şekilde doldur, sen ve firma imzalayın, taratıp yükle.</li>
           <li><strong>EK-3</strong> staj bürosu listesi herkes için gereklidir; senin bilgilerinden otomatik oluşur, sadece kontrol et.</li>
           <li>Dönem içi stajda OBS'den aldığın <strong>e-imzalı ya da ıslak imzalı transkripti</strong> yükle (devam zorunluluğu olmadığını göstermek için).</li>
           <li>Başvuruyu gönder. Komisyon inceler, onaylarsa staj bürosuna iletir.</li>
@@ -193,17 +195,17 @@ export default function ApplicationWizard() {
       <div className="doc-cards">
         <button type="button" className={`doc-card ${panel === 'ek1' ? 'open' : ''}`} onClick={() => setPanel(panel === 'ek1' ? null : 'ek1')}>
           <strong>{formName} Staj Kabul Formu</strong>
-          <span className="small muted">Doldur, yazdır, imzalat, taratıp yükle</span>
+          <span className="small muted">Doldur, işyerine imzalat, taratıp yükle</span>
           <span className={`pill ${ek1Doc ? 'pill-ok' : app ? 'pill-wait' : ''}`}>
             {ek1Doc ? 'İmzalı form yüklendi' : app ? 'Dolduruldu, imzalı tarama bekleniyor' : 'Doldurulmadı'}
           </span>
         </button>
-        <button type="button" className={`doc-card ${panel === 'ek2' ? 'open' : ''}`} disabled={!app || !form.paid}
+        <button type="button" className={`doc-card ${panel === 'ek2' ? 'open' : ''}`} disabled={!app}
           onClick={() => setPanel(panel === 'ek2' ? null : 'ek2')}>
           <strong>EK-2 İşsizlik Fonu Bilgi Formu</strong>
-          <span className="small muted">Yalnızca ücretli stajda · doldur, yazdır, imzalat, yükle</span>
+          <span className="small muted">Ücretli stajda zorunlu · doldur, imzalat, yükle</span>
           <span className={`pill ${ek2Doc ? 'pill-ok' : ek2Filled ? 'pill-wait' : ''}`}>
-            {!form.paid ? 'Gerekmiyor' : ek2Doc ? 'İmzalı form yüklendi' : ek2Filled ? 'Dolduruldu, imzalı tarama bekleniyor' : 'Doldurulmadı'}
+            {!form.paid ? (ek2Doc ? 'Yüklendi (isteğe bağlı)' : 'İsteğe bağlı') : ek2Doc ? 'İmzalı form yüklendi' : ek2Filled ? 'Dolduruldu, imzalı tarama bekleniyor' : 'Doldurulmadı'}
           </span>
         </button>
         <button type="button" className={`doc-card ${panel === 'ek3' ? 'open' : ''}`} disabled={!app}
@@ -223,10 +225,11 @@ export default function ApplicationWizard() {
       </div>
 
       {panel === 'ek1' && (
+        <div className="form-split">
         <form className="card" onSubmit={(e) => save(e, 'ek1')}>
           <h3>{formName} Zorunlu Staj Kabul Formu</h3>
           <p className="small muted">
-            Alanlar resmi formdaki ({form.kind === 'donem_ici' ? 'KDYS.FR.0297' : 'KDYS.FR.0296'}) sırayla aynıdır. Kaydettikten sonra yazdırabilirsin.
+            Alanlar resmi formdaki ({form.kind === 'donem_ici' ? 'KDYS.FR.0297' : 'KDYS.FR.0296'}) sırayla aynıdır. Kaydedince sağdaki resmi form senin bilgilerinle dolar.
           </p>
           <fieldset>
             <legend>Öğrencinin</legend>
@@ -307,62 +310,55 @@ export default function ApplicationWizard() {
             {saved && <span className="ok">{saved}</span>}
           </div>
 
-          {app && (
-            <div className="sign-steps">
-              <div>
-                <strong>Yazdır</strong>
-                <p className="small muted">Formu 2 nüsha yazdır. İşyerine imzalatıp kaşelet, öğrenci onayını sen imzala.</p>
-                <a className="button secondary" href={`/yazdir/ek1/${app.id}`} target="_blank" rel="noreferrer">
-                  {formName} formunu aç / yazdır
-                </a>
-              </div>
-              <div>
-                <strong>İmzalı taramayı yükle</strong>
-                <p className="small muted">PDF, PNG ya da JPG · en fazla 15 MB</p>
-                <input type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={busy}
-                  onChange={(e) => e.target.files?.[0] && upload('ek1', e.target.files[0])} />
-                {ek1Doc && <p className="ok small">Yüklendi: {ek1Doc.original_name}</p>}
-              </div>
-            </div>
-          )}
+          <div className="upload-box">
+            <strong>İmzalı ve kaşeli formu yükle</strong>
+            <p className="small muted">
+              İşyeri imzalayıp kaşeledikten ve sen de öğrenci onayını imzaladıktan sonra tarat. Formu kendin doldurduysan
+              da buradan yükleyebilirsin. PDF, PNG ya da JPG, en fazla 15 MB.
+            </p>
+            <input type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={busy || !app}
+              onChange={(e) => e.target.files?.[0] && upload('ek1', e.target.files[0])} />
+            {!app && <p className="small muted">Yüklemeden önce formdaki bilgileri bir kez kaydet.</p>}
+            {ek1Doc && <p className="ok small">Yüklendi: {ek1Doc.original_name}</p>}
+          </div>
         </form>
+        <OfficialFormPanel appId={app?.id ?? null} form="ek1" blank={form.kind === 'donem_ici' ? 'ek1a' : 'ek1'}
+          title={`${formName} Zorunlu Staj Kabul Formu`} version={version}
+          defaultEmail={form.supervisor_email || form.company_email || ''} />
+        </div>
       )}
 
       {panel === 'ek2' && app && (
+        <div className="form-split">
         <form className="card" onSubmit={(e) => save(e, 'ek2')}>
           <h3>EK-2 Staj Ücretlerine İşsizlik Fonu Katkısı Öğrenci ve İşveren Bilgi Formu</h3>
           <p className="small muted">
             Ücretli stajda firma, ödediği ücretin bir kısmını işsizlik fonundan geri alır. Firma bilgilerini işyerinden
-            alıp gir, formu yazdır; sen ve firma yetkilisi imzalayın (firma kaşesiyle), taratıp yükle. Kamu kurumlarında
+            alıp gir; sen ve firma yetkilisi imzalayın (firma kaşesiyle), taratıp yükle. Kamu kurumlarında
             staj yapanlar için gerekmez. Staj bitince ücret dekontu mfstaj@balikesir.edu.tr'ye gönderilir.
           </p>
           <div className="cols">
-            {text('tax_no', 'İşletme/firma vergi no', { required: true })}
-            {text('tax_office', 'Vergi dairesi', { required: true })}
-            {text('bank_name', 'Firma banka / şube adı', { required: true })}
-            {text('iban', 'IBAN', { required: true, placeholder: 'TR..' })}
+            {text('tax_no', 'İşletme/firma vergi no', { required: form.paid })}
+            {text('tax_office', 'Vergi dairesi', { required: form.paid })}
+            {text('bank_name', 'Firma banka / şube adı', { required: form.paid })}
+            {text('iban', 'IBAN', { required: form.paid, placeholder: 'TR..' })}
             {text('wage', 'Stajyere ödenecek ücret (TL)', { inputMode: 'decimal' })}
           </div>
           <div className="row">
             <button disabled={busy}>Kaydet</button>
+            {saved && <span className="ok">{saved}</span>}
           </div>
-          {ek2Filled && (
-            <div className="sign-steps">
-              <div>
-                <strong>Yazdır</strong>
-                <p className="small muted">Formu yazdır; öğrenci ve firma bölümleri imzalanıp kaşelenmeli.</p>
-                <a className="button secondary" href={`/yazdir/ek2/${app.id}`} target="_blank" rel="noreferrer">EK-2 formunu aç / yazdır</a>
-              </div>
-              <div>
-                <strong>İmzalı taramayı yükle</strong>
-                <p className="small muted">PDF, PNG ya da JPG · en fazla 15 MB</p>
-                <input type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={busy}
-                  onChange={(e) => e.target.files?.[0] && upload('ek2', e.target.files[0])} />
-                {ek2Doc && <p className="ok small">Yüklendi: {ek2Doc.original_name}</p>}
-              </div>
-            </div>
-          )}
+          <div className="upload-box">
+            <strong>İmzalı ve kaşeli EK-2'yi yükle</strong>
+            <p className="small muted">Öğrenci ve firma bölümleri imzalandıktan sonra tarat. PDF, PNG ya da JPG.</p>
+            <input type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={busy}
+              onChange={(e) => e.target.files?.[0] && upload('ek2', e.target.files[0])} />
+            {ek2Doc && <p className="ok small">Yüklendi: {ek2Doc.original_name}</p>}
+          </div>
         </form>
+        <OfficialFormPanel appId={app.id} form="ek2" blank="ek2" title="EK-2 İşsizlik Fonu Katkısı Bilgi Formu"
+          version={version} defaultEmail={form.supervisor_email || form.company_email || ''} />
+        </div>
       )}
 
       {panel === 'transkript' && app && (

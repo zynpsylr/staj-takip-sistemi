@@ -101,43 +101,10 @@ th { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
 .pill { font-size: 0.75rem; padding: 3px 8px; border-radius: 999px; background: #eef1f6; color: var(--muted); }
 .pill-ok { background: #e8f6ee; color: var(--ok); }
 .pill-wait { background: #fff1e6; color: var(--warn); }
-.sign-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line); }
-@media (max-width: 700px) { .sign-steps { grid-template-columns: 1fr; } }
 h3 { margin: 0 0 6px; }
 .info-page { max-width: 900px; }
 .info-page ul, .info-page ol { line-height: 1.7; padding-left: 20px; }
 .info-page h2 { margin-top: 0; }
-
-/* EK-1 yazdırma */
-.print-page { background: #e9ecf1; min-height: 100vh; padding: 16px 0 32px; }
-.print-bar { max-width: 210mm; margin: 0 auto 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.ek1 { width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; padding: 12mm 12mm; font-family: 'Times New Roman', serif; font-size: 10pt; color: #000; }
-.ek1 table { border-collapse: collapse; width: 100%; background: #fff; }
-.ek1 td, .ek1 th { border: 1px solid #000; padding: 3px 5px; font-size: 9.5pt; color: #000; }
-.ek1 th { font-weight: 600; width: 22%; }
-.ek1-head td { font-size: 8.5pt; }
-.ek1-title { text-align: center; width: 62%; font-size: 10pt !important; line-height: 1.5; }
-.ek1-no { text-align: right; font-weight: 700; margin: 6px 0 2px; }
-.ek1 h4 { text-align: center; margin: 4px 0; }
-.ek1-intro { text-align: justify; margin: 0 0 6px; text-indent: 2em; }
-.ek1-grid th.sec { text-align: center; background: #f0f0f0; width: auto; }
-.ek1-grid .tiny { font-size: 7pt; font-weight: 400; }
-.ek1-grid td.sign { height: 70px; vertical-align: top; font-size: 8.5pt; }
-.ek1-grid td.weekday-row { text-align: center; }
-.weekday-row .wd { display: inline-block; margin: 2px 14px; white-space: nowrap; }
-.weekday-row .box { display: inline-block; width: 14px; height: 14px; line-height: 13px; border: 1px solid #000; text-align: center; font-weight: 700; vertical-align: middle; }
-.ek1-approve { margin-top: 6px; }
-.ek1-approve td { width: 50%; vertical-align: top; }
-.ek1-approve p { text-align: justify; font-size: 8.5pt; margin: 4px 0; }
-.sign-line { display: flex; justify-content: space-between; margin-top: 18px; padding-right: 30%; }
-.ek1-notes p { font-size: 8pt; margin: 3px 0; text-align: justify; }
-@media print {
-  @page { size: A4; margin: 0; }
-  .no-print { display: none !important; }
-  .print-page { background: #fff; padding: 0; }
-  .ek1 { margin: 0; box-shadow: none; }
-}
-.badge-taslak { background: #f2f4f7; color: var(--muted); border: 1px dashed #c8ccd4; }
 
 /* Yapay zekâ ön kontrol özeti */
 .ai-notice { border-radius: 8px; padding: 10px 14px; margin: 10px 0 4px; }
@@ -152,7 +119,17 @@ h3 { margin: 0 0 6px; }
 .doc-frame { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 8px; }
 .doc-frame iframe { width: 100%; height: 80vh; border: 0; }
 .doc-frame img { max-width: 100%; display: block; margin: 0 auto; }
-.doc-frame-html { background: #e9ecf1; overflow-x: auto; }
-.doc-frame-html .ek1 { min-height: 0; zoom: 0.75; }
 .doc-meta { padding: 2px 4px 8px; }
 .grid > section, .grid > aside { min-width: 0; }
+
+/* Resmi form önizlemesi */
+.form-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 12px; }
+.form-split > .card { margin-bottom: 0; }
+@media (max-width: 1100px) { .form-split { grid-template-columns: 1fr; } }
+.official { position: sticky; top: 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.official-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.pdf-frame { width: 100%; height: 72vh; border: 1px solid var(--line); border-radius: 4px; background: #e9ecf1; }
+.official-actions { margin-top: 10px; }
+.send-box { margin-top: 10px; padding: 10px; background: #f6f7f9; border-radius: 6px; }
+.upload-box { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.doc-frame .pdf-frame { height: 80vh; border: 0; }

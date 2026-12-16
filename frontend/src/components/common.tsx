@@ -95,7 +95,7 @@ export function DocumentViewer({ docs, extra = [] }: { docs: Doc[]; extra?: { ke
           </button>
         ))}
       </div>
-      {ex && <div className="doc-frame doc-frame-html">{ex.render()}</div>}
+      {ex && <div className="doc-frame">{ex.render()}</div>}
       {current && (
         <div className="doc-frame">
           <div className="row-between small muted doc-meta">

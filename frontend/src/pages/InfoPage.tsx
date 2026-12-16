@@ -44,7 +44,7 @@ export default function InfoPage() {
         <ol className="steps">
           <li>Staj yerini bul (sorumluluk öğrencidedir).</li>
           <li>Bu sistemde <Link to="/basvuru/yeni">Yeni başvuru</Link> aç ve EK-1 (dönem içi için EK-1A) formunu doldur.</li>
-          <li>Formu 2 nüsha yazdır, işyerine imzalat ve kaşelet, öğrenci onayını imzala.</li>
+          <li>Formu indir ya da sistemden doğrudan staj yerine e-postayla gönder. İşyeri kendi bölümünü imzalayıp kaşeler, sen öğrenci onayını imzalarsın.</li>
           <li>İmzalı formu taratıp yükle. Ücretliysen EK-2'yi doldur, sen ve firma imzalayın, taratıp yükle. Dönem içi stajda transkripti yükle. EK-3 satırını kontrol et ve gönder.</li>
           <li>Başvuru staj başlangıcından <strong>en geç 15, en erken 30 gün önce</strong> yapılmalıdır (form üzerinde 20 gün kuralı da yazar).</li>
           <li>Komisyon başvuruyu inceler: onaylar ya da düzeltme ister. Durumu bu sistemden ve e-postadan takip et.</li>
@@ -64,8 +64,8 @@ export default function InfoPage() {
             <tr><th>Belge</th><th>Ne zaman</th><th>Nasıl</th></tr>
           </thead>
           <tbody>
-            <tr><td>EK-1 / EK-1A Zorunlu Staj Kabul Formu</td><td>Başvuruda</td><td>Sistemde doldur, yazdır, işyerine imzalat ve kaşelet, taratıp yükle</td></tr>
-            <tr><td>EK-2 İşsizlik Fonu Katkısı Öğrenci ve İşveren Bilgi Formu</td><td>Başvuruda, yalnızca ücretli stajda (kamu kurumlarında gerekmez)</td><td>Sistemde doldur, yazdır, öğrenci ve firma imzalasın (kaşeli), taratıp yükle. Staj bitince ücret dekontu mfstaj@balikesir.edu.tr'ye gönderilir</td></tr>
+            <tr><td>EK-1 / EK-1A Zorunlu Staj Kabul Formu</td><td>Başvuruda</td><td>Sistemde doldur (ya da boş resmi formu indirip kendin doldur), işyerine imzalat ve kaşelet, taratıp yükle</td></tr>
+            <tr><td>EK-2 İşsizlik Fonu Katkısı Öğrenci ve İşveren Bilgi Formu</td><td>Başvuruda, yalnızca ücretli stajda (kamu kurumlarında gerekmez)</td><td>Sistemde doldur, öğrenci ve firma imzalasın (kaşeli), taratıp yükle. Staj bitince ücret dekontu mfstaj@balikesir.edu.tr'ye gönderilir</td></tr>
             <tr><td>EK-3 Staj ve İşsizlik Fonu Katkı Listesi</td><td>Başvuruda, herkes için</td><td>Sistem senin bilgilerinden otomatik oluşturur</td></tr>
             <tr><td>Transkript</td><td>Başvuruda, yalnızca dönem içi stajda</td><td>OBS'den e-imzalı ya da ıslak imzalı al, yükle</td></tr>
             <tr><td>Staj defteri</td><td>Staj bitince</td><td>Her gün için en az 1 sayfa, her sayfa işyerince imzalı ve kaşeli, 12 punto</td></tr>

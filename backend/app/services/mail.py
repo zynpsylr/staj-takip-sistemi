@@ -8,14 +8,23 @@ from pathlib import Path
 from ..config import get_settings
 
 
-def send_mail(to: str, subject: str, body: str, attachments: list[Path] | None = None) -> Path | None:
+Attachment = Path | tuple[str, bytes, str]  # dosya yolu ya da (ad, içerik, mime türü)
+
+
+def send_mail(to: str, subject: str, body: str, attachments: list[Attachment] | None = None,
+              reply_to: str | None = None) -> Path | None:
     s = get_settings()
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = s.mail_from, to, subject
+    if reply_to:
+        msg["Reply-To"] = reply_to
     msg.set_content(body)
-    for path in attachments or []:
-        msg.add_attachment(path.read_bytes(), maintype="application",
-                           subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet", filename=path.name)
+    for att in attachments or []:
+        if isinstance(att, Path):
+            att = (att.name, att.read_bytes(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        name, data, mime = att
+        maintype, subtype = mime.split("/", 1)
+        msg.add_attachment(data, maintype=maintype, subtype=subtype, filename=name)
     if s.smtp_host:
         with smtplib.SMTP(s.smtp_host, s.smtp_port) as smtp:
             smtp.starttls()

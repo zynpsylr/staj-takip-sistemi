@@ -170,3 +170,24 @@ def test_unknown_document_kind(client):
     r = client.post("/api/applications", headers=student, json=FORM)
     r = client.post(f"/api/applications/{r.json()['id']}/documents/sicil", headers=student, files={"file": PDF})
     assert r.status_code == 404
+
+
+def test_filled_forms_and_send(client):
+    student = login(client, "deniz@ogr.balikesir.edu.tr", name="Deniz Ak")
+    app = client.post("/api/applications", headers=student, json={**FORM, "paid": True, "iban": "TR33 0006 1005 1978 6457 8413 26"}).json()
+    for form in ("ek1", "ek2"):
+        r = client.get(f"/api/applications/{app['id']}/forms/{form}", headers=student)
+        assert r.status_code == 200 and r.content.startswith(b"%PDF")
+        assert r.headers["content-type"] == "application/pdf"
+    r = client.get("/api/forms/blank/ek1a", headers=student)
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
+
+    before = set(OUTBOX.glob("*.eml"))
+    r = client.post(f"/api/applications/{app['id']}/forms/ek1/send", headers=student,
+                    json={"to": "ik@firma.com.tr", "note": "İmzalayıp geri gönderebilir misiniz?"})
+    assert r.status_code == 200
+    mail = (set(OUTBOX.glob("*.eml")) - before).pop().read_bytes()
+    assert b"ik@firma.com.tr" in mail and b"application/pdf" in mail and b"Reply-To" in mail
+
+    other = login(client, "baska@ogr.balikesir.edu.tr")
+    assert client.get(f"/api/applications/{app['id']}/forms/ek1", headers=other).status_code == 404

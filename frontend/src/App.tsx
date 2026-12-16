@@ -3,8 +3,6 @@ import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-route
 import { api, getToken, setToken, type User } from './api'
 import ApplicationDetail from './pages/ApplicationDetail'
 import ApplicationWizard from './pages/ApplicationWizard'
-import Ek1Print from './pages/Ek1Print'
-import Ek2Print from './pages/Ek2Print'
 import InfoPage from './pages/InfoPage'
 import CalendarPage from './pages/CalendarPage'
 import CommissionHome from './pages/CommissionHome'
@@ -52,9 +50,6 @@ export default function App() {
   return (
     <AuthContext.Provider value={{ user, refresh, logout }}>
       <Routes>
-        {/* Yazdırma sayfası menüsüz açılır */}
-        {user?.role === 'student' && <Route path="/yazdir/ek1/:id" element={<Ek1Print />} />}
-        {user?.role === 'student' && <Route path="/yazdir/ek2/:id" element={<Ek2Print />} />}
         <Route
           path="*"
           element={
