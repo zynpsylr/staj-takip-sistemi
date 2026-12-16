@@ -3,15 +3,14 @@
 Kullanım (backend klasöründe):
     python -m scripts.demo_onayli_staj test@ogr.balikesir.edu.tr
 
-Öğrencinin hesabına iki staj ekler:
-  1. Hoca onaylamış, staj bürosuna gönderilmiş, imzalı belgesi yüklenmiş bir staj.
-     Öğrenci bunun için staj defterini ve sicil fişini yükleyip hocaya gönderebilir.
-  2. Defteri zaten gönderilmiş bir staj. Hoca defteri inceler, onaylar ve aktarır.
+Öğrencinin hesabına hoca onaylamış, staj bürosuna gönderilmiş, imzalı belgesi yüklenmiş bir staj
+ekler. Öğrenci bunun için staj defterini ve sicil fişini yükleyip hocaya gönderebilir.
+Bir öğrencinin en fazla 2 stajı olur (20 + 20 gün); 2 stajı olan öğrenciye eklenmez.
 """
 
 import io
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from reportlab.lib.pagesizes import A4
@@ -96,35 +95,19 @@ def main(email: str) -> None:
         if hoca is None:
             sys.exit("Hoca hesabı yok. Önce bir hoca hesabı açın.")
 
-        until_signed = [Status.HOCA_INCELEMESINDE, Status.ONAYLANDI, Status.BUROYA_GONDERILDI,
-                        Status.IMZALI_BELGE_YUKLENDI]
+        existing = db.scalars(select(Application).where(Application.student_id == student.id)).all()
+        if len(existing) >= 2:
+            sys.exit("Bu öğrencinin zaten 2 stajı var; bir öğrencinin en fazla 2 stajı olur.")
 
-        a1 = make_app(db, student, 1, date(2026, 7, 6), "Örnek Yazılım A.Ş. (deneme)")
-        a2 = make_app(db, student, 2, date(2026, 8, 10), "Deneme Bilişim Ltd. (deneme)")
-        for a in (a1, a2):
-            attach(db, a, DocKind.EK1, "EK-1_imzali_ornek.pdf", pdf(["ÖRNEK BELGE", "İmzalı staj kabul formu (deneme)"]), student)
-            walk(db, a, student, hoca, until_signed[:3])
-            attach(db, a, DocKind.IMZALI_KABUL, "komisyon_imzali_ornek.pdf",
-                   pdf(["ÖRNEK BELGE", "Komisyonun imzaladığı kabul formu (deneme)"]), hoca)
-            workflow.transition(db, a, Status.IMZALI_BELGE_YUKLENDI, hoca)
-
-        # İkinci staj: defter gönderilmiş, hoca incelemesinde
-        days = ["Şirket tanıtımı, geliştirme ortamının kurulumu (Git, Python, VS Code).",
-                "Mevcut REST API kodunun incelenmesi, FastAPI dokümantasyonu okundu.",
-                "Kullanıcı listesi için yeni bir uç nokta yazıldı, birim testleri eklendi.",
-                "React ile kullanıcı tablosu ekranı yapıldı, sayfalama eklendi.",
-                "Kod incelemesinde gelen düzeltmeler yapıldı, SQL sorguları iyileştirildi.",
-                "Docker ile uygulamanın test ortamına kurulması öğrenildi.",
-                "Hata kayıtlarından bir performans sorunu bulundu, önbellek eklendi."]
-        lines = ["STAJ DEFTERİ (ÖRNEK)", "Deneme Bilişim Ltd.", ""]
-        d = a2.start_date
-        for i in range(20):
-            lines.append(f"{d:%d.%m.%Y} - Gün {i + 1}: {days[i % len(days)]}")
-            d = cal.compute_end_date(d, 2, load_periods(db), False, None)
-        attach(db, a2, DocKind.DEFTER, "staj_defteri_ornek.pdf", pdf(lines), student)
-        workflow.transition(db, a2, Status.DEFTER_INCELEMEDE, student)
+        start = max([date(2026, 7, 6)] + [e.end_date + timedelta(days=14) for e in existing])
+        a = make_app(db, student, len(existing) + 1, start, "Örnek Yazılım A.Ş. (deneme)")
+        attach(db, a, DocKind.EK1, "EK-1_imzali_ornek.pdf", pdf(["ÖRNEK BELGE", "İmzalı staj kabul formu (deneme)"]), student)
+        walk(db, a, student, hoca, [Status.HOCA_INCELEMESINDE, Status.ONAYLANDI, Status.BUROYA_GONDERILDI])
+        attach(db, a, DocKind.IMZALI_KABUL, "komisyon_imzali_ornek.pdf",
+               pdf(["ÖRNEK BELGE", "Komisyonun imzaladığı kabul formu (deneme)"]), hoca)
+        workflow.transition(db, a, Status.IMZALI_BELGE_YUKLENDI, hoca)
         db.commit()
-        print(f"Eklendi: #{a1.id} imzalı belge yüklendi (defter bekliyor), #{a2.id} defter hocada.")
+        print(f"Eklendi: #{a.id} {a.company_name}, hoca onaylı, staj defteri bekliyor.")
 
 
 if __name__ == "__main__":

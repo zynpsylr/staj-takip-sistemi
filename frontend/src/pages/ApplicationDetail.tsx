@@ -109,7 +109,7 @@ export default function ApplicationDetail() {
 
         {!commission && END.includes(app.status) && (
           <section className="card defter-card" id="defter">
-            <h2 style={{ marginTop: 0 }}>Staj defteri ve sicil fişi</h2>
+            <h2 style={{ marginTop: 0 }}>Staj defteri ekle</h2>
             {app.status === 'defter_duzeltme_istendi' && <p className="note">Hocanın notu: {app.commission_note}</p>}
             <div className="end-uploads">
               {([['defter', 'Staj defteri', '.pdf'], ['sicil', 'Staj sicil fişi', '.pdf,.png,.jpg,.jpeg']] as const).map(([k, label, accept]) => {

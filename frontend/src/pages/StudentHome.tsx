@@ -33,7 +33,7 @@ export default function StudentHome() {
     if (a.status === 'taslak') return { to: `/basvuru/${a.id}/adim`, label: 'Devam et' }
     if (a.status === 'duzeltme_istendi') return { to: `/basvuru/${a.id}/adim`, label: 'Düzelt' }
     if (['imzali_belge_yuklendi', 'defter_bekleniyor', 'defter_duzeltme_istendi'].includes(a.status))
-      return { to: `/basvuru/${a.id}#defter`, label: 'Defter yükle' }
+      return { to: `/basvuru/${a.id}#defter`, label: 'Staj defteri ekle', main: true }
     return { to: `/basvuru/${a.id}`, label: 'Aç' }
   }
 
@@ -82,7 +82,7 @@ export default function StudentHome() {
               <div className="app-actions">
                 <StatusBadge status={a.status} />
                 {a.status === 'taslak' && <button type="button" className="ghost" onClick={() => removeDraft(a)}>Sil</button>}
-                <Link className={`button ${draft ? '' : 'secondary'}`} to={act.to}>{act.label}</Link>
+                <Link className={`button ${draft || ('main' in act) ? '' : 'secondary'}`} to={act.to}>{act.label}</Link>
               </div>
             </div>
             <Stepper status={a.status} />
