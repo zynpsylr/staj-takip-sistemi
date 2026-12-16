@@ -98,6 +98,16 @@ class ReviewIn(BaseModel):
     note: str | None = None
 
 
+class TransferIn(BaseModel):
+    application_ids: list[int] = Field(min_length=1)
+
+
+class DefterSummaryOut(BaseModel):
+    pages: int
+    summary: str
+    source: str  # "yz" ya da "basit"
+
+
 class DispatchIn(BaseModel):
     application_ids: list[int] = Field(min_length=1)
     recipient: EmailStr | None = None

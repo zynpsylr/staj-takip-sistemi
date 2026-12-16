@@ -226,10 +226,9 @@ def test_defter_sicil_and_notifications(client):
     client.post(f"/api/review/applications/{app_id}/signed-document", headers=hoca,
                 files={"file": ("imzali.pdf", b"%PDF imzali", "application/pdf")})
 
+    assert client.post(f"/api/applications/{app_id}/defter/submit", headers=student).status_code == 400  # defter yok
     assert up("defter").status_code == 200
-    assert client.post(f"/api/applications/{app_id}/defter/submit", headers=student).status_code == 400  # sicil yok
-    assert up("sicil").status_code == 200
-    r = client.post(f"/api/applications/{app_id}/defter/submit", headers=student)
+    r = client.post(f"/api/applications/{app_id}/defter/submit", headers=student)  # sicil fişi zorunlu değil
     assert r.json()["status"] == "defter_incelemede"
     assert any("defterini" in n["message"] for n in client.get("/api/notifications", headers=hoca).json())
 
@@ -237,8 +236,23 @@ def test_defter_sicil_and_notifications(client):
     assert r.json()["status"] == "defter_duzeltme_istendi" and r.json()["commission_note"] == "Kaşe eksik"
     assert up("defter").status_code == 200
     assert client.post(f"/api/applications/{app_id}/defter/submit", headers=student).json()["status"] == "defter_incelemede"
+    # Elden gelen sicil fişini hoca yükler; defter özeti çıkar
+    r = client.post(f"/api/review/applications/{app_id}/sicil", headers=hoca,
+                    files={"file": ("sicil.pdf", b"%PDF sicil", "application/pdf")})
+    assert r.status_code == 200 and any(d["kind"] == "sicil" and d["active"] for d in r.json()["documents"])
+    r = client.get(f"/api/review/applications/{app_id}/defter-summary", headers=hoca)
+    assert r.status_code == 200 and r.json()["summary"]
+    assert client.get(f"/api/review/applications/{app_id}/defter-summary", headers=student).status_code == 403
+
+    # Staj onaylanmadan aktarılamaz
+    assert client.post("/api/review/transfer", headers=hoca, json={"application_ids": [app_id]}).status_code == 409
     r = client.post(f"/api/review/applications/{app_id}/defter/approve", headers=hoca, json={})
     assert r.json()["status"] == "staj_onaylandi"
+    r = client.post("/api/review/transfer", headers=hoca, json={"application_ids": [app_id]})
+    assert r.status_code == 200 and r.json()[0]["status"] == "aktarildi"
+    assert any("Danışmanınızın" in n["message"] for n in client.get("/api/notifications", headers=student).json())
+    x = client.get("/api/review/transfers/excel", headers=hoca)
+    assert x.status_code == 200 and x.content[:2] == b"PK"
 
 
 def test_unpaid_does_not_need_ek2(client):

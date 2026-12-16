@@ -53,3 +53,27 @@ def ek3_bytes(applications: list) -> bytes:
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+TRANSFER_COLUMNS = ["Sıra No", "Adı Soyadı", "Öğrenci Numarası", "Staj", "Staj Başlangıç Tarihi",
+                    "Staj Bitiş Tarihi", "Staj Gün Sayısı", "Staj Yaptığı İşletme", "Aktarım Tarihi"]
+
+
+def transfer_bytes(rows: list[tuple]) -> bytes:
+    """Danışmanların göreceği aktarılan stajlar listesi. rows: (başvuru, aktarım tarihi)."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Aktarılan stajlar"
+    ws.append(TRANSFER_COLUMNS)
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+    for i, (a, when) in enumerate(rows, start=1):
+        staj = ("Dönem içi" if a.kind.value == "donem_ici" else "Yaz") + f", {a.internship_no}. staj"
+        ws.append([i, a.full_name, a.student_no, staj, a.start_date.strftime("%d.%m.%Y"),
+                   a.end_date.strftime("%d.%m.%Y"), a.work_days, a.company_name,
+                   when.strftime("%d.%m.%Y") if when else ""])
+    for col in ws.columns:
+        ws.column_dimensions[col[0].column_letter].width = 20
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

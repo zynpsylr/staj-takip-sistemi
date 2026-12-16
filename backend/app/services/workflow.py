@@ -50,7 +50,7 @@ MESSAGES = {
         "Komisyonun imzaladığı belge sisteme yüklendi. Staj başlangıcından 3 gün önce "
         "e-Devlet'ten 4A işe giriş bildirgenizi kontrol ediniz; SGK girişi yoksa staja başlamayınız."
     ),
-    S.DEFTER_INCELEMEDE: "Staj defteriniz ve sicil fişiniz alındı, komisyon incelemesine düştü.",
+    S.DEFTER_INCELEMEDE: "Staj defteriniz alındı, komisyon incelemesine düştü.",
     S.DEFTER_DUZELTME_ISTENDI: "Staj defterinizde eksiklik tespit edildi. Lütfen düzeltip tekrar yükleyiniz.",
     S.STAJ_ONAYLANDI: "Stajınız komisyon tarafından onaylanmıştır.",
     S.AKTARILDI: "Staj süreciniz komisyon tarafından tamamlanmıştır. Danışmanınızın OBS not girişi beklenmektedir.",
@@ -92,7 +92,7 @@ def record(db: Session, app: Application, target: Status, actor: User, note: str
 # Öğrenci bir şey gönderdiğinde hocaya giden bildirim
 TO_COMMISSION = {
     S.HOCA_INCELEMESINDE: "{name} ({no}) staj başvurusunu gönderdi, incelemeni bekliyor.",
-    S.DEFTER_INCELEMEDE: "{name} ({no}) staj defterini ve sicil fişini yükledi, incelemeni bekliyor.",
+    S.DEFTER_INCELEMEDE: "{name} ({no}) staj defterini yükledi, incelemeni bekliyor.",
 }
 
 

@@ -124,14 +124,13 @@ def submit(app_id: int, user: User = Depends(student_only), db: Session = Depend
 
 @router.post("/applications/{app_id}/defter/submit", response_model=ApplicationOut)
 def submit_defter(app_id: int, user: User = Depends(student_only), db: Session = Depends(get_db)):
-    """Staj bitince: yüklenen defter ve sicil fişini komisyonun incelemesine gönderir."""
+    """Staj bitince: yüklenen defteri (ve varsa sicil fişini) komisyonun incelemesine gönderir."""
     app = own_app(db, app_id, user)
     if app.status not in END_STATUSES:
         raise HTTPException(409, "Bu başvuru için şu an defter gönderilemez")
-    missing = [label for k, label in ((DocKind.DEFTER, "staj defteri"), (DocKind.SICIL, "sicil fişi"))
-               if not active_doc(app, k)]
-    if missing:
-        raise HTTPException(400, "Önce yükleyin: " + ", ".join(missing))
+    # Sicil fişi kapalı zarfla elden de getirilebilir; hoca tarayıp kendisi yükler. Zorunlu olan defter.
+    if not active_doc(app, DocKind.DEFTER):
+        raise HTTPException(400, "Önce staj defterini yükleyin")
     note = "Öğrenci defteri düzeltip yeniden gönderdi" if app.status == Status.DEFTER_DUZELTME_ISTENDI else None
     workflow.transition(db, app, Status.DEFTER_INCELEMEDE, user, note)
     db.commit()

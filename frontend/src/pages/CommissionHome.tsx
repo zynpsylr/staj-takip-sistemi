@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { STATUS_LABELS, api, download, fmtDate, fmtDateTime, type Application, type Dispatch, type Status } from '../api'
 import { StatusBadge } from '../components/common'
 
-const FILTERS: (Status | '')[] = ['', 'hoca_incelemesinde', 'duzeltme_istendi', 'onaylandi', 'buroya_gonderildi', 'imzali_belge_yuklendi']
+const FILTERS: (Status | '')[] = ['', 'hoca_incelemesinde', 'duzeltme_istendi', 'onaylandi', 'buroya_gonderildi', 'imzali_belge_yuklendi', 'defter_incelemede', 'defter_duzeltme_istendi', 'staj_onaylandi', 'aktarildi']
 
 export default function CommissionHome() {
   const [apps, setApps] = useState<Application[]>([])
@@ -42,6 +42,23 @@ export default function CommissionHome() {
     }
   }
 
+  async function transfer() {
+    setMessage('')
+    try {
+      const done = await api<Application[]>('/api/review/transfer', {
+        method: 'POST',
+        body: JSON.stringify({ application_ids: selected }),
+      })
+      setMessage(`${done.length} staj aktarıldı.`)
+      setSelected([])
+      load()
+    } catch (e) {
+      setMessage((e as Error).message)
+    }
+  }
+
+  const selectable = filter === 'onaylandi' || filter === 'staj_onaylandi'
+
   return (
     <div>
       <div className="page-head">
@@ -67,20 +84,36 @@ export default function CommissionHome() {
           </div>
         </div>
       )}
+      {filter === 'staj_onaylandi' && (
+        <div className="card dispatch">
+          <strong>Danışmanlara aktar</strong>
+          <div className="row">
+            <button disabled={!selected.length} onClick={transfer}>{selected.length} stajı aktar</button>
+            <button className="secondary" onClick={() => setSelected(apps.map((a) => a.id))}>Tümünü seç</button>
+          </div>
+        </div>
+      )}
+      {filter === 'aktarildi' && (
+        <div className="row">
+          <button className="secondary" onClick={() => download('/api/review/transfers/excel', 'aktarilan_stajlar.xlsx')}>
+            Aktarılan stajlar Excel
+          </button>
+        </div>
+      )}
       {message && <p className="info">{message}</p>}
 
       <div className="report-list" tabIndex={0} role="region" aria-label="Başvuru listesi">
         <table className="list">
           <thead>
             <tr>
-              {filter === 'onaylandi' && <th />}
+              {selectable && <th />}
               <th>Öğrenci</th><th>Firma</th><th>Tarihler</th><th>Gün</th><th>Ön kontrol</th><th>Durum</th><th>Güncelleme</th>
             </tr>
           </thead>
           <tbody>
             {apps.map((a) => (
               <tr key={a.id}>
-                {filter === 'onaylandi' && (
+                {selectable && (
                   <td><input type="checkbox" checked={selected.includes(a.id)} onChange={() => toggle(a.id)} /></td>
                 )}
                 <td><Link to={`/basvuru/${a.id}`}>{a.full_name}</Link><div className="muted small">{a.student_no}</div></td>
@@ -92,7 +125,7 @@ export default function CommissionHome() {
                 <td className="small muted">{fmtDateTime(a.created_at)}</td>
               </tr>
             ))}
-            {!apps.length && <tr><td colSpan={filter === 'onaylandi' ? 8 : 7} className="muted">Bu durumda başvuru yok.</td></tr>}
+            {!apps.length && <tr><td colSpan={selectable ? 8 : 7} className="muted">Bu durumda başvuru yok.</td></tr>}
           </tbody>
         </table>
       </div>

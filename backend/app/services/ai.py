@@ -29,8 +29,28 @@ VISUAL_CHECKS = {
 }
 
 
+def simple_summary(text: str) -> str:
+    """YZ kapalıyken: defterdeki tarihleri ve ilk satırları çıkaran basit özet."""
+    import re
+
+    dates = re.findall(r"\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b", text)
+    lines = [ln.strip() for ln in text.splitlines() if len(ln.strip()) > 25]
+    parts = []
+    if dates:
+        parts.append(f"Defterde {len(set(dates))} farklı tarih geçiyor ({dates[0]} – {dates[-1]}).")
+    parts.append(f"Yaklaşık {len(text.split())} kelime.")
+    if lines:
+        parts.append("İlk satırlar: " + " / ".join(lines[:3]))
+    return " ".join(parts)
+
+
 class MockProvider:
     """API anahtarı yokken kullanılır: maddeleri 'bilinmiyor' olarak işaretler, hoca elle bakar."""
+
+    source = "basit"
+
+    def summarize_defter(self, text: str) -> str:
+        return simple_summary(text) if text.strip() else "Defterden metin okunamadı (taranmış görüntü olabilir)."
 
     def check_application(self, app, ek1_path: Path | None) -> list[CheckResult]:
         return [
@@ -40,8 +60,26 @@ class MockProvider:
 
 
 class OpenAIProvider:
+    source = "yz"
+
     def __init__(self, api_key: str, model: str):
         self.api_key, self.model = api_key, model
+
+    def summarize_defter(self, text: str) -> str:
+        if not text.strip():
+            return MockProvider().summarize_defter(text)
+        resp = httpx.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={"Authorization": f"Bearer {self.api_key}"},
+            json={"model": self.model, "messages": [{"role": "user", "content": (
+                "Aşağıda bir bilgisayar mühendisliği öğrencisinin staj defteri var. Hoca için Türkçe, "
+                "en fazla 6 maddelik kısa bir özet yaz: hangi işler yapıldı, hangi teknolojiler kullanıldı, "
+                "gün gün kayıt eksik ya da tekrar eden görünen yerler var mı. Karar verme, yalnızca özetle.\n\n"
+                + text[:30000])}]},
+            timeout=120,
+        )
+        resp.raise_for_status()
+        return resp.json()["choices"][0]["message"]["content"].strip()
 
     def check_application(self, app, ek1_path: Path | None) -> list[CheckResult]:
         if ek1_path is None or ek1_path.suffix.lower() not in {".png", ".jpg", ".jpeg"}:
