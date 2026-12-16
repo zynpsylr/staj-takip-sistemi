@@ -391,6 +391,12 @@ export default function ApplicationWizard() {
             <dt>Telefon / e-posta</dt><dd>{form.phone} / {form.email}</dd>
             <dt>Staj tarihleri</dt><dd>{form.start_date && fmtDate(form.start_date)} – {app.end_date && fmtDate(app.end_date)} ({form.work_days} iş günü)</dd>
             <dt>Ücret</dt><dd>{form.paid ? 'Ücretli' : 'Ücretsiz'}</dd>
+            {form.paid && (
+              <>
+                <dt>Vergi no / dairesi</dt><dd>{form.tax_no || '—'} / {form.tax_office || '—'}</dd>
+                <dt>Banka / IBAN</dt><dd>{form.bank_name || '—'} / {form.iban || '—'}</dd>
+              </>
+            )}
             <dt>İşyeri</dt><dd>{form.company_name}</dd>
           </dl>
           <div className="cols">
