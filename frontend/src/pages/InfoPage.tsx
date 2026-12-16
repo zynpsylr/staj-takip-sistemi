@@ -47,10 +47,10 @@ export default function InfoPage() {
         <h2>Adım adım süreç</h2>
         <ol className="steps">
           <li>Staj yerini bul (sorumluluk öğrencidedir).</li>
-          <li>Bu sistemde <Link to="/basvuru/yeni">Yeni başvuru</Link> aç ve EK-1 (dönem içi için EK-1A) formunu doldur.</li>
-          <li>Formları doğrudan ekrandaki resmi PDF'in üzerinde doldur; yazdıkların taslak olarak kendiliğinden kaydedilir. Formu indir ya da sistemden staj yerine e-postayla gönder.</li>
+          <li>Bu sistemde <Link to="/basvuru/yeni">Yeni başvuru</Link> aç.</li>
+          <li>Başvuru bilgilerini doldur; resmi formlar bu bilgilerle hazırlanır, yazdıkların taslak olarak kendiliğinden kaydedilir. Formu indir ya da sistemden staj yerine e-postayla gönder.</li>
           <li>İşyeri kendi bölümünü <strong>ıslak imza ve ıslak kaşe</strong> ile onaylar, sen öğrenci onayını imzalarsın. Fotoğraftan yapıştırılmış imza ya da kaşe kabul edilmez.</li>
-          <li>İmzalı EK-1/EK-1A ve EK-2'yi taratıp yükle. Dönem içi stajda transkripti yükle. EK-3 satırını kontrol et ve gönder.</li>
+          <li>İmzalı EK-1/EK-1A'yı (ücretliysen EK-2'yi de) taratıp ekle. Dönem içi stajda transkripti ekle. Önizlemede her şeyi kontrol edip başvuruyu gönder; başvuru doğrudan hocaya gider.</li>
           <li>Başvuru staj başlangıcından <strong>en geç 15, en erken 30 gün önce</strong> yapılmalıdır (form üzerinde 20 gün kuralı da yazar).</li>
           <li>Komisyon başvuruyu inceler: onaylar ya da düzeltme ister. Durumu bu sistemden ve e-postadan takip et.</li>
           <li>Onaylanan başvurular staj bürosuna toplu iletilir; komisyonun imzaladığı form sisteme yüklenir.</li>
@@ -71,7 +71,7 @@ export default function InfoPage() {
           </thead>
           <tbody>
             <tr><td>EK-1 (yaz, KDYS.FR.0400) / EK-1A (dönem içi, KDYS.FR.0398) Zorunlu Staj Kabul Formu</td><td>Başvuruda</td><td>Sistemde PDF üzerinde doldur (ya da boş resmi formu indirip kendin doldur), işyerine ıslak imza ve kaşeyle onaylat, taratıp yükle</td></tr>
-            <tr><td>EK-2 İşsizlik Fonu Katkısı Öğrenci ve İşveren Bilgi Formu (KDYS.FR.0298 Rev.01)</td><td>Başvuruda, herkes için (bölümün staj işlemleri sunumunda EK-1 ve EK-3 ile birlikte istenir)</td><td>Sistemde PDF üzerinde doldur, öğrenci ve firma imzalasın (kaşeli), taratıp yükle. Ücretli stajda staj bitince ücret dekontu mfstaj@balikesir.edu.tr'ye gönderilir</td></tr>
+            <tr><td>EK-2 İşsizlik Fonu Katkısı Öğrenci ve İşveren Bilgi Formu (KDYS.FR.0298 Rev.01)</td><td>Başvuruda, yalnızca ücretli stajda (kamu kurumlarında gerekmez)</td><td>Sistem bilgilerinden doldurur; indir, öğrenci ve firma imzalasın (kaşeli), taratıp ekle. Staj bitince ücret dekontu mfstaj@balikesir.edu.tr'ye gönderilir</td></tr>
             <tr><td>EK-3 Staj ve İşsizlik Fonu Katkı Listesi</td><td>Başvuruda, herkes için</td><td>Sistem senin bilgilerinden Excel satırını oluşturur; kontrol edip düzeltebilirsin</td></tr>
             <tr><td>Transkript</td><td>Başvuruda, yalnızca dönem içi stajda</td><td>OBS'den e-imzalı ya da ıslak imzalı al, yükle</td></tr>
             <tr><td>Staj defteri</td><td>Staj bitince</td><td>Her gün için en az 1 sayfa, her sayfa işyerince imzalı ve kaşeli, 12 punto</td></tr>

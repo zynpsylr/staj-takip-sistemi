@@ -249,3 +249,37 @@ details.card[open] summary { margin-bottom: 10px; }
 .cal-links li:last-child { border-bottom: 0; }
 .cal-links a { font-weight: 600; text-decoration: none; }
 .cal-links a:hover { text-decoration: underline; }
+
+/* Başvuru adımları (Google Form gibi) */
+.wiz-steps { display: flex; gap: 8px; list-style: none; margin: 0 0 16px; padding: 0; }
+.wiz-steps li { flex: 1; }
+.wiz-steps button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #fff; color: var(--muted); border: 1px solid var(--line); text-align: left; font-weight: 500; }
+.wiz-steps .dot { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; background: #eef1f6; color: var(--muted); font-weight: 700; font-size: .85rem; }
+.wiz-steps li.current button { border-color: var(--accent); color: var(--ink); box-shadow: 0 0 0 2px #d4e2fa; }
+.wiz-steps li.current .dot { background: var(--accent); color: #fff; }
+.wiz-steps li.done button { color: var(--ink); }
+.wiz-steps li.done .dot { background: var(--ok); color: #fff; }
+.gform fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 16px 0 4px; }
+.gform fieldset:first-of-type { border-top: 0; padding-top: 4px; }
+.gform legend { font-weight: 700; font-size: 1rem; padding: 0; margin-bottom: 10px; color: #12284a; }
+.gform .seg { margin-bottom: 14px; }
+.req { color: var(--err); }
+input.readonly { background: #f6f7f9; color: var(--muted); }
+.wiz-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
+.add-file { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.add-file label.button { margin: 0; cursor: pointer; }
+.preview h2 { margin-top: 0; }
+.preview-sec { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 12px; }
+.preview-sec h3 { margin: 0; font-size: 1rem; color: #12284a; }
+.preview-sec dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 2px 24px; margin: 8px 0 0; }
+.preview-sec dl > div { display: flex; gap: 10px; padding: 5px 0; border-bottom: 1px dashed #eef0f3; }
+.preview-sec dt { width: 130px; flex: none; color: var(--muted); font-size: .88rem; }
+.preview-sec dd { margin: 0; font-weight: 500; word-break: break-word; }
+.preview-sec dd.empty { color: #b0b7c3; font-weight: 400; }
+.doc-check { list-style: none; padding: 0; margin: 8px 0 0; }
+.doc-check li { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px dashed #eef0f3; }
+.doc-check .mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: .8rem; font-weight: 700; }
+.doc-check li.ok .mark { background: var(--ok); }
+.doc-check li.miss .mark { background: var(--err); }
+.submit-card ul { margin-top: 0; }
+@media (max-width: 700px) { .wiz-steps { flex-direction: column; } }

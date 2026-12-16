@@ -63,6 +63,7 @@ export default function ApplicationWizard() {
   const [app, setApp] = useState<Application | null>(null)
   const [form, setForm] = useState<ApplicationForm | null>(null)
   const [panel, setPanel] = useState<Panel>('ek1')
+  const [step, setStep] = useState<1 | 2 | 3>(id ? 2 : 1)
   const [endDate, setEndDate] = useState<string | null>(null)
   const [previous, setPrevious] = useState('Yok')
   const autoNo = useRef(1)
@@ -410,52 +411,59 @@ export default function ApplicationWizard() {
   const ek2Info = !!(form.tax_no && form.tax_office && form.bank_name && form.iban)
   const ek3Done = !!(form.company_staff_count && form.company_address && form.company_contact_phone)
   const emptyFields = REQUIRED.filter(([k]) => !form[k]).map(([, l]) => l)
+  const infoMissing = [
+    !form.birth_date && 'doğum tarihi',
+    !form.start_date && 'staj başlama tarihi',
+    ...emptyFields,
+    form.paid && !ek2Info && 'firma vergi no, vergi dairesi, banka ve IBAN',
+    donem && (form.weekdays?.length ?? 0) < 3 && 'en az 3 çalışma günü',
+  ].filter(Boolean) as string[]
+  const docsMissing = [
+    !ek1Doc && `İmzalı ve kaşeli ${formName}`,
+    form.paid && !ek2Doc && 'Öğrenci ve firma imzalı EK-2',
+    donem && !trDoc && 'Transkript',
+  ].filter(Boolean) as string[]
   const missing = [
-    !canSave(form) && 'Doğum tarihi ve staj başlama tarihi',
-    emptyFields.length > 0 && `Eksik bilgi: ${emptyFields.join(', ')}`,
-    !ek1Doc && `İmzalı ve kaşeli ${formName} taramasını yükle`,
-    form.paid && !ek2Info && 'EK-2: firma vergi no, vergi dairesi, banka ve IBAN',
-    !ek2Doc && 'Öğrenci ve firma imzalı EK-2 taramasını yükle',
-    donem && (form.weekdays?.length ?? 0) < 3 && 'EK-1A: en az 3 çalışma günü işaretle',
-    donem && !trDoc && 'Transkripti yükle',
+    infoMissing.length > 0 && `Bilgiler: ${infoMissing.join(', ')}`,
+    ...docsMissing.map((d) => `Belge: ${d}`),
   ].filter(Boolean) as string[]
 
   const tabs: { k: Panel; title: string; sub: string; state: string; ok: boolean }[] = [
-    { k: 'ek1', title: `${formName} Staj Kabul Formu`, sub: 'PDF üzerinde doldur, imzalat, yükle',
-      state: ek1Doc ? 'İmzalı form yüklendi' : form.company_name ? 'Dolduruluyor' : 'Doldurulmadı', ok: !!ek1Doc },
-    { k: 'ek2', title: 'EK-2 İşsizlik Fonu Bilgi Formu', sub: 'PDF üzerinde doldur, imzalat, yükle',
-      state: ek2Doc ? 'İmzalı form yüklendi' : ek2Info || form.company_address ? 'Dolduruluyor' : 'Doldurulmadı', ok: !!ek2Doc },
-    { k: 'ek3', title: 'EK-3 Staj bürosu listesi', sub: 'Excel satırı · kontrol et, eksikleri tamamla',
-      state: ek3Done ? 'Tamam' : 'Eksik bilgi var', ok: ek3Done },
-    ...(donem ? [{ k: 'transkript' as Panel, title: 'Transkript', sub: "OBS'den, e-imzalı ya da ıslak imzalı",
-      state: trDoc ? 'Yüklendi' : 'Yüklenmedi', ok: !!trDoc }] : []),
+    { k: 'ek1', title: `${formName} Staj Kabul Formu`, sub: 'Bilgilerinle dolu gelir · indir, imzalat, ekle',
+      state: ek1Doc ? 'Eklendi' : 'Eklenmedi', ok: !!ek1Doc },
+    ...(form.paid ? [{ k: 'ek2' as Panel, title: 'EK-2 İşsizlik Fonu Bilgi Formu', sub: 'Ücretli stajda · indir, imzalat, ekle',
+      state: ek2Doc ? 'Eklendi' : 'Eklenmedi', ok: !!ek2Doc }] : []),
+    { k: 'ek3', title: 'EK-3 Staj bürosu listesi', sub: 'Bilgilerinden otomatik oluşur',
+      state: ek3Done ? 'Hazır' : 'Eksik bilgi var', ok: ek3Done },
+    ...(donem ? [{ k: 'transkript' as Panel, title: 'Transkript', sub: "Dönem içi stajda · OBS'den alınır",
+      state: trDoc ? 'Eklendi' : 'Eklenmedi', ok: !!trDoc }] : []),
   ]
+
+  const addButton = (kind: 'ek1' | 'ek2' | 'transkript', doc: typeof ek1Doc, label = 'Formu ekle') => (
+    <div className="add-file">
+      <label className={`button ${doc ? 'secondary' : ''}`}>
+        {doc ? 'Değiştir' : label}
+        <input type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={busy} hidden
+          onChange={(e) => e.target.files?.[0] && upload(kind, e.target.files[0])} />
+      </label>
+      {doc ? <span className="ok small">✓ {doc.original_name}</span> : <span className="small muted">PDF, PNG ya da JPG, en fazla 15 MB</span>}
+    </div>
+  )
 
   const uploadBox = (kind: 'ek1' | 'ek2', label: string, doc = kind === 'ek1' ? ek1Doc : ek2Doc) => (
     <div className="card upload-card">
       <strong>{label}</strong>
       <p className="small muted">
-        Formu indir ya da işyerine e-postayla gönder. Islak imza ve ıslak kaşe atıldıktan sonra tarat (PDF, PNG ya da
-        JPG, en fazla 15 MB). Fotoğraftan yapıştırılmış imza kabul edilmez.
+        Islak imza ve ıslak kaşe atıldıktan sonra tarayıp ekle; fotoğraftan yapıştırılmış imza kabul edilmez. Formu
+        kendin (elle ya da başka yerde) doldurduysan onu da buradan ekleyebilirsin.
       </p>
-      <input type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={busy}
-        onChange={(e) => e.target.files?.[0] && upload(kind, e.target.files[0])} />
-      {doc && <p className="ok small">Yüklendi: {doc.original_name}</p>}
+      {addButton(kind, doc)}
     </div>
   )
 
   const toolbar = (which: 'ek1' | 'ek2', blank: string, title: string) => (
     <div className="pdf-toolbar">
-      {which === 'ek1' && (
-        <div className="seg" role="group" aria-label="Staj türü">
-          <button type="button" className={form.kind === 'yaz' ? 'on' : ''} onClick={() => set('kind', 'yaz')}>
-            EK-1 · Yaz / ara dönem stajı
-          </button>
-          <button type="button" className={form.kind === 'donem_ici' ? 'on' : ''} onClick={() => set('kind', 'donem_ici')}>
-            EK-1A · Dönem içi staj
-          </button>
-        </div>
-      )}
+      <span className="small muted">Bilgilerin forma yazıldı; istersen PDF'in üzerinde düzeltebilirsin.</span>
       <span className="spacer" />
       <button type="button" onClick={() => downloadForm(which, blank, title)}>PDF indir</button>
       <button type="button" className="secondary" onClick={() => {
@@ -480,13 +488,77 @@ export default function ApplicationWizard() {
     </div>
   )
 
+  // ---- 1. adım: başvuru bilgileri ----
+  const field = (k: keyof ApplicationForm, label: string, props: Record<string, unknown> = {}) => (
+    <label>
+      {label}{props.required ? <span className="req"> *</span> : null}
+      <input value={str(form[k])} onChange={(e) => set(k, e.target.value as never)} {...props} />
+    </label>
+  )
+  const yesNo = (k: 'saturday_included' | 'paid' | 'abroad', label: string) => (
+    <label>
+      {label}
+      <select value={form[k] ? 'E' : 'H'} onChange={(e) => set(k, e.target.value === 'E')}>
+        <option value="H">Hayır</option>
+        <option value="E">Evet</option>
+      </select>
+    </label>
+  )
+  const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi']
+
+  const goto = (n: 1 | 2 | 3) => {
+    setStep(n)
+    setShowSend(false)
+    setSendMsg('')
+    window.scrollTo({ top: 0 })
+  }
+
+  // ---- 3. adım: önizleme ----
+  const yn = (v: boolean | null) => (v ? 'Evet' : 'Hayır')
+  const review: [string, [string, string][]][] = [
+    ['Staj', [
+      ['Staj türü', donem ? 'Dönem içi staj (EK-1A)' : 'Yaz / ara dönem stajı (EK-1)'],
+      ['Tarihler', `${d(form.start_date)} – ${endDate ? d(endDate) : '—'}`],
+      ['İş günü', `${form.work_days}`],
+      ...(donem ? [['Çalışılan günler', (form.weekdays ?? []).map((i) => DAYS[i]).join(', ') || '—'] as [string, string]] : []),
+      ['Cumartesi çalışılıyor', yn(form.saturday_included)],
+      ['Ücret alıyor', yn(form.paid)],
+      ['Yurt dışı', yn(form.abroad)],
+    ]],
+    ['Öğrenci', [
+      ['Ad soyad', form.full_name], ['T.C. kimlik no', form.tc_no], ['Öğrenci no', form.student_no],
+      ['Doğum tarihi', d(form.birth_date)], ['E-posta', form.email], ['Telefon', form.phone],
+    ]],
+    ['İşyeri', [
+      ['Adı', form.company_name], ['SGK sicil no', str(form.company_sgk_no)], ['Faaliyet alanı', form.company_field],
+      ['Adres', form.company_address], ['Telefon', form.company_contact_phone], ['E-posta', str(form.company_email)],
+      ['Çalışan sayısı', str(form.company_staff_count)], ['Mühendis sayısı', str(form.engineer_info)],
+    ]],
+    ['İşveren / yetkili', [
+      ['Ad soyad', form.supervisor_name], ['Unvan', form.supervisor_title],
+      ['E-posta', str(form.supervisor_email)], ['Telefon', str(form.supervisor_phone)],
+    ]],
+    ...(form.paid ? [['Ücret ve firma bilgileri (EK-2)', [
+      ['Vergi no / dairesi', `${str(form.tax_no)} / ${str(form.tax_office)}`], ['Banka', str(form.bank_name)],
+      ['IBAN', str(form.iban)], ['Ücret', str(form.wage)],
+    ]] as [string, [string, string][]]] : []),
+  ]
+  const docRows: [string, typeof ek1Doc, boolean][] = [
+    [`İmzalı ${formName} Staj Kabul Formu`, ek1Doc, true],
+    ...(form.paid ? [['İmzalı EK-2 İşsizlik Fonu Bilgi Formu', ek2Doc, true] as [string, typeof ek1Doc, boolean]] : []),
+    ['EK-3 Staj bürosu listesi (otomatik)', undefined, false],
+    ...(donem ? [['Transkript', trDoc, true] as [string, typeof ek1Doc, boolean]] : []),
+  ]
+
+  const STEP_NAMES = ['Başvuru bilgileri', 'Belgeler', 'Kontrol et ve gönder']
+
   return (
     <div className="wizard">
       <div className="row-between">
         <h1>{app?.status === 'duzeltme_istendi' ? 'Başvuruyu düzelt' : 'Staj başvurusu'}</h1>
         <span className={`save-state ${saveState.startsWith('Kaydedilemedi') ? 'error' : ''}`}>{saveState}</span>
       </div>
-      {app?.commission_note && app.status === 'duzeltme_istendi' && <p className="note">Komisyon notu: {app.commission_note}</p>}
+      {app?.commission_note && app.status === 'duzeltme_istendi' && <p className="note">Hocanın notu: {app.commission_note}</p>}
       {restored && (
         <p className="info">
           Kaldığın yerden devam ediyorsun: son taslağın geri yüklendi.{' '}
@@ -494,99 +566,234 @@ export default function ApplicationWizard() {
         </p>
       )}
 
-      <details className="card info-box" open={!app}>
-        <summary><strong>Nasıl yapılır?</strong> Formları doldur, imzalat, taratıp yükle, gönder.</summary>
-        <ol>
-          <li>Aşağıdaki resmi formları (<strong>{formName}</strong>, <strong>EK-2</strong>) doğrudan PDF'in üzerine yaz. Yazdıkların kendiliğinden taslak olarak kaydedilir; siteden çıksan da kaybolmaz.</li>
-          <li><strong>PDF indir</strong> ile doldurduğun formu indir ya da <strong>işyerine e-postayla gönder</strong>.</li>
-          <li>Formları ıslak imza ve ıslak kaşeyle imzalat, sen de imzala. Tarayıp her formun altındaki alana yükle.</li>
-          <li><strong>EK-3</strong> satırını kontrol et; dönem içi stajda transkripti de yükle.</li>
-          <li>Başvuruyu gönder. Komisyon inceler, onaylarsa staj bürosuna iletir. Form, staj başlangıcından en az 20 gün önce teslim edilmeli.</li>
-        </ol>
-        <p className="small muted">Ayrıntılar için <Link to="/bilgi">Staj hakkında</Link> sayfasına bak.</p>
-      </details>
-
-      <div className="doc-cards">
-        {tabs.map((t) => (
-          <button key={t.k} type="button" className={`doc-card ${panel === t.k ? 'open' : ''}`}
-            onClick={() => { setPanel(t.k); setShowSend(false); setSendMsg('') }}>
-            <strong>{t.title}</strong>
-            <span className="small muted">{t.sub}</span>
-            <span className={`pill ${t.ok ? 'pill-ok' : t.state !== 'Doldurulmadı' ? 'pill-wait' : ''}`}>{t.state}</span>
-          </button>
+      <ol className="wiz-steps">
+        {STEP_NAMES.map((n, i) => (
+          <li key={n} className={step === i + 1 ? 'current' : step > i + 1 ? 'done' : ''}>
+            <button type="button" onClick={() => goto((i + 1) as 1 | 2 | 3)}>
+              <span className="dot">{step > i + 1 ? '✓' : i + 1}</span> {n}
+            </button>
+          </li>
         ))}
-      </div>
+      </ol>
 
-      {panel === 'ek1' && (
-        <section>
-          {toolbar('ek1', donem ? 'ek1a' : 'ek1', `${formName} Zorunlu Staj Kabul Formu`)}
-          {sendBox('ek1')}
-          {sendMsg && <p className="small">{sendMsg}</p>}
-          {donem && <p className="small muted">Dönem içi stajda zorunlu dersin olmadığı en az 3 günü formdaki gün kutularına tıklayarak işaretle.</p>}
-          <PdfFormEditor kind={donem ? 'ek1a' : 'ek1'} render={render(false)} />
-          {uploadBox('ek1', `İmzalı ve kaşeli ${formName} formunu yükle`)}
-        </section>
-      )}
-
-      {panel === 'ek2' && (
-        <section>
-          {toolbar('ek2', 'ek2', 'EK-2 İşsizlik Fonu Katkısı Bilgi Formu')}
-          {sendBox('ek2')}
-          {sendMsg && <p className="small">{sendMsg}</p>}
-          <p className="small muted">
-            Öğrenci ve staj bilgileri EK-1'den gelir. Firma bilgilerini (vergi no, SGK no, banka, IBAN) işyerinden alıp gir.
-            Ücretli stajda firma bu formla işsizlik fonundan katkı alır; staj bitince ücret dekontu mfstaj@balikesir.edu.tr'ye gönderilir.
+      {step === 1 && (
+        <form className="card gform" onSubmit={(e) => { e.preventDefault(); goto(2) }}>
+          <p className="muted">
+            Staj kabul formundaki bilgileri doldur. Bunlarla EK-1/EK-1A{form.paid ? ', EK-2' : ''} ve EK-3 senin için
+            hazırlanır. Yazdıkların taslak olarak kendiliğinden kaydedilir. <span className="req">*</span> zorunlu.
           </p>
-          <PdfFormEditor kind="ek2" render={render(true)} />
-          {uploadBox('ek2', 'Öğrenci ve firma imzalı EK-2 formunu yükle')}
-        </section>
-      )}
-
-      {panel === 'ek3' && (
-        <section className="card">
-          <div className="row-between">
-            <h3>EK-3 Staj bürosu listesi</h3>
-            <button type="button" onClick={() => downloadForm('ek3')}>Excel indir</button>
+          <fieldset>
+            <legend>Staj</legend>
+            <div className="seg" role="group" aria-label="Staj türü">
+              <button type="button" className={!donem ? 'on' : ''} onClick={() => set('kind', 'yaz')}>Yaz / ara dönem stajı (EK-1)</button>
+              <button type="button" className={donem ? 'on' : ''} onClick={() => set('kind', 'donem_ici')}>Dönem içi staj (EK-1A)</button>
+            </div>
+            <div className="cols">
+              {field('start_date', 'Başlama tarihi (pazartesi)', { type: 'date', required: true })}
+              {field('work_days', 'Staj gün sayısı (iş günü)', { type: 'number', min: 1, max: 60, step: 0.5, required: true })}
+              {yesNo('saturday_included', 'Cumartesi günü çalışılıyor mu?')}
+              {yesNo('paid', 'Ücret alıyor musun?')}
+              {yesNo('abroad', 'Yurt dışı stajı mı?')}
+              <label>
+                Bitiş tarihi
+                <input value={endDate ? d(endDate) : ''} readOnly placeholder="Otomatik hesaplanır" className="readonly" />
+              </label>
+            </div>
+            {donem && (
+              <div className="weekdays">
+                Çalışılacak günler (en az 3, devam zorunluluğu olan dersin olmadığı günler):
+                {DAYS.map((g, i) => (
+                  <label key={g} className="inline">
+                    <input type="checkbox" checked={form.weekdays?.includes(i) ?? false} onChange={() => {
+                      const cur = form.weekdays ?? []
+                      set('weekdays', cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i].sort())
+                    }} /> {g}
+                  </label>
+                ))}
+              </div>
+            )}
+            <p className="small muted">Bitiş tarihi resmi tatillere ve akademik takvime göre hesaplanır.</p>
+          </fieldset>
+          <fieldset>
+            <legend>Öğrencinin</legend>
+            <div className="cols">
+              {field('full_name', 'Adı soyadı', { required: true })}
+              {field('tc_no', 'T.C. kimlik no', { required: true, inputMode: 'numeric', maxLength: 11 })}
+              {field('student_no', 'Öğrenci numarası', { required: true })}
+              {field('birth_date', 'Doğum tarihi', { type: 'date', required: true })}
+              {field('email', 'E-posta', { type: 'email', required: true })}
+              {field('phone', 'Cep telefonu', { required: true, placeholder: '05xx xxx xx xx' })}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Staj yapılan yerin</legend>
+            <div className="cols">
+              {field('company_name', 'Adı', { required: true })}
+              {field('company_sgk_no', 'İşyeri SGK sicil no')}
+              {field('company_field', 'Faaliyet alanı')}
+              {field('company_contact_phone', 'Telefon', { required: true })}
+              {field('company_fax', 'Faks')}
+              {field('company_email', 'E-posta', { type: 'email' })}
+              {field('company_staff_count', 'Çalışan sayısı', { type: 'number', min: 1 })}
+              {field('engineer_info', 'Mühendis sayısı (alanı ile)', { placeholder: 'ör. 3 bilgisayar mühendisi' })}
+            </div>
+            {field('company_address', 'Adres', { required: true })}
+          </fieldset>
+          <fieldset>
+            <legend>İşveren veya yetkilinin</legend>
+            <div className="cols">
+              {field('supervisor_name', 'Adı soyadı', { required: true })}
+              {field('supervisor_title', 'Görev unvanı')}
+              {field('supervisor_email', 'E-posta', { type: 'email' })}
+              {field('supervisor_phone', 'Telefon')}
+            </div>
+          </fieldset>
+          {form.paid && (
+            <fieldset>
+              <legend>Ücretli staj: firma bilgileri (EK-2)</legend>
+              <div className="cols">
+                {field('tax_no', 'Firma vergi no', { required: true })}
+                {field('tax_office', 'Vergi dairesi', { required: true })}
+                {field('bank_name', 'Firma banka / şube adı', { required: true })}
+                {field('iban', 'Firma IBAN', { required: true, placeholder: 'TR..' })}
+                {field('wage', 'Stajyere ödenecek ücret (TL)', { inputMode: 'decimal' })}
+              </div>
+            </fieldset>
+          )}
+          <div className="wiz-nav">
+            <span />
+            <button type="submit">Devam: belgeler →</button>
           </div>
-          <p className="small muted">
-            Staj bürosunun Excel listesindeki senin satırın. Hücreleri buradan düzeltebilirsin; komisyon onaylanan
-            başvuruları tek bir listeyle staj bürosuna gönderir. Tüm sütunları görmek için tabloyu sağa kaydır.
-          </p>
-          <Ek3Row form={form} endDate={endDate} set={set} />
-        </section>
+        </form>
       )}
 
-      {panel === 'transkript' && (
-        <section className="card">
-          <h3>Transkript</h3>
-          <p className="small muted">
-            Dönem içi stajda, staj günlerinde devam zorunluluğu olan dersin olmadığını göstermek için OBS'den alınan
-            e-imzalı ya da ıslak imzalı transkript gerekir.
+      {step === 2 && (
+        <>
+          <p className="muted">
+            Bilgilerin aşağıdaki resmi formlara yazıldı. Formu indir ya da işyerine e-postayla gönder, ıslak imza ve
+            kaşeyle imzalat, tarayıp <strong>Formu ekle</strong> ile ekle. Formu kendin doldurduysan doğrudan ekleyebilirsin.
           </p>
-          <input type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={busy}
-            onChange={(e) => e.target.files?.[0] && upload('transkript', e.target.files[0])} />
-          {trDoc && <p className="ok small">Yüklendi: {trDoc.original_name}</p>}
-        </section>
+          <div className="doc-cards">
+            {tabs.map((t) => (
+              <button key={t.k} type="button" className={`doc-card ${panel === t.k ? 'open' : ''}`}
+                onClick={() => { setPanel(t.k); setShowSend(false); setSendMsg('') }}>
+                <strong>{t.title}</strong>
+                <span className="small muted">{t.sub}</span>
+                <span className={`pill ${t.ok ? 'pill-ok' : 'pill-wait'}`}>{t.state}</span>
+              </button>
+            ))}
+          </div>
+
+          {panel === 'ek1' && (
+            <section>
+              {uploadBox('ek1', `İmzalı ve kaşeli ${formName} formunu ekle`)}
+              {toolbar('ek1', donem ? 'ek1a' : 'ek1', `${formName} Zorunlu Staj Kabul Formu`)}
+              {sendBox('ek1')}
+              {sendMsg && <p className="small">{sendMsg}</p>}
+              <PdfFormEditor kind={donem ? 'ek1a' : 'ek1'} render={render(false)} />
+            </section>
+          )}
+
+          {panel === 'ek2' && form.paid && (
+            <section>
+              {uploadBox('ek2', 'Öğrenci ve firma imzalı EK-2 formunu ekle')}
+              {toolbar('ek2', 'ek2', 'EK-2 İşsizlik Fonu Katkısı Bilgi Formu')}
+              {sendBox('ek2')}
+              {sendMsg && <p className="small">{sendMsg}</p>}
+              <PdfFormEditor kind="ek2" render={render(true)} />
+            </section>
+          )}
+
+          {panel === 'ek3' && (
+            <section className="card">
+              <div className="row-between">
+                <h3>EK-3 Staj bürosu listesi</h3>
+                <button type="button" onClick={() => downloadForm('ek3')}>Excel indir</button>
+              </div>
+              <p className="small muted">
+                Staj bürosunun Excel listesindeki senin satırın; bilgilerinden otomatik oluşur, bir şey eklemen gerekmez.
+                Hata görürsen hücreden düzeltebilirsin. Tüm sütunlar için tabloyu sağa kaydır.
+              </p>
+              <Ek3Row form={form} endDate={endDate} set={set} />
+            </section>
+          )}
+
+          {panel === 'transkript' && donem && (
+            <section className="card">
+              <h3>Transkript</h3>
+              <p className="small muted">
+                Dönem içi stajda, staj günlerinde devam zorunluluğu olan dersin olmadığını göstermek için OBS'den alınan
+                e-imzalı ya da ıslak imzalı transkripti ekle.
+              </p>
+              {addButton('transkript', trDoc, 'Transkripti ekle')}
+            </section>
+          )}
+
+          {error && <p className="error">{error}</p>}
+          <div className="wiz-nav">
+            <button type="button" className="secondary" onClick={() => goto(1)}>← Bilgiler</button>
+            <button type="button" onClick={() => goto(3)}>Tamamla →</button>
+          </div>
+        </>
       )}
 
-      <h2>Gönder</h2>
-      <div className="card">
-        {missing.length > 0 ? (
-          <>
-            <p>Göndermeden önce şunlar eksik:</p>
-            <ul>{missing.map((m) => <li key={m}>{m}</li>)}</ul>
-          </>
-        ) : (
-          <p className="ok">Her şey tamam. Gönderdiğinde başvurun komisyonun incelemesine düşer.</p>
-        )}
-        {error && <p className="error">{error}</p>}
-        <div className="row">
-          <button onClick={submit} disabled={busy || missing.length > 0}>
-            {app?.status === 'duzeltme_istendi' ? 'Düzeltilmiş başvuruyu gönder' : 'Başvuruyu gönder'}
-          </button>
-          {(!app || app.status === 'taslak') && <button className="secondary" onClick={remove}>Taslağı sil</button>}
-        </div>
-      </div>
+      {step === 3 && (
+        <>
+          <section className="card preview">
+            <h2>Başvurunun önizlemesi</h2>
+            <p className="small muted">Göndermeden önce her şeyi kontrol et. Düzeltmek için ilgili bölümün yanındaki <em>Düzenle</em>'ye bas.</p>
+            {review.map(([title, rows]) => (
+              <div key={title} className="preview-sec">
+                <div className="row-between">
+                  <h3>{title}</h3>
+                  <button type="button" className="link small" onClick={() => goto(1)}>Düzenle</button>
+                </div>
+                <dl>
+                  {rows.map(([k, v]) => (
+                    <div key={k}><dt>{k}</dt><dd className={v ? '' : 'empty'}>{v || '—'}</dd></div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+            <div className="preview-sec">
+              <div className="row-between">
+                <h3>Belgeler</h3>
+                <button type="button" className="link small" onClick={() => goto(2)}>Düzenle</button>
+              </div>
+              <ul className="doc-check">
+                {docRows.map(([label, doc, needs]) => (
+                  <li key={label} className={!needs || doc ? 'ok' : 'miss'}>
+                    <span className="mark">{!needs || doc ? '✓' : '✗'}</span>
+                    <span>{label}</span>
+                    <span className="small muted">{needs ? (doc ? doc.original_name : 'Eklenmedi') : 'Bilgilerinden hazırlanır'}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
+          <div className="card submit-card">
+            {missing.length > 0 ? (
+              <>
+                <p><strong>Göndermeden önce şunları tamamla:</strong></p>
+                <ul>{missing.map((m) => <li key={m}>{m}</li>)}</ul>
+              </>
+            ) : (
+              <p className="ok">Her şey tamam. Gönderdiğinde başvurun doğrudan hocanın incelemesine düşer.</p>
+            )}
+            {error && <p className="error">{error}</p>}
+            <div className="wiz-nav">
+              <div className="row">
+                <button type="button" className="secondary" onClick={() => goto(2)}>← Belgeler</button>
+                {(!app || app.status === 'taslak') && <button type="button" className="link" onClick={remove}>Taslağı sil</button>}
+              </div>
+              <button onClick={submit} disabled={busy || missing.length > 0}>
+                {app?.status === 'duzeltme_istendi' ? 'Düzeltilmiş başvuruyu gönder' : 'Başvuruyu gönder'}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }

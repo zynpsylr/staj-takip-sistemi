@@ -109,8 +109,8 @@ def submit(app_id: int, user: User = Depends(student_only), db: Session = Depend
     missing = [label for label, v in REQUIRED_ON_SUBMIT if not getattr(app, v)]
     if missing:
         raise HTTPException(400, "Eksik bilgi: " + ", ".join(missing))
-    if not active_doc(app, DocKind.EK2):
-        raise HTTPException(400, "Öğrenci ve firma tarafından imzalanmış EK-2 formunu yükleyin")
+    if app.paid and not active_doc(app, DocKind.EK2):
+        raise HTTPException(400, "Ücretli stajda öğrenci ve firma tarafından imzalanmış EK-2 formunu yükleyin")
     if app.kind == InternshipKind.DONEM_ICI and not active_doc(app, DocKind.TRANSKRIPT):
         raise HTTPException(400, "Dönem içi stajda OBS'den alınan e-imzalı ya da ıslak imzalı transkripti yükleyin")
     run_checks(db, app)

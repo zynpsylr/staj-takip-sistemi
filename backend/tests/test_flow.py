@@ -239,3 +239,9 @@ def test_defter_sicil_and_notifications(client):
     assert client.post(f"/api/applications/{app_id}/defter/submit", headers=student).json()["status"] == "defter_incelemede"
     r = client.post(f"/api/review/applications/{app_id}/defter/approve", headers=hoca, json={})
     assert r.json()["status"] == "staj_onaylandi"
+
+
+def test_unpaid_does_not_need_ek2(client):
+    student = login(client, "ucretsiz@ogr.balikesir.edu.tr")
+    r = apply(client, student, uploads=("ek1",), email="ucretsiz@ogr.balikesir.edu.tr")
+    assert r.status_code == 200, r.text
