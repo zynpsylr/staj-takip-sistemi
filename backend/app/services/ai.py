@@ -20,7 +20,7 @@ VISUAL_CHECKS = {
     3: "Öğrenci alanları dolu: ad-soyad, TC, öğrenci no, bölüm, telefon, e-posta, doğum tarihi",
     14: "İşletme alanları dolu: ad, adres, telefon, personel sayısı",
     15: "İşletme yazılım veya donanım alanında faaliyet gösteriyor",
-    16: "Sorumlu mühendis bilgisi var (Bilgisayar/Yazılım ya da ilgili mühendis)",
+    16: "Mühendis sayısı ve alanı yazılmış (Bilgisayar/Yazılım ya da ilgili mühendis)",
     17: "İşletme yetkilisinin imzası var ve ıslak (taranmış/yapıştırılmış değil)",
     18: "Kaşe var ve ıslak; okunabiliyor",
     19: "Öğrenci imzası var",

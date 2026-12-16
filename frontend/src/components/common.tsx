@@ -164,7 +164,8 @@ export function Summary({ app }: { app: Application }) {
       </dd>
       <dt>İşletme</dt><dd>{app.company_name}, {app.company_address}</dd>
       <dt>Faaliyet alanı</dt><dd>{app.company_field || '—'}</dd>
-      <dt>Sorumlu mühendis</dt><dd>{app.supervisor_name || '—'} {app.supervisor_title && `(${app.supervisor_title})`}</dd>
+      <dt>Mühendis sayısı</dt><dd>{app.engineer_info || '—'}</dd>
+      <dt>İşveren / yetkili</dt><dd>{app.supervisor_name || '—'} {app.supervisor_title && `(${app.supervisor_title})`}</dd>
       <dt>İşletme telefonu</dt><dd>{app.company_contact_phone}</dd>
       {app.paid && (
         <>

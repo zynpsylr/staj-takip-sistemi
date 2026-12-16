@@ -66,7 +66,7 @@ def make_app(db, student: User, no: int, start: date, company: str) -> Applicati
         internship_no=no, kind=InternshipKind.YAZ, start_date=start, end_date=end, work_days=20,
         company_name=company, company_address="Örnek Mah. Deneme Sok. No:1 Balıkesir",
         company_staff_count=25, company_contact_phone="02660000000", company_field="Yazılım geliştirme",
-        supervisor_name="Örnek Mühendis", supervisor_title="Bilgisayar Mühendisi",
+        engineer_info="3 bilgisayar mühendisi", supervisor_name="Örnek Yetkili", supervisor_title="Yazılım Müdürü",
         submitted_at=datetime.now(),
     )
     db.add(app)
