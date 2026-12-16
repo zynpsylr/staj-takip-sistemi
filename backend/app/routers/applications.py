@@ -6,11 +6,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import Application, DocKind, Document, Notification, Role, Status, User
+from ..models import Application, DocKind, Document, InternshipKind, Notification, Role, Status, User
 from ..schemas import ApplicationIn, ApplicationOut, NotificationOut
 from ..security import current_user, student_only
 from ..services import workflow
-from ..services.review import fill_dates, run_checks, save_upload
+from ..services.review import active_doc, fill_dates, run_checks, save_upload
 
 router = APIRouter(prefix="/api", tags=["öğrenci"])
 
@@ -66,11 +66,17 @@ def update_draft(app_id: int, body: ApplicationIn, user: User = Depends(student_
     return to_out(app)
 
 
-@router.post("/applications/{app_id}/ek1", response_model=ApplicationOut)
-def upload_ek1(app_id: int, file: UploadFile = File(..., description="Islak imzalı ve kaşeli EK-1 taraması"),
-               user: User = Depends(student_only), db: Session = Depends(get_db)):
+STUDENT_UPLOADS = {"ek1": DocKind.EK1, "ek2": DocKind.EK2, "transkript": DocKind.TRANSKRIPT}
+
+
+@router.post("/applications/{app_id}/documents/{kind}", response_model=ApplicationOut)
+def upload_document(app_id: int, kind: str, file: UploadFile = File(..., description="İmzalı belgenin taraması"),
+                    user: User = Depends(student_only), db: Session = Depends(get_db)):
+    """Öğrencinin yüklediği taramalar: imzalı EK-1/EK-1A, imzalı EK-2 (ücretliyse), transkript (dönem içi)."""
+    if kind not in STUDENT_UPLOADS:
+        raise HTTPException(404, "Bilinmeyen belge türü")
     app = own_app(db, app_id, user, editable=True)
-    save_upload(db, app, DocKind.EK1, file, user)
+    save_upload(db, app, STUDENT_UPLOADS[kind], file, user)
     db.commit()
     db.refresh(app)
     return to_out(app)
@@ -84,6 +90,10 @@ def submit(app_id: int, user: User = Depends(student_only), db: Session = Depend
         raise HTTPException(400, "Önce imzalı ve kaşeli EK-1 formunu yükleyin")
     if app.paid and not all([app.tax_no, app.tax_office, app.bank_name, app.iban]):
         raise HTTPException(400, "Ücretli stajda EK-2 bilgileri (vergi no, vergi dairesi, banka, IBAN) gerekli")
+    if app.paid and not active_doc(app, DocKind.EK2):
+        raise HTTPException(400, "Ücretli stajda öğrenci ve firma tarafından imzalanmış EK-2 formunu yükleyin")
+    if app.kind == InternshipKind.DONEM_ICI and not active_doc(app, DocKind.TRANSKRIPT):
+        raise HTTPException(400, "Dönem içi stajda OBS'den alınan e-imzalı ya da ıslak imzalı transkripti yükleyin")
     run_checks(db, app)
     note = "Öğrenci düzeltip yeniden gönderdi" if app.status == Status.DUZELTME_ISTENDI else None
     workflow.transition(db, app, Status.HOCA_INCELEMESINDE, user, note)

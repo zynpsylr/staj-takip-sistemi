@@ -143,8 +143,10 @@ def run_rule_checks(app, periods: list[cal.Period], applied_on: date, has_ek2: b
                                          ("işletme telefonu", app.company_contact_phone)] if not v]
     if app.paid:
         bank_ok = all([app.tax_no, app.tax_office, app.bank_name, app.iban])
-        r.append(CheckResult(21, "Ücretli stajda EK-2 bilgileri dolu", OK if bank_ok else WARN,
-                             "" if bank_ok else "Vergi no, vergi dairesi, banka ve IBAN gerekli."))
+        ek2_doc = any(d.kind.value == "ek2" and d.active for d in app.documents)
+        missing = ([] if bank_ok else ["vergi/banka bilgileri"]) + ([] if ek2_doc else ["imzalı EK-2 taraması"])
+        r.append(CheckResult(21, "Ücretli stajda EK-2 dolu ve imzalı yüklenmiş", WARN if missing else OK,
+                             "Eksik: " + ", ".join(missing) if missing else ""))
         r.append(CheckResult(23, "IBAN geçerli", OK if valid_iban(app.iban or "") else WARN))
     else:
         r.append(CheckResult(21, "EK-2", OK, "Ücretsiz staj, gerekmez."))

@@ -122,7 +122,10 @@ h3 { margin: 0 0 6px; }
 .ek1-intro { text-align: justify; margin: 0 0 6px; text-indent: 2em; }
 .ek1-grid th.sec { text-align: center; background: #f0f0f0; width: auto; }
 .ek1-grid .tiny { font-size: 7pt; font-weight: 400; }
-.ek1-grid td.sign { height: 70px; }
+.ek1-grid td.sign { height: 70px; vertical-align: top; font-size: 8.5pt; }
+.ek1-grid td.weekday-row { text-align: center; }
+.weekday-row .wd { display: inline-block; margin: 2px 14px; white-space: nowrap; }
+.weekday-row .box { display: inline-block; width: 14px; height: 14px; line-height: 13px; border: 1px solid #000; text-align: center; font-weight: 700; vertical-align: middle; }
 .ek1-approve { margin-top: 6px; }
 .ek1-approve td { width: 50%; vertical-align: top; }
 .ek1-approve p { text-align: justify; font-size: 8.5pt; margin: 4px 0; }

@@ -4,6 +4,7 @@ import { useAuth } from '../App'
 import { api, getToken, type Application } from '../api'
 import { AiNotice, DocumentViewer, History, StatusBadge, Stepper, Summary } from '../components/common'
 import { Ek1Sheet } from './Ek1Print'
+import { Ek2Sheet } from './Ek2Print'
 
 export default function ApplicationDetail() {
   const { id } = useParams()
@@ -70,7 +71,10 @@ export default function ApplicationDetail() {
         <h2>Belgeler</h2>
         <DocumentViewer
           docs={app.documents}
-          extra={[{ key: 'ek1-form', label: 'EK-1 formu (girilen bilgiler)', render: () => <Ek1Sheet app={app} previous="—" /> }]}
+          extra={[
+            { key: 'ek1-form', label: `${app.kind === 'yaz' ? 'EK-1' : 'EK-1A'} formu (girilen bilgiler)`, render: () => <Ek1Sheet app={app} previous="—" /> },
+            ...(app.paid ? [{ key: 'ek2-form', label: 'EK-2 formu (girilen bilgiler)', render: () => <Ek2Sheet app={app} /> }] : []),
+          ]}
         />
       </section>
 

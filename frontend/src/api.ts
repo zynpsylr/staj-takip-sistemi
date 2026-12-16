@@ -45,7 +45,7 @@ export interface Check {
 
 export interface Doc {
   id: number
-  kind: 'ek1' | 'ek2' | 'imzali_kabul' | 'defter' | 'sicil'
+  kind: 'ek1' | 'ek2' | 'imzali_kabul' | 'defter' | 'sicil' | 'transkript'
   original_name: string
   uploaded_at: string
   active: boolean
@@ -83,6 +83,7 @@ export interface ApplicationForm {
   tax_office: string | null
   bank_name: string | null
   iban: string | null
+  wage: string | null
 }
 
 export interface Application extends ApplicationForm {

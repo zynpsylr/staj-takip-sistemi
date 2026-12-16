@@ -58,6 +58,7 @@ class ApplicationIn(BaseModel):
     tax_office: str | None = None
     bank_name: str | None = None
     iban: str | None = None
+    wage: str | None = None
 
 
 class DocumentOut(BaseModel):

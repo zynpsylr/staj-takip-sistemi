@@ -40,10 +40,11 @@ class Status(str, enum.Enum):
 
 class DocKind(str, enum.Enum):
     EK1 = "ek1"  # Zorunlu Staj Kabul Formu (yaz: EK-1, dönem içi: EK-1A)
-    EK2 = "ek2"  # İşsizlik Fonu Katkısı Bilgi Formu (yalnızca ücretli staj)
+    EK2 = "ek2"  # İşsizlik Fonu Katkısı Öğrenci ve İşveren Bilgi Formu (ücretli staj, öğrenci+firma imzalı)
     IMZALI_KABUL = "imzali_kabul"  # komisyonun imzalayıp geri gönderdiği belge
     DEFTER = "defter"
     SICIL = "sicil"
+    TRANSKRIPT = "transkript"  # dönem içi stajda OBS transkripti
 
 
 class CalendarKind(str, enum.Enum):
@@ -121,6 +122,7 @@ class Application(Base):
     tax_office: Mapped[str | None] = mapped_column(String(100), nullable=True)
     bank_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     iban: Mapped[str | None] = mapped_column(String(34), nullable=True)
+    wage: Mapped[str | None] = mapped_column(String(30), nullable=True)  # stajyere ödenecek ücret (TL)
 
     commission_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     checks: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)

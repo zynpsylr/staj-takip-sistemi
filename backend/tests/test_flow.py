@@ -14,14 +14,15 @@ FORM = {
 PDF = ("ek1.pdf", b"%PDF-1.4 test", "application/pdf")
 
 
-def apply(client, headers, **overrides):
-    """Taslak oluştur, imzalı EK-1'i yükle, gönder."""
+def apply(client, headers, uploads=("ek1",), **overrides):
+    """Taslak oluştur, imzalı belgeleri yükle, gönder."""
     r = client.post("/api/applications", headers=headers, json={**FORM, **overrides})
     assert r.status_code == 201, r.text
     app_id = r.json()["id"]
     assert r.json()["status"] == "taslak"
-    r = client.post(f"/api/applications/{app_id}/ek1", headers=headers, files={"file": PDF})
-    assert r.status_code == 200, r.text
+    for kind in uploads:
+        r = client.post(f"/api/applications/{app_id}/documents/{kind}", headers=headers, files={"file": PDF})
+        assert r.status_code == 200, r.text
     return client.post(f"/api/applications/{app_id}/submit", headers=headers)
 
 
@@ -65,7 +66,7 @@ def test_full_application_flow(client):
     notes = client.get("/api/notifications", headers=student).json()
     assert "Kaşe okunmuyor" in notes[0]["message"]
     assert client.put(f"/api/applications/{app['id']}", headers=student, json=FORM).status_code == 200
-    client.post(f"/api/applications/{app['id']}/ek1", headers=student,
+    client.post(f"/api/applications/{app['id']}/documents/ek1", headers=student,
                 files={"file": ("ek1-v2.pdf", b"%PDF v2", "application/pdf")})
     r = client.post(f"/api/applications/{app['id']}/submit", headers=student)
     assert r.status_code == 200, r.text
@@ -80,7 +81,7 @@ def test_full_application_flow(client):
 
     # İkinci öğrenci, ücretli staj
     student2 = login(client, "mehmet@ogr.balikesir.edu.tr", name="Mehmet Kaya")
-    r = apply(client, student2, full_name="Mehmet Kaya", email="mehmet@ogr.balikesir.edu.tr", paid=True,
+    r = apply(client, student2, uploads=("ek1", "ek2"), full_name="Mehmet Kaya", email="mehmet@ogr.balikesir.edu.tr", paid=True,
               tax_no="1234567890", tax_office="Karesi", bank_name="Ziraat",
               iban="TR33 0006 1005 1978 6457 8413 26")
     app2 = r.json()
@@ -147,3 +148,25 @@ def test_demo_mode(client, monkeypatch):
         assert r.status_code == 200
         me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"})
         assert me.json()["role"] == role
+
+
+def test_paid_requires_signed_ek2_and_donem_ici_requires_transcript(client):
+    student = login(client, "zeynep@ogr.balikesir.edu.tr")
+    bank = dict(tax_no="1234567890", tax_office="Karesi", bank_name="Ziraat", iban="TR33 0006 1005 1978 6457 8413 26")
+    r = apply(client, student, paid=True, **bank)
+    assert r.status_code == 400 and "EK-2" in r.json()["detail"]
+    r = apply(client, student, uploads=("ek1", "ek2"), paid=True, **bank)
+    assert r.status_code == 200, r.text
+
+    donem = dict(kind="donem_ici", weekdays=[0, 2, 4], start_date="2027-03-01", internship_no=2)
+    r = apply(client, student, **donem)
+    assert r.status_code == 400 and "transkript" in r.json()["detail"]
+    r = apply(client, student, uploads=("ek1", "transkript"), **donem)
+    assert r.status_code == 200, r.text
+
+
+def test_unknown_document_kind(client):
+    student = login(client, "can@ogr.balikesir.edu.tr")
+    r = client.post("/api/applications", headers=student, json=FORM)
+    r = client.post(f"/api/applications/{r.json()['id']}/documents/sicil", headers=student, files={"file": PDF})
+    assert r.status_code == 404

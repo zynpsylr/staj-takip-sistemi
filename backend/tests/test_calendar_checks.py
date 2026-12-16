@@ -60,7 +60,7 @@ def make_app(**kw):
                 start_date=date(2026, 7, 13), end_date=date(2026, 8, 10), work_days=20,
                 saturday_included=False, weekdays=None, paid=False,
                 tax_no=None, tax_office=None, bank_name=None, iban=None, birth_date=date(2003, 4, 5),
-                company_address="Balıkesir", company_staff_count=40, company_contact_phone="02661234567")
+                company_address="Balıkesir", company_staff_count=40, company_contact_phone="02661234567", documents=[])
     base.update(kw)
     base["kind"] = SimpleNamespace(value=kw.get("kind_value", "yaz"))
     return SimpleNamespace(**base)

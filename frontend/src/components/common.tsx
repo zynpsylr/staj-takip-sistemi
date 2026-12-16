@@ -43,11 +43,12 @@ export function AiNotice({ checks }: { checks: Check[] }) {
 }
 
 const DOC_LABELS: Record<Doc['kind'], string> = {
-  ek1: 'EK-1 Staj Kabul Formu',
-  ek2: 'EK-2 İşsizlik Fonu Bilgi Formu',
+  ek1: 'İmzalı EK-1 / EK-1A',
+  ek2: 'İmzalı EK-2',
   imzali_kabul: 'Komisyonun imzaladığı belge',
   defter: 'Staj defteri',
   sicil: 'Staj sicil fişi',
+  transkript: 'Transkript',
 }
 
 /** Belgeleri indirmeden sayfanın içinde gösterir. `extra` ile sistemde üretilen belgeler (ör. EK-1) eklenir. */

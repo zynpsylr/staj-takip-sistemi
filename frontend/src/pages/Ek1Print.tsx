@@ -48,9 +48,9 @@ export function Ek1Sheet({ app, previous }: { app: Application; previous: string
             <tr>
               <td rowSpan={5} className="ek1-title">
                 T.C.<br />BALIKESİR ÜNİVERSİTESİ<br />MÜHENDİSLİK FAKÜLTESİ<br />
-                <strong>ZORUNLU STAJ KABUL FORMU ({yaz ? 'Yaz stajı' : 'Dönem içi staj'})</strong>
+                <strong>ZORUNLU STAJ KABUL FORMU ({yaz ? 'Yaz stajı' : 'Dönem İçi'})</strong>
               </td>
-              <td>Doküman No</td><td>KDYS.FR.0296</td>
+              <td>Doküman No</td><td>{yaz ? 'KDYS.FR.0296' : 'KDYS.FR.0297'}</td>
             </tr>
             <tr><td>İlk Yayın Tarihi</td><td>19.03.2025</td></tr>
             <tr><td>Revizyon Tarihi</td><td></td></tr>
@@ -93,6 +93,26 @@ export function Ek1Sheet({ app, previous }: { app: Application; previous: string
             <tr><th>Görev Unvanı</th><td>{app.supervisor_title}</td></tr>
             <tr><th>E-Posta Adresi</th><td>{app.supervisor_email}</td></tr>
             <tr><th>Telefon No</th><td>{app.supervisor_phone}</td></tr>
+            {!yaz && (
+              <>
+                <tr><th colSpan={4} className="sec">YENİ YÖNERGE GEREĞİ DÖNEM İÇİNDE YAPILACAK STAJ GÜNLERİNİ İŞARETLEYİNİZ. (madde-6-c)</th></tr>
+                <tr>
+                  <td colSpan={4} className="weekday-row">
+                    {['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'].map((g, i) => (
+                      <span key={g} className="wd">{g} <span className="box">{app.weekdays?.includes(i) ? 'X' : ''}</span></span>
+                    ))}
+                  </td>
+                </tr>
+                <tr>
+                  <td colSpan={4} className="tiny">
+                    Staj Dönemi Madde 6- (Değişen Madde S.30.12.2021) (1) Stajların yarıyıl veya yaz tatiline rastlayan
+                    aylarda yapılması esastır. Bununla beraber, aşağıdaki hususlar dikkate alınarak staj dönemleri belirlenir.
+                    c) Staj, aynı süreli ve haftalık üç günden az olmamak şartıyla eğitim ve öğretim dönemi, yaz okulu ve
+                    genel sınav dönemlerinde de yaptırılabilir.
+                  </td>
+                </tr>
+              </>
+            )}
           </tbody>
         </table>
 
