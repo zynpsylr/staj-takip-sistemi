@@ -10,7 +10,7 @@ const BellIcon = () => (
 )
 
 export const PersonIcon = () => (
-  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
     <path fill="currentColor" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v1.5h16V19c0-2.8-3.6-5-8-5Z" />
   </svg>
 )
@@ -91,19 +91,48 @@ export function NotificationBell() {
   )
 }
 
-/** Kenar çubuğunun altı: kişi simgesi, ad, e-posta ve çıkış. */
+/** Kenar çubuğunun altı: kişi. Tıklayınca ya da sağ tıklayınca Çıkış menüsü açılır. */
 export function UserFoot() {
   const { user, logout } = useAuth()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [])
+
   return (
-    <div className="sidebar-foot">
-      <div className="user-row">
-        <span className="avatar"><PersonIcon /></span>
-        <div>
-          <div>{user?.full_name}</div>
-          <div className="small">{user?.role === 'commission' ? 'Staj komisyonu' : user?.email}</div>
+    <div className="sidebar-foot" ref={ref}>
+      {open && (
+        <div className="profile-menu" role="menu">
+          <button type="button" role="menuitem" onClick={logout}>
+            <LogoutIcon /> Çıkış yap
+          </button>
         </div>
-      </div>
-      <button className="link" onClick={logout}>Çıkış</button>
+      )}
+      <button type="button" className={`profile ${open ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={open}
+        onClick={() => setOpen(!open)} onContextMenu={(e) => { e.preventDefault(); setOpen(true) }}>
+        <span className="avatar"><PersonIcon /></span>
+        <span className="profile-text">
+          <span className="profile-name">{user?.full_name}</span>
+          <span className="profile-sub">{user?.role === 'commission' ? 'Staj komisyonu' : user?.email}</span>
+        </span>
+      </button>
     </div>
   )
 }
+
+const LogoutIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11" />
+  </svg>
+)

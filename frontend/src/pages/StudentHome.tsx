@@ -1,78 +1,94 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api, fmtDate, type Application } from '../api'
 import { StatusBadge, Stepper } from '../components/common'
 import { useAuth } from '../App'
 import { draftKey } from './ApplicationWizard'
 
-const FINISHED = ['staj_onaylandi', 'aktarildi']
-const NOT_COUNTED = ['taslak', 'duzeltme_istendi']
-
-/** Öğrencinin ana sayfası: 40 günlük ilerleme ve her başvurunun süreçteki yeri. */
+/** Öğrencinin ana sayfası: başvuruları ve her birinin süreçteki yeri. */
 export default function StudentHome() {
   const [apps, setApps] = useState<Application[] | null>(null)
   const { user } = useAuth()
-  const localDraft = user ? localStorage.getItem(draftKey(user.id, 'yeni')) : null
+  const navigate = useNavigate()
+  const [localDraft, setLocalDraft] = useState(() => (user ? localStorage.getItem(draftKey(user.id, 'yeni')) : null))
 
+  const load = () => api<Application[]>('/api/applications').then(setApps)
   useEffect(() => {
-    api<Application[]>('/api/applications').then(setApps)
+    load()
   }, [])
 
-  const list = apps ?? []
-  const doneDays = list.filter((a) => FINISHED.includes(a.status)).reduce((s, a) => s + a.work_days, 0)
-  const activeDays = list.filter((a) => !FINISHED.includes(a.status) && !NOT_COUNTED.includes(a.status)).reduce((s, a) => s + a.work_days, 0)
+  async function removeDraft(a: Application | null) {
+    if (!confirm('Taslak silinsin mi?') || !user) return
+    if (a) {
+      await api(`/api/applications/${a.id}`, { method: 'DELETE' })
+      localStorage.removeItem(draftKey(user.id, a.id))
+      load()
+    } else {
+      localStorage.removeItem(draftKey(user.id, 'yeni'))
+      setLocalDraft(null)
+    }
+  }
 
   const action = (a: Application) => {
     if (a.status === 'taslak') return { to: `/basvuru/${a.id}/adim`, label: 'Devam et' }
-    if (a.status === 'duzeltme_istendi') return { to: `/basvuru/${a.id}/adim`, label: 'Düzelt ve gönder' }
+    if (a.status === 'duzeltme_istendi') return { to: `/basvuru/${a.id}/adim`, label: 'Düzelt' }
     if (['imzali_belge_yuklendi', 'defter_bekleniyor', 'defter_duzeltme_istendi'].includes(a.status))
-      return { to: `/basvuru/${a.id}#defter`, label: 'Defter ve sicil fişi' }
-    return { to: `/basvuru/${a.id}`, label: 'Ayrıntılar' }
+      return { to: `/basvuru/${a.id}#defter`, label: 'Defter yükle' }
+    return { to: `/basvuru/${a.id}`, label: 'Aç' }
   }
+
+  const list = apps ?? []
 
   return (
     <div className="home">
-      <div className="row-between">
+      <div className="page-head">
         <h1>Stajlarım</h1>
         <Link className="button" to="/basvuru/yeni">Yeni başvuru</Link>
       </div>
 
-      <p className="muted">Mezuniyet için 40 iş günü gerekir. Başvurulardaki toplam: {doneDays + activeDays} gün.</p>
-
-
       {localDraft && (
-        <p className="info">
-          Yarım kalmış yeni bir başvuru taslağın var. <Link to="/basvuru/yeni">Kaldığın yerden devam et</Link>
-        </p>
+        <div className="app-card draft" onClick={() => navigate('/basvuru/yeni')} role="link" tabIndex={0}>
+          <div className="app-head">
+            <div>
+              <h2 className="app-title">Yeni başvuru</h2>
+              <p className="app-meta">Kaydedilmemiş taslak</p>
+            </div>
+            <div className="app-actions">
+              <button type="button" className="ghost" onClick={(e) => { e.stopPropagation(); removeDraft(null) }}>Sil</button>
+              <Link className="button" to="/basvuru/yeni" onClick={(e) => e.stopPropagation()}>Devam et</Link>
+            </div>
+          </div>
+        </div>
       )}
-      {apps === null && <p>Yükleniyor…</p>}
+      {apps === null && <p className="muted">Yükleniyor…</p>}
       {apps?.length === 0 && !localDraft && (
-        <div className="card empty-state">
-          <p><strong>Henüz başvurun yok.</strong></p>
-          <p className="muted">Staj yerini bulduysan yeni başvuru başlat: formları ekranda doldurup indirirsin, imzalatıp yüklersin.</p>
+        <div className="empty-state">
+          <h2>Henüz başvurun yok</h2>
           <Link className="button" to="/basvuru/yeni">Başvuruya başla</Link>
         </div>
       )}
       {list.map((a) => {
         const act = action(a)
+        const draft = ['taslak', 'duzeltme_istendi'].includes(a.status)
         return (
-          <div key={a.id} className="card app-card">
-            <div className="row-between">
+          <div key={a.id} className="app-card">
+            <div className="app-head">
               <div>
-                <strong className="app-title">{a.company_name || 'İşyeri henüz yazılmadı'}</strong>
-                <div className="muted small">
-                  {a.internship_no}. staj · {a.kind === 'yaz' ? 'Yaz stajı' : 'Dönem içi staj'} · {fmtDate(a.start_date)} – {fmtDate(a.end_date)} · {a.work_days} iş günü
-                </div>
+                <h2 className="app-title">{a.company_name || 'Yeni başvuru'}</h2>
+                <p className="app-meta">
+                  {a.kind === 'yaz' ? 'Yaz stajı' : 'Dönem içi staj'}, {fmtDate(a.start_date)} – {fmtDate(a.end_date)}, {a.work_days} iş günü
+                </p>
               </div>
-              <StatusBadge status={a.status} />
+              <div className="app-actions">
+                <StatusBadge status={a.status} />
+                {a.status === 'taslak' && <button type="button" className="ghost" onClick={() => removeDraft(a)}>Sil</button>}
+                <Link className={`button ${draft ? '' : 'secondary'}`} to={act.to}>{act.label}</Link>
+              </div>
             </div>
             <Stepper status={a.status} />
             {['duzeltme_istendi', 'defter_duzeltme_istendi'].includes(a.status) && a.commission_note && (
-              <p className="note">Hocanın notu: {a.commission_note}</p>
+              <p className="note">{a.commission_note}</p>
             )}
-            <div className="app-actions">
-              <Link className={`button ${['taslak', 'duzeltme_istendi'].includes(a.status) ? '' : 'secondary'}`} to={act.to}>{act.label}</Link>
-            </div>
           </div>
         )
       })}

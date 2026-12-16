@@ -90,18 +90,13 @@ export default function ApplicationDetail() {
           <section className="card defter-card" id="defter">
             <h2 style={{ marginTop: 0 }}>Staj defteri ve sicil fişi</h2>
             {app.status === 'defter_duzeltme_istendi' && <p className="note">Hocanın notu: {app.commission_note}</p>}
-            <p className="small muted">
-              Staj bitince staj defterini PDF olarak, işyerinin doldurduğu staj sicil fişini de taratıp yükle. Defterde her
-              iş günü için en az bir sayfa olmalı ve her sayfa işyerince imzalanıp kaşelenmeli. Sicil fişinin aslını kaşeli,
-              kapalı zarfla ayrıca bölüme elden teslim et.
-            </p>
             <div className="end-uploads">
               {([['defter', 'Staj defteri', '.pdf'], ['sicil', 'Staj sicil fişi', '.pdf,.png,.jpg,.jpeg']] as const).map(([k, label, accept]) => {
                 const doc = app.documents.find((d) => d.kind === k && d.active)
                 return (
                   <div key={k} className={`end-upload ${doc ? 'ok' : ''}`}>
                     <strong>{label}</strong>
-                    <span className="small muted">{doc ? `Yüklendi: ${doc.original_name}` : k === 'defter' ? 'PDF, en fazla 15 MB' : 'PDF, PNG ya da JPG'}</span>
+                    {doc && <span className="file-name">{doc.original_name}</span>}
                     <input type="file" accept={accept} onChange={(e) => e.target.files?.[0] && uploadEnd(k, e.target.files[0])} />
                   </div>
                 )
@@ -112,9 +107,6 @@ export default function ApplicationDetail() {
             </button>
             {error && <p className="error">{error}</p>}
           </section>
-        )}
-        {!commission && app.status === 'defter_incelemede' && (
-          <p className="info">Staj defterin ve sicil fişin hocanın incelemesinde.</p>
         )}
 
         <h2>Bilgiler</h2>
@@ -162,7 +154,6 @@ export default function ApplicationDetail() {
         {commission && app.status === 'defter_incelemede' && (
           <div className="card">
             <h2>Defter ve sicil fişi</h2>
-            <p className="small muted">Öğrencinin yüklediği defter ve sicil fişi soldaki belgelerde.</p>
             <label>
               Öğrenciye not (düzeltme isterken zorunlu)
               <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={4} />

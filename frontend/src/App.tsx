@@ -16,6 +16,17 @@ interface AuthState {
   logout: () => void
 }
 
+const ICONS = {
+  home: 'M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z',
+  plus: 'M12 5v14M5 12h14',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01',
+  calendar: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
+  list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+}
+const Icon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+)
+
 const AuthContext = createContext<AuthState>({ user: null, refresh: async () => {}, logout: () => {} })
 export const useAuth = () => useContext(AuthContext)
 
@@ -64,15 +75,15 @@ export default function App() {
                   <nav>
                     {user.role === 'commission' ? (
                       <>
-                        <NavLink to="/" end>Başvurular</NavLink>
-                        <NavLink to="/takvim">Akademik takvim</NavLink>
+                        <NavLink to="/" end><Icon d={ICONS.list} />Başvurular</NavLink>
+                        <NavLink to="/takvim"><Icon d={ICONS.calendar} />Akademik takvim</NavLink>
                       </>
                     ) : (
                       <>
-                        <NavLink to="/" end>Stajlarım</NavLink>
-                        <NavLink to="/basvuru/yeni">Yeni başvuru</NavLink>
-                        <NavLink to="/bilgi">Staj hakkında</NavLink>
-                        <NavLink to="/takvim">Akademik takvim</NavLink>
+                        <NavLink to="/" end><Icon d={ICONS.home} />Stajlarım</NavLink>
+                        <NavLink to="/basvuru/yeni"><Icon d={ICONS.plus} />Yeni başvuru</NavLink>
+                        <NavLink to="/bilgi"><Icon d={ICONS.info} />Staj hakkında</NavLink>
+                        <NavLink to="/takvim"><Icon d={ICONS.calendar} />Akademik takvim</NavLink>
                       </>
                     )}
                   </nav>

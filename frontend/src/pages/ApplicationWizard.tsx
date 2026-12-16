@@ -70,7 +70,6 @@ export default function ApplicationWizard() {
   const [previous, setPrevious] = useState('Yok')
   const autoNo = useRef(1)
   const [saveState, setSaveState] = useState('')
-  const [restored, setRestored] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [sendMsg, setSendMsg] = useState('')
@@ -100,7 +99,6 @@ export default function ApplicationWizard() {
       const dr = local('yeni')
       if (dr) {
         setForm({ ...EMPTY, ...dr.form })
-        setRestored(true)
       } else {
         setForm({ ...EMPTY, full_name: user?.full_name ?? '', email: user?.email ?? '', student_no: user?.student_no ?? '' })
       }
@@ -112,7 +110,6 @@ export default function ApplicationWizard() {
       if (dr && !dr.synced) {
         setForm({ ...EMPTY, ...dr.form })
         dirty.current = true
-        setRestored(true)
       } else setForm(pick(a))
     })
   }, [id, key, user])
@@ -145,7 +142,7 @@ export default function ApplicationWizard() {
     const f = formRef.current
     if (!f || !dirty.current) return appRef.current
     if (!canSave(f)) {
-      setSaveState('Bu cihazda taslak olarak saklandı. Sunucuya kaydetmek için doğum tarihini ve staj başlama tarihini gir.')
+      setSaveState('Taslak bu cihazda saklandı')
       return appRef.current
     }
     const cur = appRef.current
@@ -162,14 +159,13 @@ export default function ApplicationWizard() {
         if (formRef.current === f) writeLocal(f, true)
         if (mounted.current) {
           setApp(a)
-          setSaveState(`Taslak kaydedildi (${time()})`)
-          setRestored(false)
+          setSaveState(`Kaydedildi ${time()}`)
           if (!cur) navigate(`/basvuru/${a.id}/adim`, { replace: true })
         }
         return a
       } catch (e) {
         dirty.current = true
-        if (mounted.current) setSaveState(`Kaydedilemedi: ${(e as ApiError).message}. Değişikliklerin bu cihazda saklı.`)
+        if (mounted.current) setSaveState(`Kaydedilemedi: ${(e as ApiError).message}`)
         return cur
       } finally {
         saving.current = null
@@ -187,7 +183,7 @@ export default function ApplicationWizard() {
       writeLocal(next, false)
       return next
     })
-    setSaveState('Değişiklikler kaydediliyor…')
+    setSaveState('Kaydediliyor…')
   }, [writeLocal])
 
   // Yazmayı bırakınca kısa bir süre sonra sunucuya kaydet
@@ -269,7 +265,7 @@ export default function ApplicationWizard() {
     link.href = URL.createObjectURL(file)
     link.download = name
     link.click()
-    setSendMsg('Bu tarayıcı doğrudan paylaşmayı desteklemiyor; PDF indirildi, istediğin yerden paylaşabilirsin.')
+    setSendMsg('PDF indirildi')
   }
 
   async function submit() {
@@ -285,25 +281,6 @@ export default function ApplicationWizard() {
     } finally {
       setBusy(false)
     }
-  }
-
-  async function remove() {
-    if (!confirm('Taslak silinsin mi?')) return
-    dirty.current = false
-    if (app) {
-      await api(`/api/applications/${app.id}`, { method: 'DELETE' })
-      localStorage.removeItem(key(app.id))
-    }
-    localStorage.removeItem(key('yeni'))
-    navigate('/')
-  }
-
-  function startOver() {
-    dirty.current = false
-    localStorage.removeItem(key(app?.id ?? 'yeni'))
-    if (app) setForm(pick(app))
-    else setForm({ ...EMPTY, full_name: user?.full_name ?? '', email: user?.email ?? '', student_no: user?.student_no ?? '' })
-    setRestored(false)
   }
 
   if (app && !['taslak', 'duzeltme_istendi'].includes(app.status))
@@ -435,14 +412,14 @@ export default function ApplicationWizard() {
     ...docsMissing.map((d) => `Belge: ${d}`),
   ].filter(Boolean) as string[]
 
-  const tabs: { k: Panel; title: string; sub: string; state: string; ok: boolean }[] = [
-    { k: 'ek1', title: `${formName} Staj Kabul Formu`, sub: 'Bilgilerinle dolu gelir · indir, imzalat, ekle',
+  const tabs: { k: Panel; title: string; state: string; ok: boolean }[] = [
+    { k: 'ek1', title: `${formName} Staj Kabul Formu`,
       state: ek1Doc ? 'Eklendi' : 'Eklenmedi', ok: !!ek1Doc },
-    ...(form.paid ? [{ k: 'ek2' as Panel, title: 'EK-2 İşsizlik Fonu Bilgi Formu', sub: 'Ücretli stajda · indir, imzalat, ekle',
+    ...(form.paid ? [{ k: 'ek2' as Panel, title: 'EK-2 İşsizlik Fonu Bilgi Formu',
       state: ek2Doc ? 'Eklendi' : 'Eklenmedi', ok: !!ek2Doc }] : []),
-    { k: 'ek3', title: 'EK-3 Staj bürosu listesi', sub: 'Bilgilerinden otomatik oluşur',
+    { k: 'ek3', title: 'EK-3 Staj bürosu listesi',
       state: ek3Done ? 'Hazır' : 'Eksik bilgi var', ok: ek3Done },
-    ...(donem ? [{ k: 'transkript' as Panel, title: 'Transkript', sub: "Dönem içi stajda · OBS'den alınır",
+    ...(donem ? [{ k: 'transkript' as Panel, title: 'Transkript',
       state: trDoc ? 'Eklendi' : 'Eklenmedi', ok: !!trDoc }] : []),
   ]
 
@@ -453,27 +430,16 @@ export default function ApplicationWizard() {
         <input type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={busy} hidden
           onChange={(e) => e.target.files?.[0] && upload(kind, e.target.files[0])} />
       </label>
-      {doc ? <span className="ok small">✓ {doc.original_name}</span> : <span className="small muted">PDF, PNG ya da JPG, en fazla 15 MB</span>}
-    </div>
-  )
-
-  const uploadBox = (kind: 'ek1' | 'ek2', label: string, doc = kind === 'ek1' ? ek1Doc : ek2Doc) => (
-    <div className="card upload-card">
-      <strong>{label}</strong>
-      <p className="small muted">
-        Islak imza ve ıslak kaşe atıldıktan sonra tarayıp ekle; fotoğraftan yapıştırılmış imza kabul edilmez. Formu
-        kendin (elle ya da başka yerde) doldurduysan onu da buradan ekleyebilirsin.
-      </p>
-      {addButton(kind, doc)}
+      {doc && <span className="file-name">{doc.original_name}</span>}
     </div>
   )
 
   const toolbar = (which: 'ek1' | 'ek2', blank: string, title: string) => (
     <div className="pdf-toolbar">
-      <span className="small muted">Bilgilerin forma yazıldı; istersen PDF'in üzerinde düzeltebilirsin.</span>
+      {addButton(which, which === 'ek1' ? ek1Doc : ek2Doc, 'İmzalı formu ekle')}
       <span className="spacer" />
-      <button type="button" onClick={() => downloadForm(which, blank, title)}>PDF indir</button>
       <button type="button" className="secondary" onClick={() => shareForm(which, blank, title)}>Paylaş</button>
+      <button type="button" onClick={() => downloadForm(which, blank, title)}>PDF indir</button>
     </div>
   )
 
@@ -534,11 +500,11 @@ export default function ApplicationWizard() {
   const docRows: [string, typeof ek1Doc, boolean][] = [
     [`İmzalı ${formName} Staj Kabul Formu`, ek1Doc, true],
     ...(form.paid ? [['İmzalı EK-2 İşsizlik Fonu Bilgi Formu', ek2Doc, true] as [string, typeof ek1Doc, boolean]] : []),
-    ['EK-3 Staj bürosu listesi (otomatik)', undefined, false],
+    ['EK-3 Staj bürosu listesi', undefined, false],
     ...(donem ? [['Transkript', trDoc, true] as [string, typeof ek1Doc, boolean]] : []),
   ]
 
-  const STEP_NAMES = ['Başvuru bilgileri', 'Belgeler', 'Kontrol et ve gönder']
+  const STEP_NAMES = ['Bilgiler', 'Belgeler', 'Önizleme']
 
   return (
     <div className="wizard">
@@ -547,18 +513,12 @@ export default function ApplicationWizard() {
         <span className={`save-state ${saveState.startsWith('Kaydedilemedi') ? 'error' : ''}`}>{saveState}</span>
       </div>
       {app?.commission_note && app.status === 'duzeltme_istendi' && <p className="note">Hocanın notu: {app.commission_note}</p>}
-      {restored && (
-        <p className="info">
-          Kaldığın yerden devam ediyorsun: son taslağın geri yüklendi.{' '}
-          <button type="button" className="link" onClick={startOver}>Taslağı at, baştan başla</button>
-        </p>
-      )}
 
       <ol className="wiz-steps">
         {STEP_NAMES.map((n, i) => (
           <li key={n} className={step === i + 1 ? 'current' : step > i + 1 ? 'done' : ''}>
             <button type="button" onClick={() => goto((i + 1) as 1 | 2 | 3)}>
-              <span className="dot">{step > i + 1 ? '✓' : i + 1}</span> {n}
+              <span className="dot">{step > i + 1 ? '✓' : i + 1}</span>{n}
             </button>
           </li>
         ))}
@@ -566,10 +526,6 @@ export default function ApplicationWizard() {
 
       {step === 1 && (
         <form className="card gform" onSubmit={(e) => { e.preventDefault(); goto(2) }}>
-          <p className="muted">
-            Staj kabul formundaki bilgileri doldur. Bunlarla EK-1/EK-1A{form.paid ? ', EK-2' : ''} ve EK-3 senin için
-            hazırlanır. Yazdıkların taslak olarak kendiliğinden kaydedilir. <span className="req">*</span> zorunlu.
-          </p>
           <fieldset>
             <legend>Staj</legend>
             <div className="seg" role="group" aria-label="Staj türü">
@@ -589,7 +545,7 @@ export default function ApplicationWizard() {
             </div>
             {donem && (
               <div className="weekdays">
-                Çalışılacak günler (en az 3, devam zorunluluğu olan dersin olmadığı günler):
+                <span className="weekdays-label">Çalışılacak günler (en az 3)</span>
                 {DAYS.map((g, i) => (
                   <label key={g} className="inline">
                     <input type="checkbox" checked={form.weekdays?.includes(i) ?? false} onChange={() => {
@@ -600,7 +556,6 @@ export default function ApplicationWizard() {
                 ))}
               </div>
             )}
-            <p className="small muted">Bitiş tarihi resmi tatillere ve akademik takvime göre hesaplanır.</p>
           </fieldset>
           <fieldset>
             <legend>Öğrencinin</legend>
@@ -650,31 +605,26 @@ export default function ApplicationWizard() {
           )}
           <div className="wiz-nav">
             <span />
-            <button type="submit">Devam: belgeler →</button>
+            <button type="submit">Devam</button>
           </div>
         </form>
       )}
 
       {step === 2 && (
         <>
-          <p className="muted">
-            Bilgilerin aşağıdaki resmi formlara yazıldı. Formu indir ya da Paylaş ile işyerine gönder, ıslak imza ve
-            kaşeyle imzalat, tarayıp <strong>Formu ekle</strong> ile ekle. Formu kendin doldurduysan doğrudan ekleyebilirsin.
-          </p>
-          <div className="doc-cards">
+          <div className="tabs" role="tablist">
             {tabs.map((t) => (
-              <button key={t.k} type="button" className={`doc-card ${panel === t.k ? 'open' : ''}`}
+              <button key={t.k} type="button" role="tab" aria-selected={panel === t.k} className={panel === t.k ? 'active' : ''}
                 onClick={() => { setPanel(t.k); setSendMsg('') }}>
-                <strong>{t.title}</strong>
-                <span className="small muted">{t.sub}</span>
-                <span className={`pill ${t.ok ? 'pill-ok' : 'pill-wait'}`}>{t.state}</span>
+                <span className={`status-dot ${t.ok ? 'ok' : ''}`} aria-hidden="true" />
+                {t.title}
+                <span className="tab-state">{t.state}</span>
               </button>
             ))}
           </div>
 
           {panel === 'ek1' && (
             <section>
-              {uploadBox('ek1', `İmzalı ve kaşeli ${formName} formunu ekle`)}
               {toolbar('ek1', donem ? 'ek1a' : 'ek1', `${formName} Zorunlu Staj Kabul Formu`)}
               {sendMsg && <p className="small">{sendMsg}</p>}
               <PdfFormEditor kind={donem ? 'ek1a' : 'ek1'} render={render(false)} />
@@ -683,7 +633,6 @@ export default function ApplicationWizard() {
 
           {panel === 'ek2' && form.paid && (
             <section>
-              {uploadBox('ek2', 'Öğrenci ve firma imzalı EK-2 formunu ekle')}
               {toolbar('ek2', 'ek2', 'EK-2 İşsizlik Fonu Katkısı Bilgi Formu')}
               {sendMsg && <p className="small">{sendMsg}</p>}
               <PdfFormEditor kind="ek2" render={render(true)} />
@@ -691,34 +640,25 @@ export default function ApplicationWizard() {
           )}
 
           {panel === 'ek3' && (
-            <section className="card">
-              <div className="row-between">
-                <h3>EK-3 Staj bürosu listesi</h3>
+            <section>
+              <div className="pdf-toolbar flat">
+                <span className="spacer" />
                 <button type="button" onClick={() => downloadForm('ek3')}>Excel indir</button>
               </div>
-              <p className="small muted">
-                Staj bürosunun Excel listesindeki senin satırın; bilgilerinden otomatik oluşur, bir şey eklemen gerekmez.
-                Hata görürsen hücreden düzeltebilirsin. Tüm sütunlar için tabloyu sağa kaydır.
-              </p>
               <Ek3Row form={form} endDate={endDate} set={set} />
             </section>
           )}
 
           {panel === 'transkript' && donem && (
-            <section className="card">
-              <h3>Transkript</h3>
-              <p className="small muted">
-                Dönem içi stajda, staj günlerinde devam zorunluluğu olan dersin olmadığını göstermek için OBS'den alınan
-                e-imzalı ya da ıslak imzalı transkripti ekle.
-              </p>
-              {addButton('transkript', trDoc, 'Transkripti ekle')}
+            <section>
+              <div className="pdf-toolbar flat">{addButton('transkript', trDoc, 'Transkripti ekle')}</div>
             </section>
           )}
 
           {error && <p className="error">{error}</p>}
           <div className="wiz-nav">
-            <button type="button" className="secondary" onClick={() => goto(1)}>← Bilgiler</button>
-            <button type="button" onClick={() => goto(3)}>Tamamla →</button>
+            <button type="button" className="secondary" onClick={() => goto(1)}>Geri</button>
+            <button type="button" onClick={() => goto(3)}>Devam</button>
           </div>
         </>
       )}
@@ -726,8 +666,6 @@ export default function ApplicationWizard() {
       {step === 3 && (
         <>
           <section className="card preview">
-            <h2>Başvurunun önizlemesi</h2>
-            <p className="small muted">Göndermeden önce her şeyi kontrol et. Düzeltmek için ilgili bölümün yanındaki <em>Düzenle</em>'ye bas.</p>
             {review.map(([title, rows]) => (
               <div key={title} className="preview-sec">
                 <div className="row-between">
@@ -751,32 +689,25 @@ export default function ApplicationWizard() {
                   <li key={label} className={!needs || doc ? 'ok' : 'miss'}>
                     <span className="mark">{!needs || doc ? '✓' : '✗'}</span>
                     <span>{label}</span>
-                    <span className="small muted">{needs ? (doc ? doc.original_name : 'Eklenmedi') : 'Bilgilerinden hazırlanır'}</span>
+                    <span className="file-name">{needs ? (doc ? doc.original_name : 'Eklenmedi') : ''}</span>
                   </li>
                 ))}
               </ul>
             </div>
           </section>
 
-          <div className="card submit-card">
-            {missing.length > 0 ? (
-              <>
-                <p><strong>Göndermeden önce şunları tamamla:</strong></p>
-                <ul>{missing.map((m) => <li key={m}>{m}</li>)}</ul>
-              </>
-            ) : (
-              <p className="ok">Her şey tamam. Gönderdiğinde başvurun doğrudan hocanın incelemesine düşer.</p>
-            )}
-            {error && <p className="error">{error}</p>}
-            <div className="wiz-nav">
-              <div className="row">
-                <button type="button" className="secondary" onClick={() => goto(2)}>← Belgeler</button>
-                {(!app || app.status === 'taslak') && <button type="button" className="link" onClick={remove}>Taslağı sil</button>}
-              </div>
-              <button onClick={submit} disabled={busy || missing.length > 0}>
-                {app?.status === 'duzeltme_istendi' ? 'Düzeltilmiş başvuruyu gönder' : 'Başvuruyu gönder'}
-              </button>
+          {missing.length > 0 && (
+            <div className="missing">
+              <strong>Eksikler</strong>
+              <ul>{missing.map((m) => <li key={m}>{m}</li>)}</ul>
             </div>
+          )}
+          {error && <p className="error">{error}</p>}
+          <div className="wiz-nav">
+            <button type="button" className="secondary" onClick={() => goto(2)}>Geri</button>
+            <button onClick={submit} disabled={busy || missing.length > 0}>
+              {app?.status === 'duzeltme_istendi' ? 'Düzeltilmiş başvuruyu gönder' : 'Başvuruyu gönder'}
+            </button>
           </div>
         </>
       )}

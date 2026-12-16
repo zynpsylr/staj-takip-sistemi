@@ -40,9 +40,6 @@ export function Stepper({ status, compact = false }: { status: Status; compact?:
           </li>
         ))}
       </ol>
-      {!compact && nextStep(status) && (
-        <p className={`journey-next ${WARN.includes(status) ? 'warn' : ''}`}><strong>Şimdi:</strong> {nextStep(status)}</p>
-      )}
     </div>
   )
 }
