@@ -517,7 +517,7 @@ export default function ApplicationWizard() {
       <ol className="wiz-steps">
         {STEP_NAMES.map((n, i) => (
           <li key={n} className={step === i + 1 ? 'current' : step > i + 1 ? 'done' : ''}>
-            <button type="button" onClick={() => goto((i + 1) as 1 | 2 | 3)}>
+            <button type="button" aria-current={step === i + 1 ? 'step' : undefined} onClick={() => goto((i + 1) as 1 | 2 | 3)}>
               <span className="dot">{step > i + 1 ? '✓' : i + 1}</span>{n}
             </button>
           </li>

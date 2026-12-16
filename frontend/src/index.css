@@ -314,3 +314,112 @@ th { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
 table.list { border: 1px solid var(--line); border-radius: var(--radius); border-collapse: separate; border-spacing: 0; overflow: hidden; }
 table.list tr:last-child td { border-bottom: 0; }
 table.list tbody tr:hover { background: #fafbfd; }
+
+/* Shared visual language: compact regions, one primary action, quiet status colours. */
+:root {
+  --navy: #173b65;
+  --bg: #f0f4f9;
+  --ink: #1c2c40;
+  --muted: #52647b;
+  --faint: #5b6d84;
+  --line: #dce6f2;
+  --line-2: #c3d3e5;
+  --accent: #185cad;
+  --accent-soft: #eaf2fc;
+  --ok: #176447;
+  --ok-soft: #e8f5ed;
+  --warn: #8b460b;
+  --warn-soft: #fff4e7;
+  --err: #b83232;
+  --radius: 10px;
+  --radius-sm: 7px;
+}
+main { padding-block: 28px 48px; min-width: 0; }
+h1 { color: var(--navy); font-size: clamp(1.4rem, 1.12rem + .65vw, 1.7rem); }
+h2, h3 { color: var(--navy); }
+.page-head { flex-wrap: wrap; gap: 12px 20px; margin-bottom: 18px; }
+.card, .app-card { padding: 18px 20px; box-shadow: 0 2px 8px #173b6508; }
+.app-card.draft { border-style: solid; background: #f8fbff; }
+.empty-state { border-style: solid; padding: 36px 18px; }
+.empty-state .secondary { color: var(--accent); }
+button.secondary, .button.secondary { color: var(--accent); }
+button.secondary:hover, .button.secondary:hover { background: var(--accent-soft); border-color: var(--line-2); }
+.badge { border: 1px solid transparent; white-space: normal; height: auto; min-height: 25px; padding-block: 2px; }
+.app-actions { flex-wrap: wrap; }
+.app-meta, .doc-check, .summary dd, .notif-msg { overflow-wrap: anywhere; }
+
+/* A quieter navigation surface makes the page and its main action stand out. */
+.shell { grid-template-columns: 228px minmax(0, 1fr); }
+.sidebar { background: var(--card); color: var(--ink); border-right: 1px solid var(--line); height: 100dvh; padding: 18px 12px 12px; }
+.brand-row { margin: 0 0 17px 8px; }
+.sidebar .brand { color: var(--navy); }
+.sidebar nav a { color: var(--muted); gap: 10px; }
+.sidebar nav a:hover, .sidebar nav a.active { color: var(--accent); background: var(--accent-soft); }
+.sidebar nav a.active { box-shadow: inset 3px 0 var(--accent); }
+.sidebar-foot { border-top-color: var(--line); }
+.profile { color: var(--navy); }
+.profile:hover, .profile.on { background: var(--accent-soft); color: var(--navy); }
+.profile-sub { color: var(--muted); }
+.avatar { background: var(--accent-soft); color: var(--accent); }
+.icon-btn { color: var(--navy); }
+.icon-btn:hover, .icon-btn.on { background: var(--accent-soft); color: var(--accent); }
+.icon-btn .count { border-color: var(--card); }
+.dropdown, .profile-menu { box-shadow: 0 8px 26px #173b651a; }
+.dropdown.notif { width: min(380px, calc(100vw - 32px)); left: -150px; }
+
+/* Keep form controls, steps and document tabs in the same family. */
+.gform, .preview { padding: 6px 22px 22px; }
+.gform fieldset { padding-top: 18px; }
+.gform legend { margin-bottom: 12px; }
+.wiz-steps { margin: 8px 0 18px; }
+.wiz-steps button { padding-right: 14px; margin-right: 12px; }
+.tabs button, .doc-tabs button { border-radius: var(--radius-sm); height: auto; min-height: 38px; white-space: normal; text-align: left; }
+.tabs button.active, .doc-tabs button.on { background: var(--accent-soft); border-color: #b7cdec; color: var(--accent); }
+.tabs button.active .tab-state { color: var(--muted); }
+.pdf-toolbar, .doc-tabs { gap: 8px; }
+.cols { grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); }
+.preview-sec dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
+.end-uploads { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.notice, .missing { overflow-wrap: anywhere; }
+
+/* Report-style headers and filters. On phones the table, not the page, scrolls. */
+.report-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: center; gap: 8px; width: min(100%, 420px); }
+.report-filters input, .report-filters select { width: 100%; min-width: 0; height: 40px; margin: 0; }
+.report-list { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.report-list table.list { min-width: 700px; border: 0; border-radius: 0; }
+.report-list th { color: var(--navy); background: #edf3fb; }
+.report-list td, .report-list th { padding: 10px 12px; }
+.report-list td:nth-last-child(1) { white-space: nowrap; }
+.report-list td a { font-weight: 650; }
+.report-list:focus-visible { outline-offset: 3px; }
+
+@media (max-width: 800px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .brand-row { margin-bottom: 8px; }
+  .sidebar nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .sidebar nav a { min-height: 42px; padding: 7px 8px; gap: 7px; font-size: .84rem; }
+  .sidebar-foot { margin-top: 8px; padding-top: 5px; }
+  .dropdown.notif { left: auto; right: 0; }
+}
+@media (max-width: 540px) {
+  main { padding: 20px 14px 40px; }
+  .card, .app-card { padding: 14px; }
+  .report-filters { width: 100%; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+  .report-filters input, .report-filters select { padding-inline: 8px; font-size: .85rem; }
+  .gform fieldset, .gform label, .gform input, .gform select { min-width: 0; }
+  .gform .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .gform .seg button { height: auto; min-height: 40px; padding: 6px 8px; line-height: 1.3; white-space: normal; }
+  .wizard > .row-between, .page-head { gap: 10px; }
+  .wiz-steps li { flex: 1; min-width: 0; }
+  .wiz-steps button { margin-right: 0; padding-inline: 0; width: 100%; gap: 5px; font-size: .79rem; }
+  .wiz-steps .dot { width: 20px; height: 20px; flex: none; }
+  .wiz-nav { flex-wrap: wrap; }
+  .doc-check li { grid-template-columns: 20px minmax(0, 1fr); gap: 6px 8px; }
+  .doc-check li > :nth-child(3) { grid-column: 2; }
+  .summary { grid-template-columns: minmax(82px, .7fr) minmax(0, 1fr); gap: 6px 10px; }
+  .journey li { min-width: 0; overflow-wrap: anywhere; }
+  .journey li::before { top: 9px; }
+  .journey .dot { width: 20px; height: 20px; }
+  .journey .t { padding-inline: 2px; }
+}

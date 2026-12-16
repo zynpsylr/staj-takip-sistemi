@@ -44,13 +44,13 @@ export default function CommissionHome() {
 
   return (
     <div>
-      <div className="row-between">
+      <div className="page-head">
         <h1>Staj başvuruları</h1>
-        <div className="row">
-          <select value={filter} onChange={(e) => { setFilter(e.target.value as Status | ''); setSelected([]) }}>
+        <div className="report-filters">
+          <select aria-label="Başvuru durumu" value={filter} onChange={(e) => { setFilter(e.target.value as Status | ''); setSelected([]) }}>
             {FILTERS.map((f) => <option key={f} value={f}>{f ? STATUS_LABELS[f] : 'Tümü'}</option>)}
           </select>
-          <input placeholder="Ad, numara veya firma ara" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" aria-label="Başvurularda ara" placeholder="Başvuru ara" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       </div>
 
@@ -69,31 +69,33 @@ export default function CommissionHome() {
       )}
       {message && <p className="info">{message}</p>}
 
-      <table className="list">
-        <thead>
-          <tr>
-            {filter === 'onaylandi' && <th />}
-            <th>Öğrenci</th><th>Firma</th><th>Tarihler</th><th>Gün</th><th>Ön kontrol</th><th>Durum</th><th>Güncelleme</th>
-          </tr>
-        </thead>
-        <tbody>
-          {apps.map((a) => (
-            <tr key={a.id}>
-              {filter === 'onaylandi' && (
-                <td><input type="checkbox" checked={selected.includes(a.id)} onChange={() => toggle(a.id)} /></td>
-              )}
-              <td><Link to={`/basvuru/${a.id}`}>{a.full_name}</Link><div className="muted small">{a.student_no}</div></td>
-              <td>{a.company_name}{a.paid && <span className="tag">ücretli</span>}</td>
-              <td>{fmtDate(a.start_date)} – {fmtDate(a.end_date)}</td>
-              <td>{a.work_days}</td>
-              <td>{warnings(a) ? <span className="warn">{warnings(a)} uyarı</span> : <span className="ok">temiz</span>}</td>
-              <td><StatusBadge status={a.status} /></td>
-              <td className="small muted">{fmtDateTime(a.created_at)}</td>
+      <div className="report-list" tabIndex={0} role="region" aria-label="Başvuru listesi">
+        <table className="list">
+          <thead>
+            <tr>
+              {filter === 'onaylandi' && <th />}
+              <th>Öğrenci</th><th>Firma</th><th>Tarihler</th><th>Gün</th><th>Ön kontrol</th><th>Durum</th><th>Güncelleme</th>
             </tr>
-          ))}
-          {!apps.length && <tr><td colSpan={8} className="muted">Bu durumda başvuru yok.</td></tr>}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {apps.map((a) => (
+              <tr key={a.id}>
+                {filter === 'onaylandi' && (
+                  <td><input type="checkbox" checked={selected.includes(a.id)} onChange={() => toggle(a.id)} /></td>
+                )}
+                <td><Link to={`/basvuru/${a.id}`}>{a.full_name}</Link><div className="muted small">{a.student_no}</div></td>
+                <td>{a.company_name}{a.paid && <span className="tag">ücretli</span>}</td>
+                <td>{fmtDate(a.start_date)} – {fmtDate(a.end_date)}</td>
+                <td>{a.work_days}</td>
+                <td>{warnings(a) ? <span className="warn">{warnings(a)} uyarı</span> : <span className="ok">temiz</span>}</td>
+                <td><StatusBadge status={a.status} /></td>
+                <td className="small muted">{fmtDateTime(a.created_at)}</td>
+              </tr>
+            ))}
+            {!apps.length && <tr><td colSpan={filter === 'onaylandi' ? 8 : 7} className="muted">Bu durumda başvuru yok.</td></tr>}
+          </tbody>
+        </table>
+      </div>
 
       {dispatches.length > 0 && (
         <>
