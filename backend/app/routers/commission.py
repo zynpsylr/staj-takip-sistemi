@@ -14,12 +14,12 @@ from ..config import get_settings
 from ..db import get_db
 from ..models import Application, CalendarEntry, DocKind, Dispatch, InternshipKind, Status, StatusEvent, User
 from ..schemas import (ApplicationOut, CalendarIn, CalendarOut, DefterSummaryOut, DispatchConfigOut, DispatchIn, DispatchMailOut, DispatchOut,
-                       CompletedInternshipOut, EndDateOut, ReviewIn, RevisionIn, TransferIn)
+                       CompletedInternshipOut, EndDateOut, ReviewIn, RevisionIn)
 from ..security import commission_only, current_user
 from ..services import calendar as cal
 from ..services import submission_policy, workflow
 from ..services.ai import MockProvider, get_provider, read_defter
-from ..services.excel import completed_bytes, transfer_bytes, write_ek3
+from ..services.excel import completed_bytes, write_ek3
 from ..services.mail import find_outbox_mail, send_mail
 from ..services.review import active_doc, load_periods, save_upload
 from .applications import to_out
@@ -58,6 +58,21 @@ def list_applications(status: Status | None = None, q: str | None = None,
         stmt = stmt.where(Application.full_name.ilike(like) | Application.student_no.ilike(like)
                           | Application.company_name.ilike(like))
     return [to_out(a) for a in db.scalars(stmt).all()]
+
+
+def awaiting_dispatch(app: Application) -> bool:
+    """Hoca onaylamış ama staj bürosuna hiç gönderilmemiş: sonraki aşamalara geçmiş olsa da listede kalır."""
+    if app.dispatch_id is not None or app.status in (Status.TASLAK, Status.HOCA_INCELEMESINDE, Status.DUZELTME_ISTENDI):
+        return False
+    steps = {e.to_status for e in app.events}
+    return Status.ONAYLANDI in steps and Status.BUROYA_GONDERILDI not in steps
+
+
+@router.get("/review/dispatch/pending", response_model=list[ApplicationOut])
+def pending_dispatch(_: User = Depends(commission_only), db: Session = Depends(get_db)):
+    apps = db.scalars(select(Application).where(Application.dispatch_id.is_(None))
+                      .order_by(Application.updated_at.desc())).all()
+    return [to_out(a) for a in apps if awaiting_dispatch(a)]
 
 
 @router.post("/review/applications/{app_id}/approve", response_model=ApplicationOut)
@@ -130,7 +145,7 @@ def dispatch(body: DispatchIn, user: User = Depends(commission_only), db: Sessio
     apps = db.scalars(select(Application).where(Application.id.in_(ids)).order_by(Application.full_name)).all()
     if len(apps) != len(ids):
         raise HTTPException(404, "Bazı başvurular bulunamadı")
-    if any(a.status != Status.ONAYLANDI or a.dispatch_id is not None for a in apps):
+    if not all(awaiting_dispatch(a) for a in apps):
         raise HTTPException(409, "Yalnızca komisyon onaylı ve daha önce gönderilmemiş başvurular seçilebilir.")
     recipient = body.recipient or s.staj_burosu_email
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -140,7 +155,7 @@ def dispatch(body: DispatchIn, user: User = Depends(commission_only), db: Sessio
     db.flush()
     # Aynı başvuru eşzamanlı ikinci bir toplu gönderime giremesin.
     claimed = db.execute(update(Application).where(
-        Application.id.in_(ids), Application.status == Status.ONAYLANDI, Application.dispatch_id.is_(None),
+        Application.id.in_(ids), Application.dispatch_id.is_(None),
     ).values(dispatch_id=d.id).execution_options(synchronize_session=False))
     if claimed.rowcount != len(ids):
         db.rollback()
@@ -151,7 +166,9 @@ def dispatch(body: DispatchIn, user: User = Depends(commission_only), db: Sessio
     d.body = ("Sayın yetkili,\n\nAşağıdaki öğrencilerin staj sigorta girişlerinin yapılmasını rica ederiz. "
               f"Bilgiler ekteki EK-3 listesindedir.\n\n{names}\n\nStaj Komisyonu")
     for a in apps:
-        workflow.transition(db, a, Status.BUROYA_GONDERILDI, user, f"Toplu gönderim #{d.id}", email=False)
+        if a.status == Status.ONAYLANDI:
+            workflow.transition(db, a, Status.BUROYA_GONDERILDI, user, f"Toplu gönderim #{d.id}", email=False)
+        # Sonraki aşamaya geçmiş başvurunun durumu değişmez; gönderim dispatch_id ile kaydedilir
     db.flush()
     try:
         write_ek3(apps, excel)
@@ -328,36 +345,6 @@ def download_completed(_: User = Depends(commission_only), db: Session = Depends
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": 'attachment; filename="tamamlanan_stajlar.xlsx"',
                              "Cache-Control": "no-store"})
-
-
-@router.post("/review/transfer", response_model=list[ApplicationOut])
-def transfer(body: TransferIn, user: User = Depends(commission_only), db: Session = Depends(get_db)):
-    """Onaylanan stajları danışmanların gördüğü listeye aktarır; öğrenciye bildirim gider."""
-    apps = db.scalars(select(Application).where(Application.id.in_(body.application_ids))).all()
-    if len(apps) != len(set(body.application_ids)):
-        raise HTTPException(404, "Bazı başvurular bulunamadı")
-    not_ready = [a.full_name for a in apps if a.status != Status.STAJ_ONAYLANDI]
-    if not_ready:
-        raise HTTPException(409, "Yalnızca onaylanmış stajlar aktarılabilir: " + ", ".join(not_ready))
-    for a in apps:
-        workflow.transition(db, a, Status.AKTARILDI, user, None)
-    db.commit()
-    return [to_out(a) for a in apps]
-
-
-@router.get("/review/transfers/excel")
-def transfers_excel(_: User = Depends(commission_only), db: Session = Depends(get_db)):
-    """Aktarılan tüm stajların Excel listesi (danışmanlar için)."""
-    apps = db.scalars(select(Application).where(Application.status == Status.AKTARILDI)
-                      .order_by(Application.full_name)).all()
-    rows = []
-    for a in apps:
-        when = db.scalar(select(StatusEvent.created_at).where(StatusEvent.application_id == a.id,
-                         StatusEvent.to_status == Status.AKTARILDI).order_by(StatusEvent.created_at.desc()))
-        rows.append((a, when))
-    return Response(transfer_bytes(rows),
-                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": 'attachment; filename="aktarilan_stajlar.xlsx"'})
 
 
 # --- Akademik takvim ---

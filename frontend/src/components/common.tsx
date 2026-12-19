@@ -2,11 +2,19 @@ import { useEffect, useState } from 'react'
 import { STATUS_LABELS, download, getToken, fmtDateTime, type Application, type Check, type Doc, type Status } from '../api'
 
 /** Büroya gönderim komisyonun iç adımıdır; öğrenci onaydan sonra yalnızca "Onaylandı" görür. */
-const forStudent = (status: Status): Status => (status === 'buroya_gonderildi' ? 'onaylandi' : status)
+/** Öğrencinin gördüğü durum: büroya gönderim ve danışmana aktarım hocanın işidir, öğrenciye yansımaz. */
+const forStudent = (status: Status): Status => (status === 'buroya_gonderildi' ? 'onaylandi' : status === 'aktarildi' ? 'staj_onaylandi' : status)
 
+/** Durum etiketi aşama çubuğundaki adla aynı (ör. "Staj"); ara durumlar yalnızca işlem geçmişinde görünür. */
 export function StatusBadge({ status: real, student = false }: { status: Status; student?: boolean }) {
   const status = student ? forStudent(real) : real
-  return <span className={`badge badge-${status}`}>{STATUS_LABELS[status]}</span>
+  return <span className={`badge badge-${status}`}>{badgeLabel(status)}</span>
+}
+
+function badgeLabel(status: Status) {
+  if (status === 'taslak') return 'Taslak'
+  if (WARN.includes(status)) return STATUS_LABELS[status]
+  return STUDENT_PHASES[phaseOf(STUDENT_PHASES, status)]?.title ?? STATUS_LABELS[status]
 }
 
 interface Phase { title: string; statuses: Status[]; hint: Partial<Record<Status, string>> }
@@ -17,18 +25,20 @@ const PHASES: Phase[] = [
     hint: { taslak: 'Formları doldur, imzalat, yükle ve gönder.', duzeltme_istendi: 'Hoca düzeltme istedi: notu oku, düzeltip yeniden gönder.' } },
   { title: 'Hoca onayı', statuses: ['hoca_incelemesinde'], hint: { hoca_incelemesinde: 'Başvurun hocanın incelemesinde. Sonuç e-postayla da gelir.' } },
   { title: 'Staj bürosu ve SGK', statuses: ['onaylandi'], hint: {} },
-  { title: 'Staj', statuses: ['buroya_gonderildi', 'imzali_belge_yuklendi'], hint: {} },
-  { title: 'Defter ve sicil fişi', statuses: ['defter_bekleniyor', 'defter_incelemede', 'defter_duzeltme_istendi'],
-    hint: { defter_bekleniyor: 'Staj defterini yükleyip gönder; sicil fişini kapalı zarfla elden teslim et.', defter_incelemede: 'Defterin hocanın incelemesinde.', defter_duzeltme_istendi: 'Hoca defterde düzeltme istedi: notu oku, yeniden yükle.' } },
+  { title: 'Staj', statuses: ['buroya_gonderildi', 'imzali_belge_yuklendi', 'defter_bekleniyor'],
+    hint: { defter_bekleniyor: 'Staj defterini yükleyip hocaya gönder; sicil fişini kapalı zarfla elden teslim et.' } },
+  /** Defter gönderilince staj buraya geçer; hoca düzeltme isterse yine bu adımda kalır. */
+  { title: 'Hoca incelemesi', statuses: ['defter_incelemede', 'defter_duzeltme_istendi'],
+    hint: { defter_incelemede: 'Defterin hocanın incelemesinde.', defter_duzeltme_istendi: 'Hoca defterde düzeltme istedi: notu oku, yeniden yükle.' } },
   { title: 'Tamamlandı', statuses: ['staj_onaylandi', 'aktarildi'],
-    hint: { staj_onaylandi: 'Stajın onaylandı.', aktarildi: 'Süreç tamamlandı; danışmanının OBS not girişi bekleniyor.' } },
+    hint: { staj_onaylandi: 'Staj süreci tamamlandı.', aktarildi: 'Staj süreci tamamlandı.' } },
 ]
 
 const SGK_HINT = "Staja başlamadan önce e-Devlet'ten SGK girişini kontrol et."
 /** Öğrencide büro aşaması yoktur: hoca onayından sonra doğrudan "Staj" aşaması gelir. */
 const STUDENT_PHASES: Phase[] = PHASES.filter((p) => p.title !== 'Staj bürosu ve SGK').map((p) => (p.title === 'Staj'
-  ? { ...p, statuses: ['onaylandi', 'buroya_gonderildi', 'imzali_belge_yuklendi'],
-      hint: { onaylandi: SGK_HINT, buroya_gonderildi: SGK_HINT, imzali_belge_yuklendi: SGK_HINT } }
+  ? { ...p, statuses: ['onaylandi', 'buroya_gonderildi', 'imzali_belge_yuklendi', 'defter_bekleniyor'],
+      hint: { ...p.hint, onaylandi: SGK_HINT, buroya_gonderildi: SGK_HINT, imzali_belge_yuklendi: SGK_HINT } }
   : p))
 
 const phaseOf = (phases: Phase[], status: Status) => phases.findIndex((p) => p.statuses.includes(status))
@@ -36,11 +46,15 @@ const phaseOf = (phases: Phase[], status: Status) => phases.findIndex((p) => p.s
 export const nextStep = (status: Status) => STUDENT_PHASES[phaseOf(STUDENT_PHASES, status)]?.hint[status] ?? ''
 /** Öğrencinin gördüğü aşama adı (ör. "Staj"). */
 export const studentPhase = (status: Status) => STUDENT_PHASES[phaseOf(STUDENT_PHASES, status)]?.title ?? ''
+/** Öğrenci aşamaları (5 adım) ve bir durumun kaçıncı adımda olduğu (0'dan). */
+export const STUDENT_PHASE_TITLES = STUDENT_PHASES.map((p) => p.title)
+export const studentPhaseIndex = (status: Status) => phaseOf(STUDENT_PHASES, status)
 const WARN: Status[] = ['duzeltme_istendi', 'defter_duzeltme_istendi']
 
 /** Başvurunun süreçteki yeri: tamamlanan aşamalar yeşil tikli, şu anki aşama vurgulu. */
-export function Stepper({ status, compact = false, student = false }: { status: Status; compact?: boolean; student?: boolean }) {
-  const phases = student ? STUDENT_PHASES : PHASES
+// Hoca ve öğrenci aynı beş aşamayı görür; büroya gönderim "Staj" aşamasının içinde, işlem geçmişinde yazar.
+export function Stepper({ status, compact = false }: { status: Status; compact?: boolean; student?: boolean }) {
+  const phases = STUDENT_PHASES
   const idx = phaseOf(phases, status)
   const done = (i: number) => i < idx || (i === idx && i === phases.length - 1)
   return (
@@ -61,6 +75,33 @@ export function Stepper({ status, compact = false, student = false }: { status: 
  * Ön kontrolün hocaya gösterilen kısa özeti: uzun tablo yerine tek uyarı.
  * Kontroller yalnızca uyarıdır; başvuruyu reddetmez ya da geri göndermez.
  */
+/** Uyarı veren maddeler sorun olarak yazılır ("geçerli" değil "geçersiz"). */
+const PROBLEM_TITLES: Record<number, string> = {
+  1: 'Form türü beklenenle uyuşmuyor olabilir',
+  2: 'Sayfalar okunaklı olmayabilir ya da eksik',
+  3: 'Öğrenci alanlarında eksik olabilir',
+  4: 'T.C. kimlik numarası geçersiz',
+  5: 'Cep telefonu geçersiz',
+  6: 'E-posta adresi geçersiz',
+  7: 'Başlangıç günü pazartesi değil',
+  8: 'Sınav / bütünleme dönemiyle çakışıyor',
+  9: 'Bitiş tarihi tutmuyor',
+  10: 'İş günü sayısı uygun değil',
+  11: 'Cumartesi tercihi ile gün sayısı tutmuyor',
+  12: 'Dönem içi stajda haftada 3 günden az',
+  14: 'İşletme alanlarında eksik olabilir',
+  15: 'İşletmenin faaliyet alanı uygun olmayabilir',
+  16: 'Mühendis sayısı ya da alanı eksik olabilir',
+  17: 'İşletme yetkilisinin imzası eksik olabilir',
+  18: 'Kaşe eksik ya da okunaksız olabilir',
+  19: 'Öğrenci imzası eksik olabilir',
+  20: 'Komisyon onay alanı boş değil',
+  21: 'Ücretli stajda imzalı EK-2 yok',
+  22: 'EK-3 alanlarında eksik var',
+  23: 'Vergi / banka bilgileri ya da IBAN eksik',
+  24: 'Belgedeki bilgiler başvuruyla uyuşmuyor olabilir',
+}
+
 export function AiNotice({ checks }: { checks: Check[] }) {
   const visual = checks.filter((c) => c.source === 'yz')
   const warnings = checks.filter((c) => c.result === 'uyari')
@@ -79,7 +120,7 @@ export function AiNotice({ checks }: { checks: Check[] }) {
       {warnings.length > 0 && (
         <ul>
           {warnings.map((c) => (
-            <li key={c.no}>{c.title}{c.message ? `: ${c.message}` : ''}</li>
+            <li key={c.no}>{PROBLEM_TITLES[c.no] ?? c.title}{c.message ? `: ${c.message}` : ''}</li>
           ))}
         </ul>
       )}
@@ -103,17 +144,32 @@ export const appTitle = (a: Pick<Application, 'full_name' | 'company_name'>, fal
 export const docLabel = (doc: Doc['kind'], kind: Application['kind']) =>
   doc === 'ek1' && kind === 'donem_ici' ? 'EK-1A (imzalı)' : DOC_LABELS[doc]
 
+const FORM_KINDS: Doc['kind'][] = ['ek1', 'imzali_kabul', 'ek2']
+const LATER: Doc['kind'][] = ['defter', 'sicil', 'transkript']
+
 /** Belgeleri indirmeden sayfanın içinde gösterir. Yalnızca yüklenmiş belgeler görünür. */
-export function DocumentViewer({ docs, kind, appId, studentNo }: { docs: Doc[]; kind: Application['kind']; appId?: number; studentNo?: string }) {
+export function DocumentViewer({ docs, kind, appId, studentNo, summaryUrl }: { docs: Doc[]; kind: Application['kind']; appId?: number; studentNo?: string; summaryUrl?: string }) {
   // Komisyonun imzaladığı belge, EK-1'in güncel hâlidir: ikisi ayrı ayrı gösterilmez.
   const signed = docs.some((d) => d.active && d.kind === 'imzali_kabul')
   const active = docs.filter((d) => d.active && !(signed && d.kind === 'ek1'))
+  const hasDefter = active.some((d) => d.kind === 'defter')
   const label = (d: Doc) => docLabel(d.kind === 'imzali_kabul' ? 'ek1' : d.kind, kind)
   const [sel, setSel] = useState<string | null>(null)
   const [url, setUrl] = useState<{ src: string; type: string } | null>(null)
   const [downloadError, setDownloadError] = useState('')
   const [err, setErr] = useState('')
   const [ek3, setEk3] = useState<{ label: string; value: string }[] | null>(null)
+  // Defter özeti yalnızca sekmesine tıklanınca istenir (YZ çağrısı gereksiz yere yapılmasın).
+  const [summary, setSummary] = useState<{ pages: number; summary: string } | null>(null)
+  const [summaryError, setSummaryError] = useState('')
+  useEffect(() => {
+    if (sel !== 'ozet' || !summaryUrl || summary) return
+    setSummaryError('')
+    fetch(summaryUrl, { headers: { Authorization: `Bearer ${getToken()}` } })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then(setSummary)
+      .catch(() => setSummaryError('Özet hazırlanamadı.'))
+  }, [sel, summaryUrl, summary])
   useEffect(() => {
     if (sel !== 'ek3' || !appId) return
     setEk3(null)
@@ -145,21 +201,28 @@ export function DocumentViewer({ docs, kind, appId, studentNo }: { docs: Doc[]; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel])
 
+  const docTab = (d: Doc) => (
+    <button key={d.id} className={sel === `doc-${d.id}` ? 'on' : ''}
+      onClick={() => setSel(sel === `doc-${d.id}` ? null : `doc-${d.id}`)}>
+      {label(d)}
+    </button>
+  )
   if (!active.length && !appId) return <p className="muted">Belge yok.</p>
   const current = active.find((d) => `doc-${d.id}` === sel)
   return (
     <div>
       <div className="doc-tabs">
-        {active.map((d) => (
-          <button key={d.id} className={sel === `doc-${d.id}` ? 'on' : ''}
-            onClick={() => setSel(sel === `doc-${d.id}` ? null : `doc-${d.id}`)}>
-            {label(d)}
-          </button>
-        ))}
-        {/* EK-3: öğrencinin başvuruda doldurduğu bilgiler, Excel şablonundaki sütunlarla */}
+        {/* Sıra: EK-1 (ve EK-2), EK-3, Staj defteri, sonra diğerleri ve defter özeti */}
+        {active.filter((d) => FORM_KINDS.includes(d.kind)).map(docTab)}
         {appId && (
           <button type="button" className={sel === 'ek3' ? 'on' : ''} onClick={() => setSel(sel === 'ek3' ? null : 'ek3')}>
             EK-3
+          </button>
+        )}
+        {active.filter((d) => !FORM_KINDS.includes(d.kind)).sort((a, b) => LATER.indexOf(a.kind) - LATER.indexOf(b.kind)).map(docTab)}
+        {summaryUrl && hasDefter && (
+          <button type="button" className={sel === 'ozet' ? 'on' : ''} onClick={() => setSel(sel === 'ozet' ? null : 'ozet')}>
+            Defter özeti
           </button>
         )}
         {/* PDF görüntüleyicide indirme var; resimde yok */}
@@ -171,6 +234,16 @@ export function DocumentViewer({ docs, kind, appId, studentNo }: { docs: Doc[]; 
         )}
       </div>
       {downloadError && <p className="error small" role="alert">{downloadError}</p>}
+      {sel === 'ozet' && (
+        <div className="defter-summary doc-summary">
+          {summaryError ? <p className="error">{summaryError}</p> : !summary ? <p className="muted small" role="status">Özet hazırlanıyor…</p> : (
+            <>
+              <strong>Staj defteri özeti{summary.pages ? `, ${summary.pages} sayfa` : ''}</strong>
+              <p>{summary.summary}</p>
+            </>
+          )}
+        </div>
+      )}
       {sel === 'ek3' && appId && (
         <div className="ek3-view">
           <div className="ek3-head">
@@ -181,9 +254,12 @@ export function DocumentViewer({ docs, kind, appId, studentNo }: { docs: Doc[]; 
           </div>
           {!ek3 && <p className="muted small" role="status">EK-3 açılıyor…</p>}
           {ek3 && (
-            <table className="ek3-table"><tbody>
-              {ek3.map((r) => <tr key={r.label}><th>{r.label}</th><td>{r.value || '—'}</td></tr>)}
-            </tbody></table>
+            <div className="ek3-scroll" tabIndex={0} role="region" aria-label="EK-3 satırı">
+              <table className="ek3-table">
+                <thead><tr>{ek3.map((r) => <th key={r.label}>{r.label}</th>)}</tr></thead>
+                <tbody><tr>{ek3.map((r) => <td key={r.label}>{r.value || '—'}</td>)}</tr></tbody>
+              </table>
+            </div>
           )}
         </div>
       )}
@@ -204,7 +280,7 @@ export function DocumentViewer({ docs, kind, appId, studentNo }: { docs: Doc[]; 
 const AUTO_NOTE = /^(Toplu gönderim #\d+|Öğrenci (defteri )?düzeltip yeniden gönderdi)$/
 
 export function History({ app, student = false, newestFirst = false }: { app: Application; student?: boolean; newestFirst?: boolean }) {
-  const events = app.events.filter((e) => e.to_status !== 'taslak' && (!student || e.to_status !== 'buroya_gonderildi'))
+  const events = app.events.filter((e) => e.to_status !== 'taslak' && (!student || !['buroya_gonderildi', 'aktarildi'].includes(e.to_status)))
   if (newestFirst) events.reverse()
   return (
     <ul className="history">

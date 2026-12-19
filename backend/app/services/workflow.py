@@ -17,6 +17,7 @@ TRANSITIONS: dict[tuple[Status, Status], Role] = {
     (S.ONAYLANDI, S.DUZELTME_ISTENDI): Role.COMMISSION,  # gönderilmeden önce geri alınabilir
     (S.ONAYLANDI, S.BUROYA_GONDERILDI): Role.COMMISSION,
     (S.BUROYA_GONDERILDI, S.DEFTER_INCELEMEDE): Role.STUDENT,  # staj bitince defter
+    (S.ONAYLANDI, S.DEFTER_INCELEMEDE): Role.STUDENT,  # büro gönderimi öğrencinin defterini beklemez
     # İmzalı belge artık onayda eklenir; bu durum yalnızca eski kayıtlarda bulunur.
     (S.IMZALI_BELGE_YUKLENDI, S.DEFTER_BEKLENIYOR): Role.COMMISSION,
     (S.IMZALI_BELGE_YUKLENDI, S.DEFTER_INCELEMEDE): Role.STUDENT,  # staj bitince defter + sicil fişi
@@ -38,7 +39,7 @@ LABELS = {
     S.DEFTER_INCELEMEDE: "Defter incelemede",
     S.DEFTER_DUZELTME_ISTENDI: "Defter düzeltme istendi",
     S.STAJ_ONAYLANDI: "Staj onaylandı",
-    S.AKTARILDI: "Aktarıldı, danışman notu bekleniyor",
+    S.AKTARILDI: "Danışmanlara aktarıldı",
 }
 
 MESSAGES = {
@@ -57,7 +58,6 @@ MESSAGES = {
     S.DEFTER_INCELEMEDE: "Staj defteriniz alındı, komisyon incelemesine düştü.",
     S.DEFTER_DUZELTME_ISTENDI: "Staj defterinizde eksiklik tespit edildi. Lütfen düzeltip tekrar yükleyiniz.",
     S.STAJ_ONAYLANDI: "Stajınız komisyon tarafından onaylanmıştır.",
-    S.AKTARILDI: "Staj süreciniz komisyon tarafından tamamlanmıştır. Danışmanınızın OBS not girişi beklenmektedir.",
 }
 
 
@@ -84,7 +84,8 @@ def record(db: Session, app: Application, target: Status, actor: User, note: str
     app.status = target
     if target in (S.DUZELTME_ISTENDI, S.DEFTER_DUZELTME_ISTENDI):
         app.commission_note = note
-    if target == S.TASLAK:
+    # Danışmanlara aktarım hocanın işi: öğrenci için süreç staj onayıyla tamamlanır, bildirim gitmez
+    if target in (S.TASLAK, S.AKTARILDI):
         return
     message = MESSAGES.get(target, f"Başvurunuzun durumu: {LABELS[target]}")
     if note and target in (S.ONAYLANDI, S.DUZELTME_ISTENDI, S.DEFTER_DUZELTME_ISTENDI, S.STAJ_ONAYLANDI):
@@ -94,7 +95,10 @@ def record(db: Session, app: Application, target: Status, actor: User, note: str
     if email:
         send_mail(app.email, f"Staj başvurusu: {LABELS[target]}", message, attachments)
     if target in TO_COMMISSION:
-        notify_commission(db, app, TO_COMMISSION[target].format(name=app_title(app), no=app.student_no))
+        message = TO_COMMISSION[target].format(name=app_title(app), no=app.student_no)
+        if note and note.startswith("Öğrenci notu: "):
+            message += "\n" + note
+        notify_commission(db, app, message)
 
 
 def app_title(app: Application) -> str:

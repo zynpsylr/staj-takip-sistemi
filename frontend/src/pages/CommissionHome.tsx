@@ -1,43 +1,67 @@
 import { ViewSwitch } from '../components/ViewSwitch'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { STATUS_LABELS, api, download, fmtDate, fmtDateTime, type Application, type Status } from '../api'
+import { api, fmtDate, type Application, type Status } from '../api'
 import { StatusBadge } from '../components/common'
 import CompletedInternships from './CompletedInternships'
 import './CommissionHome.css'
 
-const PAGE_SIZE = 10
-const PAGE_WINDOW = 5
-const FILTERS: (Status | '')[] = ['', 'hoca_incelemesinde', 'duzeltme_istendi', 'onaylandi', 'defter_bekleniyor', 'defter_incelemede', 'defter_duzeltme_istendi', 'aktarildi']
+/** Hocanın bakması gereken durumlar. */
+const AWAITING: Status[] = ['hoca_incelemesinde', 'defter_incelemede']
+/** Biten stajlar burada değil, Tamamlananlar sekmesinde görünür. */
+const DONE: Status[] = ['staj_onaylandi', 'aktarildi']
 
 /** Hocanın ana sayfası: başvurular ve tamamlanan stajlar arasında anahtarla geçilir. */
 export default function CommissionHome() {
   const [params, setParams] = useSearchParams()
   const completed = params.get('sekme') === 'tamamlananlar'
+  const [counts, setCounts] = useState('')
   const switcher = (
     <ViewSwitch label="Başvuru görünümü" options={[{ label: 'Başvurular', active: !completed, onSelect: () => setParams({}) }, { label: 'Tamamlananlar', active: completed, onSelect: () => setParams({ sekme: 'tamamlananlar' }) }]} />
   )
   return (
-    <div>
+    <div className="commission-home">
       <div className="page-head">
-        <h1>Staj başvuruları</h1>
+        <div>
+          <h1>Staj başvuruları</h1>
+          {!completed && counts && <p className="muted page-counts">{counts}</p>}
+        </div>
       </div>
-      {completed ? <CompletedInternships switcher={switcher} /> : <ApplicationList switcher={switcher} />}
+      {completed ? <CompletedInternships switcher={switcher} /> : <ApplicationList switcher={switcher} onCounts={setCounts} />}
     </div>
   )
 }
 
-function ApplicationList({ switcher }: { switcher: ReactNode }) {
-  const [apps, setApps] = useState<Application[]>([])
-  const [filter, setFilter] = useState<Status | ''>('')
-  const [q, setQ] = useState('')
-  const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState<number[]>([])
-  const [message, setMessage] = useState('')
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toLocaleUpperCase('tr')).join('')
+const meta = (a: Application) => [a.company_name, a.start_date && `${fmtDate(a.start_date)} – ${fmtDate(a.end_date)}`, `${a.work_days} iş günü`].filter(Boolean).join(' · ')
 
+/** Öğrenci düzeltip yeniden gönderdiyse sarı noktalı etiket; notu varsa üzerine gelince görünür. */
+function resubmitPill(a: Application) {
+  const last = a.events?.[a.events.length - 1]
+  if (!last || a.status !== 'hoca_incelemesinde' || last.from_status !== 'duzeltme_istendi') return null
+  const note = last.note?.startsWith('Öğrenci notu: ') ? last.note.slice(14) : null
+  return (
+    <span className="pill pill-back" title={note ?? undefined}>
+      <i className="dot-yellow" aria-hidden="true" />Düzeltilip geri geldi{note && ' · öğrenci notu var'}
+    </span>
+  )
+}
+
+/** Ön kontrolün kısa sonucu: yalnızca dikkat gerektiğinde görünür. */
+function checkPill(a: Application) {
+  if (a.status === 'defter_incelemede') return <span className="pill pill-info">Defter yüklendi</span>
+  const checks = a.checks ?? []
+  const warnings = checks.filter((c) => c.result === 'uyari').length
+  if (warnings) return <span className="pill pill-warn">⚠ Ön kontrolde {warnings} uyarı</span>
+  if (checks.some((c) => c.result === 'bilinmiyor')) return <span className="pill pill-warn">⚠ Ön kontrol tamamlanmadı</span>
+  return null
+}
+
+function ApplicationList({ switcher, onCounts }: { switcher: ReactNode; onCounts: (text: string) => void }) {
+  const [apps, setApps] = useState<Application[]>([])
+  const [q, setQ] = useState('')
   const [loading, setLoading] = useState(true)
   const [listError, setListError] = useState('')
-  const [saving, setSaving] = useState(false)
   const [version, reload] = useState(0)
   const refresh = useCallback(() => { setLoading(true); reload((n) => n + 1) }, [])
 
@@ -46,7 +70,6 @@ function ApplicationList({ switcher }: { switcher: ReactNode }) {
     const timer = window.setTimeout(async () => {
       try {
         const p = new URLSearchParams()
-        if (filter) p.set('status', filter)
         if (q.trim()) p.set('q', q.trim())
         const rows = await api<Application[]>('/api/review/applications?' + p, { signal: controller.signal })
         if (!controller.signal.aborted) { setApps(rows); setListError('') }
@@ -57,136 +80,71 @@ function ApplicationList({ switcher }: { switcher: ReactNode }) {
       }
     }, q.trim() ? 230 : 0)
     return () => { window.clearTimeout(timer); controller.abort() }
-  }, [filter, q, version])
+  }, [q, version])
 
-  const changeFilter = () => { setPage(1); setLoading(true); setSelected([]); setMessage('') }
-  const result = (a: Application) => {
-    const checks = a.checks ?? []
-    const warnings = checks.filter((c) => c.result === 'uyari').length
-    const pending = checks.some((c) => c.result === 'bilinmiyor') || !checks.some((c) => c.source === 'yz')
-    if (warnings > 0) return <span className="warn">{warnings} uyarı{pending ? ' · Eksik kontrol' : ''}</span>
-    if (!checks.length) return <span className="muted">Kontrol yok</span>
-    if (pending) return <span className="warn">Kontrol tamamlanmadı</span>
-    return <span className="ok">Uyarı yok</span>
-  }
-  const toggle = (id: number) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
+  const open = apps.filter((a) => !DONE.includes(a.status))
+  const awaiting = open.filter((a) => AWAITING.includes(a.status))
+  const inProgress = open.filter((a) => !AWAITING.includes(a.status))
 
-  async function transfer() {
-    const visibleIds = selected.filter((id) => apps.some((app) => app.id === id))
-    if (saving || loading || !visibleIds.length) return
-    setMessage('')
-    setSaving(true)
-    try {
-      const done = await api<Application[]>('/api/review/transfer', {
-        method: 'POST',
-        body: JSON.stringify({ application_ids: visibleIds }),
-      })
-      setMessage(`${done.length} staj aktarıldı.`)
-      setSelected([])
-      refresh()
-    } catch (e) {
-      setMessage((e as Error).message)
-    } finally { setSaving(false) }
-  }
-
-  async function exportTransfers() {
-    setMessage('')
-    try {
-      await download('/api/review/transfers/excel', 'aktarilan_stajlar.xlsx')
-    } catch {
-      setMessage('Excel indirilemedi. Tekrar deneyebilirsin.')
-    }
-  }
-
-  const pageCount = Math.max(1, Math.ceil(apps.length / PAGE_SIZE))
-  const currentPage = Math.min(page, pageCount)
-  const offset = (currentPage - 1) * PAGE_SIZE
-  const pageRows = apps.slice(offset, offset + PAGE_SIZE)
-  const firstPage = Math.max(1, Math.min(currentPage - 2, pageCount - PAGE_WINDOW + 1))
-  const pageNumbers = Array.from({ length: Math.min(PAGE_WINDOW, pageCount) }, (_, i) => firstPage + i)
   useEffect(() => {
-    if (!loading) setPage((previous) => Math.min(previous, pageCount))
-  }, [pageCount, loading])
-
-  const selectable = filter === 'staj_onaylandi'
-  const allSelected = !!apps.length && selected.length === apps.length
-  // Onaylanan ve aktarılan stajlar, Tamamlananlar listesiyle aynı sütunları gösterir.
-  const finished = selectable || filter === 'aktarildi'
-  const columns = finished
-    ? ['Öğrenci', 'İşletme', 'Staj tarihleri', 'Gün', 'Sicil teslimi', 'Durum']
-    : ['Öğrenci', 'Firma', 'Tarihler', 'Gün', 'Ön kontrol', 'Durum', 'Oluşturulma']
+    if (loading || q.trim()) return
+    onCounts([awaiting.length && `${awaiting.length} başvuru incelemeni bekliyor`, `toplam ${open.length} başvuru`].filter(Boolean).join(' · '))
+  }, [loading, q, open.length, awaiting.length, onCounts])
 
   return (
     <div className="application-list">
-      <div className="list-tools commission-toolbar">
+      <div className="commission-toolbar">
         <div className="commission-switcher">{switcher}</div>
-        <div className="report-filters">
-          <select className="commission-status-filter" aria-label="Başvuru durumu" value={filter} disabled={saving} onChange={(e) => { setFilter(e.target.value as Status | ''); changeFilter() }}>
-            {FILTERS.map((f) => <option key={f} value={f}>{f ? STATUS_LABELS[f] : 'Tümü'}</option>)}
-          </select>
-          <input type="search" aria-label="Başvurularda ara" placeholder="Başvuru ara" value={q} disabled={saving} onChange={(e) => { setQ(e.target.value); changeFilter() }} />
-        </div>
-        {selectable && (
-          <div className="list-actions">
-            <button type="button" className="secondary" disabled={loading || saving || !apps.length}
-              onClick={() => setSelected(allSelected ? [] : apps.map((a) => a.id))}>{allSelected ? 'Seçimi kaldır' : 'Tümünü seç'}</button>
-            <button type="button" disabled={!selected.length || loading || saving} onClick={transfer}>Aktar ({selected.length})</button>
-          </div>
-        )}
-        {filter === 'aktarildi' && (
-          <button type="button" disabled={loading || !apps.length} onClick={exportTransfers}>Excel’i indir</button>
-        )}
+        <label className="search-box">
+          <svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>
+          <input type="search" aria-label="Başvurularda ara" placeholder="Öğrenci, numara veya firma ara" value={q} onChange={(e) => { setQ(e.target.value); setLoading(true) }} />
+        </label>
       </div>
+      {loading && <p className="muted" role="status">Başvurular yükleniyor…</p>}
+      {!loading && listError && <p className="error">{listError} <button type="button" className="link small" onClick={refresh}>Tekrar dene</button></p>}
+      {!loading && !listError && !open.length && <p className="muted">{q.trim() ? 'Aramana uygun başvuru yok.' : 'Henüz başvuru yok.'}</p>}
 
-      {filter === 'onaylandi' && (
-        <p className="info">Onaylı başvuruları tek bir Excel ile göndermek için <Link to="/staj-burosu">Staj Bürosu</Link> sayfasını aç.</p>
-      )}
-      {message && <p className="info">{message}</p>}
-
-      <div className="report-list" tabIndex={0} role="region" aria-label="Başvuru listesi">
-        <table className="list">
-          <thead>
-            <tr>
-              {selectable && <th className="select-col" />}
-              {columns.map((c) => <th key={c}>{c}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {!loading && pageRows.map((a) => (
-              <tr key={a.id}>
-                {selectable && (
-                  <td className="select-col"><input type="checkbox" aria-label={a.full_name + " seç"} disabled={saving} checked={selected.includes(a.id)} onChange={() => toggle(a.id)} /></td>
-                )}
-                <td><Link to={`/basvuru/${a.id}`}>{a.full_name}</Link><div className="muted small">{a.student_no}</div></td>
-                <td>{a.company_name}{a.paid && <span className="tag">ücretli</span>}</td>
-                <td>{fmtDate(a.start_date)} – {fmtDate(a.end_date)}</td>
-                <td>{a.work_days}</td>
-                <td>{finished ? (a.sicil_received_at ? fmtDate(a.sicil_received_at) : '—') : result(a)}</td>
-                <td><StatusBadge status={a.status} /></td>
-                {!finished && <td className="small muted">{fmtDateTime(a.created_at)}</td>}
-              </tr>
+      {!loading && awaiting.length > 0 && (
+        <section className="home-section">
+          <h2 className="section-label">İncelemeni bekleyenler · {awaiting.length}</h2>
+          <div className="await-list">
+            {awaiting.map((a) => (
+              <div key={a.id} className="await-card">
+                <span className="avatar" aria-hidden="true">{initials(a.full_name)}</span>
+                <div className="row-main">
+                  <div className="row-title-line"><Link to={`/basvuru/${a.id}`} className="row-title">{a.full_name}</Link><span className="muted">{a.student_no}</span></div>
+                  <p className="muted row-sub">{meta(a)}</p>
+                  {(resubmitPill(a) || checkPill(a)) && <div className="pill-row">{resubmitPill(a)}{checkPill(a)}</div>}
+                </div>
+                <span className="muted row-date">{fmtDate(a.created_at)}</span>
+                <Link to={`/basvuru/${a.id}`} className="button small-button">İncele →</Link>
+              </div>
             ))}
-            {(loading || !apps.length) && <tr><td colSpan={columns.length + (selectable ? 1 : 0)} className="muted list-empty">
-              {loading ? 'Başvurular yükleniyor…' : listError ? <>{listError} <button type="button" className="link small" onClick={refresh}>Tekrar dene</button></>
-                : q.trim() ? 'Aramana uygun başvuru yok.' : 'Bu durumda başvuru yok.'}
-            </td></tr>}
-          </tbody>
-        </table>
-      </div>
-      {!loading && pageCount > 1 && (
-        <nav className="commission-pagination" aria-label="Başvuru listesi sayfaları">
-          <button type="button" className="secondary" aria-label="Önceki sayfa" disabled={currentPage === 1 || saving} onClick={() => setPage(currentPage - 1)}>
-            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m10 3-5 5 5 5" /></svg>
-          </button>
-          {pageNumbers.map((number) => (
-            <button type="button" key={number} className={number === currentPage ? 'active' : 'secondary'} aria-label={`Sayfa ${number}`} aria-current={number === currentPage ? 'page' : undefined} disabled={saving} onClick={() => setPage(number)}>
-              {number}
-            </button>
-          ))}
-          <button type="button" className="secondary" aria-label="Sonraki sayfa" disabled={currentPage === pageCount || saving} onClick={() => setPage(currentPage + 1)}>
-            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" /></svg>
-          </button>
-        </nav>
+          </div>
+        </section>
+      )}
+
+      {!loading && inProgress.length > 0 && (
+        <section className="home-section">
+          <h2 className="section-label">Süreçte · {inProgress.length}</h2>
+          <ul className="row-list">
+            {inProgress.map((a) => (
+              <li key={a.id}>
+                <span className="avatar" aria-hidden="true">{initials(a.full_name)}</span>
+                <div className="row-main">
+                  <div className="row-title-line">
+                    <Link to={`/basvuru/${a.id}`} className="row-title">{a.full_name}</Link>
+                    <span className="muted">{a.student_no}</span>
+                    <StatusBadge status={a.status} />
+                  </div>
+                  <p className="muted row-sub">{meta(a)}</p>
+                </div>
+                <span className="muted row-date">{fmtDate(a.created_at)}</span>
+                <Link to={`/basvuru/${a.id}`} className="details-link">Detaylar →</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   )

@@ -112,6 +112,8 @@ class Application(Base):
     company_fax: Mapped[str | None] = mapped_column(String(30), nullable=True)
     company_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     engineer_info: Mapped[str | None] = mapped_column(String(255), nullable=True)  # mühendis sayısı ve alanı
+    # EK-1'deki "Daha önce kabul edilen staj gün sayıları ve türleri": öğrenci kendisi yazar
+    previous_internships: Mapped[str | None] = mapped_column(String(255), nullable=True)
     abroad: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
     # EK-1 "İşveren veya yetkilisinin" bölümü
     supervisor_name: Mapped[str] = mapped_column(String(200), default="")

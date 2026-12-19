@@ -24,7 +24,7 @@ export const STATUS_LABELS: Record<Status, string> = {
   defter_incelemede: 'Defter incelemede',
   defter_duzeltme_istendi: 'Defter düzeltme istendi',
   staj_onaylandi: 'Staj onaylandı',
-  aktarildi: 'Aktarıldı',
+  aktarildi: 'Danışmanlara aktarıldı',
 }
 
 export interface User {
@@ -75,6 +75,7 @@ export interface ApplicationForm {
   company_sgk_no: string | null
   company_email: string | null
   engineer_info: string | null
+  previous_internships: string | null
   abroad: boolean | null
   supervisor_name: string
   supervisor_title: string
@@ -189,8 +190,3 @@ export async function download(path: string, filename: string) {
 export const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('tr-TR') : '—')
 export const fmtDateTime = (iso: string) => new Date(iso).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })
 
-/** Öğrenci yeni staj başvurusu gönderebilir mi: en çok 2 staj ve toplam 40 iş günü (taslaklar sayılmaz). */
-export const canApply = (apps: Application[]) => {
-  const sent = apps.filter((a) => a.status !== 'taslak')
-  return sent.length < 2 && sent.reduce((sum, a) => sum + Number(a.work_days), 0) < 40
-}

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..db import get_db
 from ..models import Application, DocKind, Document, InternshipKind, Notification, Role, Status, User
-from ..schemas import ApplicationIn, ApplicationOut, NotificationOut
+from ..schemas import ApplicationIn, ApplicationOut, NotificationOut, ReviewIn
 from ..security import current_user, student_only
 from ..services import submission_policy, workflow
 from ..services.review import active_doc, fill_dates, run_checks, save_upload
@@ -48,15 +48,6 @@ def own_app(db: Session, app_id: int, user: User, editable: bool = False) -> App
     return app
 
 
-def check_internship_limit(db: Session, user: User, exclude_id: int | None = None) -> None:
-    """Öğrenci zorunlu staj sayısını ya da gününü doldurduysa yeni başvuru göndertmez. Taslaklar sayılmaz."""
-    s = get_settings()
-    sent = [a for a in db.scalars(select(Application).where(Application.student_id == user.id)).all()
-            if a.id != exclude_id and a.status != Status.TASLAK]
-    if len(sent) >= s.max_internships or sum(a.work_days for a in sent) >= s.total_required_days:
-        raise HTTPException(409, "İki staj hakkını doldurdun, yeni başvuru gönderilemez.")
-
-
 @router.post("/applications", response_model=ApplicationOut, status_code=201)
 def create_draft(body: ApplicationIn, user: User = Depends(student_only), db: Session = Depends(get_db)):
     """1. adım: EK-1 bilgileriyle taslak oluşturur. Öğrenci ardından formu yazdırıp imzalatır."""
@@ -92,7 +83,10 @@ REQUIRED_ON_SUBMIT = [
 STUDENT_UPLOADS = {"ek1": DocKind.EK1, "ek2": DocKind.EK2, "transkript": DocKind.TRANSKRIPT}
 # Kapalı zarfla gelen sicil fişini yalnızca komisyon tarayıp saklayabilir.
 END_UPLOADS = {"defter": DocKind.DEFTER}
-END_STATUSES = (Status.BUROYA_GONDERILDI, Status.IMZALI_BELGE_YUKLENDI, Status.DEFTER_BEKLENIYOR,
+# Öğrencinin "Staj" adımı: hoca onayından sonra defter yüklenebilir (onaylandi dahil)
+UPLOAD_STATUSES = (Status.ONAYLANDI, Status.BUROYA_GONDERILDI, Status.IMZALI_BELGE_YUKLENDI, Status.DEFTER_BEKLENIYOR,
+                   Status.DEFTER_DUZELTME_ISTENDI)
+END_STATUSES = (Status.ONAYLANDI, Status.BUROYA_GONDERILDI, Status.IMZALI_BELGE_YUKLENDI, Status.DEFTER_BEKLENIYOR,
                 Status.DEFTER_DUZELTME_ISTENDI)
 
 
@@ -105,8 +99,8 @@ def upload_document(app_id: int, kind: str, file: UploadFile = File(..., descrip
         raise HTTPException(403, "Sicil fişi kapalı zarfla komisyona elden teslim edilir.")
     if kind in END_UPLOADS:
         app = own_app(db, app_id, user)
-        if app.status not in END_STATUSES:
-            raise HTTPException(409, "Staj defteri, başvuru staj bürosuna gönderildikten sonra yüklenir")
+        if app.status not in UPLOAD_STATUSES:
+            raise HTTPException(409, "Staj defteri, başvuru onaylandıktan sonra yüklenir")
         if file.content_type != "application/pdf":
             raise HTTPException(400, "Staj defteri tek bir PDF olmalıdır.")
         save_upload(db, app, END_UPLOADS[kind], file, user)
@@ -123,11 +117,10 @@ def upload_document(app_id: int, kind: str, file: UploadFile = File(..., descrip
 
 
 @router.post("/applications/{app_id}/submit", response_model=ApplicationOut)
-def submit(app_id: int, user: User = Depends(student_only), db: Session = Depends(get_db)):
-    """Son adım: imzalı EK-1 yüklendiyse ön kontrolü çalıştırır ve komisyona gönderir."""
+def submit(app_id: int, body: ReviewIn | None = None, user: User = Depends(student_only), db: Session = Depends(get_db)):
+    """Son adım: imzalı EK-1 yüklendiyse ön kontrolü çalıştırır ve komisyona gönderir.
+    Düzeltmeden sonra öğrenci hocaya bir not bırakabilir; işlem geçmişinde görünür."""
     app = own_app(db, app_id, user, editable=True)
-    if app.status == Status.TASLAK:
-        check_internship_limit(db, user, exclude_id=app.id)
     if not any(d.kind == DocKind.EK1 and d.active for d in app.documents):
         raise HTTPException(400, "Önce imzalı ve kaşeli EK-1 formunu yükleyin")
     if app.paid and not all([app.tax_no, app.tax_office, app.bank_name, app.iban]):
@@ -146,7 +139,11 @@ def submit(app_id: int, user: User = Depends(student_only), db: Session = Depend
     if app.kind == InternshipKind.YAZ and app.work_days != submission_policy.SUMMER_WORK_DAYS:
         raise HTTPException(400, "Yaz stajı tam 20 iş günü olmalıdır.")
     run_checks(db, app, applied_on)
-    note = "Öğrenci düzeltip yeniden gönderdi" if app.status == Status.DUZELTME_ISTENDI else None
+    message = ((body.note if body else None) or "").strip()[:2000]
+    if app.status == Status.DUZELTME_ISTENDI:
+        note = f"Öğrenci notu: {message}" if message else "Öğrenci düzeltip yeniden gönderdi"
+    else:
+        note = None
     workflow.transition(db, app, Status.HOCA_INCELEMESINDE, user, note)
     app.submitted_at = datetime.now(timezone.utc)
     db.commit()

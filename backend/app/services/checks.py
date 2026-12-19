@@ -117,15 +117,14 @@ def run_rule_checks(app, periods: list[cal.Period], applied_on: date, has_ek2: b
     except ValueError as e:
         r.append(CheckResult(9, "Bitiş tarihi iş günü ve tatillere göre doğru", WARN, str(e)))
 
-    days_ok = app.work_days >= required_days and previous_days + app.work_days <= total_days
+    # Toplam staj sayısı/günü sınırı kaldırıldı: yalnızca bu stajın süresine bakılır
+    days_ok = app.work_days >= required_days
     msg = ""
     if app.kind.value == "yaz" and app.work_days != submission_policy.SUMMER_WORK_DAYS:
         days_ok = False
         msg = "Yaz stajı tam 20 iş günü olmalı."
     elif app.work_days < required_days:
         msg = f"Bir staj en az {required_days} iş günü olmalı."
-    elif previous_days + app.work_days > total_days:
-        msg = f"Önceki stajlarla toplam {previous_days + app.work_days:g} gün; gereken {total_days}."
     r.append(CheckResult(10, "İş günü sayısı yeterli", OK if days_ok else WARN, msg))
 
     actual = cal.count_work_days(app.start_date, app.end_date, periods, app.saturday_included, weekdays)

@@ -1,18 +1,37 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { api, download, getToken, type Application, type Doc, type Status } from '../api'
 
 /** Öğrencinin defter yükleyebildiği aşamalar. */
-export const DEFTER_OPEN: Status[] = ['buroya_gonderildi', 'imzali_belge_yuklendi', 'defter_bekleniyor', 'defter_duzeltme_istendi']
+export const DEFTER_OPEN: Status[] = ['onaylandi', 'buroya_gonderildi', 'imzali_belge_yuklendi', 'defter_bekleniyor', 'defter_duzeltme_istendi']
 
+/** Defter ve sicil fişi şablonları (bölümün güncel Word dosyalarından PDF'ye çevrildi): tarayıcının PDF görüntüleyicisinde açılır (indirme oradan yapılır). */
 const SAMPLES = [
-  ['Defter kapağı örneği', '/ornekler/staj-defteri-kapagi.docx'],
-  ['Defter sayfası örneği', '/ornekler/staj-defteri-sayfasi.docx'],
+  ['Defter kapağı', '/ornekler/staj-defteri-kapagi.pdf'],
+  ['Defter sayfası', '/ornekler/staj-defteri-sayfasi.pdf'],
+  ['Staj sicil fişi', '/ornekler/staj-sicil-fisi.pdf'],
 ]
 
-export function DefterSamples() {
+/** Şablonun tamamı görünsün diye sayfa sığdırılarak açılır. */
+const viewerSrc = (href: string) => `${href}#view=Fit&navpanes=0`
+
+export function DefterSamples({ actions }: { actions?: ReactNode } = {}) {
+  const [sel, setSel] = useState<string | null>(null)
+  const current = SAMPLES.find(([, href]) => href === sel)
   return (
-    <div className="row">
-      {SAMPLES.map(([label, href]) => <a key={href} className="button secondary" href={href} download>{label}</a>)}
+    <div className="template-viewer">
+      <div className="template-row">
+        <div className="doc-tabs">
+          {SAMPLES.map(([label, href]) => (
+            <button key={href} type="button" className={sel === href ? 'on' : ''} onClick={() => setSel(sel === href ? null : href)}>{label}</button>
+          ))}
+        </div>
+        {actions}
+      </div>
+      {current && (
+        <div className="doc-frame">
+          <iframe title={current[0]} src={viewerSrc(current[1])} />
+        </div>
+      )}
     </div>
   )
 }
@@ -86,19 +105,11 @@ export function DefterUpload({ app, onChange, title = 'Staj defteri ekle', sampl
   }
 
   const canSubmit = !!doc && !needsReplacement
-  const body = (
-    <>
-      {app.status === 'defter_duzeltme_istendi' && app.commission_note && <p className="note">Hocanın notu: {app.commission_note}</p>}
-      <div className="defter-file-row">
-        {doc && <div>
-          <DefterFileLink doc={doc} />
-          <p className="muted small">{needsReplacement ? 'Göndermeden önce düzeltilmiş PDF’yi yükle.'
-            : 'Dosya hazır. İncelemeye göndermek için “Hocaya gönder”e bas.'}</p>
-        </div>}
+  const actions = (
         <div className="defter-actions" style={{ marginInlineStart: 'auto' }}>
           <label className={'button defter-file-picker ' + (canSubmit ? 'secondary' : '')}>
-            {pending === 'upload' ? 'Yükleniyor…' : doc ? 'PDF’yi değiştir' : 'PDF yükle'}
-            <input type="file" aria-label={doc ? 'PDF’yi değiştir' : 'PDF yükle'} accept="application/pdf,.pdf" disabled={!!pending} onChange={(e) => {
+            {pending === 'upload' ? 'Yükleniyor…' : doc ? 'Defteri değiştir' : 'Defteri yükle'}
+            <input type="file" aria-label={doc ? 'Defteri değiştir' : 'Defteri yükle'} accept="application/pdf,.pdf" disabled={!!pending} onChange={(e) => {
               const file = e.target.files?.[0]
               e.target.value = ''
               if (file) void upload(file)
@@ -108,15 +119,55 @@ export function DefterUpload({ app, onChange, title = 'Staj defteri ekle', sampl
             {pending === 'submit' ? 'Gönderiliyor…' : app.status === 'defter_duzeltme_istendi' ? 'Düzeltilmiş defteri gönder' : 'Hocaya gönder'}
           </button>}
         </div>
-      </div>
+  )
+  const body = (
+    <>
+      {app.status === 'defter_duzeltme_istendi' && app.commission_note && <p className="note">Hocanın notu: {app.commission_note}</p>}
+      {(doc || !samples) && <div className="defter-file-row">
+        {doc && <div>
+          <DefterFileLink doc={doc} />
+        </div>}
+        {!samples && actions}
+      </div>}
       {error && <p className="error" role="alert">{error}</p>}
     </>
   )
 
+  if (samples && !embedded) {
+    // Öğrenci sayfası: şablonlar üstte; altta dosya durumu ve hep görünen "Defteri yükle" + "Hocaya gönder" çifti
+    return (
+      <section className="card defter-card" id="defter">
+        <h2>Staj defteri</h2>
+        {app.status === 'defter_duzeltme_istendi' && app.commission_note && <p className="note">Hocanın notu: {app.commission_note}</p>}
+        <p className="defter-label">Şablonlar</p>
+        <DefterSamples />
+        <div className="defter-submit">
+          <div className="defter-status">
+            {doc && <DefterFileLink doc={doc} />}
+          </div>
+          <div className="defter-actions">
+            <label className="button secondary defter-file-picker">
+              {pending === 'upload' ? 'Yükleniyor…' : doc ? 'Defteri değiştir' : 'Defteri yükle'}
+              <input type="file" aria-label={doc ? 'Defteri değiştir' : 'Defteri yükle'} accept="application/pdf,.pdf" disabled={!!pending} onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) void upload(file)
+              }} />
+            </label>
+            <button type="button" onClick={submit} disabled={!canSubmit || !!pending}>
+              {pending === 'submit' ? 'Gönderiliyor…' : app.status === 'defter_duzeltme_istendi' ? 'Düzeltilmiş defteri gönder' : 'Hocaya gönder'}
+            </button>
+          </div>
+        </div>
+        {error && <p className="error" role="alert">{error}</p>}
+      </section>
+    )
+  }
+
   return embedded ? body : (
     <section className="card defter-card" id={samples ? 'defter' : undefined}>
       <h2>{title}</h2>
-      {samples && <DefterSamples />}
+      {samples && <DefterSamples actions={actions} />}
       {body}
     </section>
   )

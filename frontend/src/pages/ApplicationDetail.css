@@ -8,7 +8,7 @@
 .review-overview .journey { margin-block: 16px 6px; }
 .review-main, .review-sidebar { min-width: 0; }
 .application-detail .card { padding: 15px 16px; }
-.application-detail .card h2 { margin: 0 0 9px; font-size: 1.05rem; }
+.application-detail .card h2 { margin: 0 0 9px; font-size: var(--fs-card); }
 .review-main .ai-notice { margin-top: 0; }
 .review-documents h2 { display: flex; justify-content: space-between; align-items: center; }
 .review-doc-count { border-radius: 999px; background: var(--bg); padding: 2px 8px; font-size: .78rem; }
@@ -21,3 +21,11 @@
 @media (max-width: 420px) {
   .review-title h1 { font-size: 1.28rem; }
 }
+.sicil-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.decision-row { justify-content: flex-end; }
+.sicil-actions button.is-done:disabled { opacity: 1; color: var(--ok); border-color: var(--ok); background: var(--ok-soft); cursor: default; }
+.decision-card label { margin-bottom: 10px; }
+.fix-docs { display: grid; gap: 4px; margin-bottom: 10px; }
+.decision-card .signed-file { margin-bottom: 12px; }
+.review-documents { position: relative; }
+.review-documents .doc-add { position: absolute; right: 16px; top: 44px; margin: 0; }

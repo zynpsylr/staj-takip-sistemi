@@ -6,8 +6,8 @@ function receiptDate(value: string) {
   return new Date(value).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' })
 }
 
-const statusLabel = (row: CompletedInternship) =>
-  row.status === 'aktarildi' ? 'Danışmana aktarıldı' : 'Komisyon onayladı'
+// Tamamlanan her staj aşama çubuğundaki adla "Tamamlandı" görünür
+const statusLabel = (_row: CompletedInternship) => 'Tamamlandı'
 
 export default function CompletedInternships({ switcher }: { switcher?: ReactNode } = {}) {
   const [rows, setRows] = useState<CompletedInternship[] | null>(null)
@@ -33,6 +33,7 @@ export default function CompletedInternships({ switcher }: { switcher?: ReactNod
       setDownloading(false)
     }
   }
+
 
   return (
     <section className="completed-internships">

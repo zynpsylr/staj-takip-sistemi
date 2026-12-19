@@ -48,7 +48,6 @@ class Settings(BaseSettings):
     # Bölüm kuralları (fakülteye yayılınca bölüm bazlı tabloya taşınacak).
     required_days_per_internship: int = 20
     total_required_days: int = 40
-    max_internships: int = 2
 
     @property
     def commission_email_set(self) -> set[str]:

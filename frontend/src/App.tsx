@@ -6,7 +6,6 @@ import ApplicationWizard from './pages/ApplicationWizard'
 import InfoPage from './pages/InfoPage'
 import CalendarPage from './pages/CalendarPage'
 import CommissionHome from './pages/CommissionHome'
-import DefterPage from './pages/DefterPage'
 import InternshipBureau from './pages/InternshipBureau'
 import { Login, Register, Verify } from './pages/Auth'
 import StudentHome from './pages/StudentHome'
@@ -87,7 +86,6 @@ export default function App() {
                       <>
                         <NavLink to="/" end><Icon d={ICONS.home} />Stajlarım</NavLink>
                         <NavLink to="/basvuru/yeni"><Icon d={ICONS.plus} />Yeni başvuru</NavLink>
-                        <NavLink to="/staj-defteri"><Icon d={ICONS.book} />Staj Defteri</NavLink>
                         <NavLink to="/bilgi"><Icon d={ICONS.info} />Staj hakkında</NavLink>
                         <NavLink to="/takvim"><Icon d={ICONS.calendar} />Akademik takvim</NavLink>
                       </>
@@ -107,7 +105,7 @@ export default function App() {
                       <Route path="/bilgi" element={<InfoPage />} />
                       <Route path="/takvim" element={<CalendarPage />} />
                       <Route path="/" element={<StudentHome />} />
-                      <Route path="/staj-defteri" element={<DefterPage />} />
+                      <Route path="/staj-defteri" element={<Navigate to="/" replace />} />
                       <Route path="/basvuru/yeni" element={<ApplicationWizard />} />
                       <Route path="/basvuru/:id/adim" element={<ApplicationWizard />} />
                       <Route path="/basvuru/:id" element={<ApplicationDetail />} />

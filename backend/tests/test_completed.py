@@ -59,7 +59,7 @@ def test_completed_filters_and_download_are_identical_and_private(client):
     assert list(values[0]) == COMPLETED_COLUMNS
     assert [row[0] for row in values[1:]] == [a["full_name"] for a in rows]
     assert [row[1] for row in values[1:]] == [a["student_no"] for a in rows]
-    assert [row[-1] for row in values[1:]] == ["Komisyon onayladı", "Danışmana aktarıldı"]
+    assert [row[-1] for row in values[1:]] == ["Tamamlandı", "Tamamlandı"]
     assert ws["D2"].data_type == "s" and ws["D2"].value == "=1+1"
     assert ws["H2"].value.date() == date(2027, 8, 13)
     wb.close()

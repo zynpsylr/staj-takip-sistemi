@@ -23,6 +23,14 @@
   --warn-soft: #fdf1e5;
   --err: #c0362c;
   --radius: 12px;
+  /* Yazı ölçeği: sayfa başlığı > kart başlığı > satır başlığı > metin > ikincil > etiket */
+  --fs-page: 1.7rem;
+  --fs-hero: 1.3rem;
+  --fs-card: 1.05rem;
+  --fs-body: .95rem;
+  --fs-meta: .875rem;
+  --fs-label: .74rem;
+  --btn-h: 38px;
   --radius-sm: 8px;
   font-family: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 15px;
@@ -34,8 +42,8 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 main { max-width: 1160px; margin: 0 auto; padding: 32px 40px 56px; width: 100%; }
-h1 { font-size: 1.7rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 20px; }
-h2 { font-size: 1.1rem; font-weight: 650; margin: 28px 0 10px; }
+h1 { font-size: var(--fs-page); line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 20px; }
+h2 { font-size: var(--fs-card); line-height: 1.3; font-weight: 650; margin: 28px 0 10px; }
 h3 { font-size: 1rem; font-weight: 650; margin: 0 0 8px; }
 a { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -79,7 +87,7 @@ legend { font-weight: 650; padding: 0; }
 .req { color: var(--err); }
 
 /* Düğmeler */
-button, .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent); color: #fff; font: inherit; font-weight: 600; font-size: 0.92rem; cursor: pointer; text-decoration: none; white-space: nowrap; }
+button, .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--btn-h); padding: 0 16px; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent); color: #fff; font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer; text-decoration: none; white-space: nowrap; }
 button:hover, .button:hover { background: #1d4cad; border-color: #1d4cad; }
 button:disabled { opacity: 0.45; cursor: default; }
 button.secondary, .button.secondary { background: #fff; color: var(--ink); border-color: var(--line-2); }
@@ -207,7 +215,8 @@ th { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
 .wiz-steps li.current .dot { background: var(--accent); color: #fff; }
 .wiz-steps li.done button { color: var(--muted); }
 .wiz-steps li.done .dot { background: var(--ok); color: #fff; }
-.wiz-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 28px; }
+.wiz-nav { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
+.wiz-nav > span:empty { display: none; }
 
 /* 1. adım: form */
 .gform { padding: 8px 28px 24px; }
@@ -513,6 +522,128 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 /* Belgeler: EK-3 satırını tablo olarak göster */
 .ek3-view { margin-top: 12px; display: grid; gap: 8px; }
 .ek3-head { display: flex; justify-content: flex-end; }
-.ek3-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-.ek3-table th, .ek3-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.ek3-table th { width: 40%; color: var(--muted); font-weight: 500; }
+.doc-summary { margin: 12px 0 0; }
+
+/* Defter şablonları: sekmeli görüntüleyici */
+.template-viewer { margin: 6px 0 14px; }
+.template-viewer .doc-frame { margin-top: 10px; }
+.template-head { display: flex; justify-content: flex-end; margin: 10px 0 8px; }
+
+/* Defter yükleme bileşeni (eski Staj Defteri sayfasından taşındı) */
+.defter-file-row { padding-block: 12px; margin-top: 12px; border-top: 1px solid var(--line); }
+.defter-file-row > div:first-child { min-width: 0; }
+.defter-file-name { overflow-wrap: anywhere; }
+.defter-file-row > a { font-size: .86rem; }
+.defter-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.defter-file-picker { position: relative; }
+.defter-file-picker input { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; clip-path: inset(50%); overflow: hidden; }
+.defter-file-picker:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.defter-file-picker:has(input:disabled) { opacity: .65; cursor: wait; }
+.defter-file-link, .defter-file-link:hover { display: inline; height: auto; min-height: 0; padding: 0; border: 0; color: var(--accent); background: transparent; text-decoration: underline; text-underline-offset: 3px; text-align: left; overflow-wrap: anywhere; white-space: normal; }
+.defter-file-link span { display: inline-block; margin-left: 6px; text-decoration: none; }
+.defter-file-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; }
+.defter-file-row p { margin: 0; }
+.template-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.template-row .doc-tabs { margin: 0; }
+
+/* EK-3: Excel'deki gibi tek satırlık tablo, yana kaydırılır */
+.ek3-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.ek3-table { border-collapse: collapse; font-size: var(--fs-meta); white-space: nowrap; }
+.ek3-table th, .ek3-table td { padding: 8px 12px; text-align: left; border-right: 1px solid var(--line); }
+.ek3-table th:last-child, .ek3-table td:last-child { border-right: 0; }
+.ek3-table th { background: var(--list-heading-bg, #f4f6f9); color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); }
+
+/* 2. adım: solda belge bilgileri formu, sağda resmî biçimde küçük önizleme */
+.doc-split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+.doc-form { padding: 4px 20px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.doc-form .cols { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.doc-form .header-notes { padding: 14px 0 4px; border-top: 1px solid var(--line); }
+.doc-form .header-notes summary { cursor: pointer; color: var(--muted); font-size: var(--fs-meta); margin-bottom: 10px; }
+.form-preview { position: sticky; top: 16px; }
+.form-preview-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; color: var(--muted); font-size: var(--fs-label); font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.form-preview-head .link { letter-spacing: 0; text-transform: none; font-size: var(--fs-meta); }
+.form-preview-thumb { display: block; width: 100%; height: auto; padding: 0; border: 0; background: transparent; cursor: zoom-in; text-align: left; }
+.form-preview-thumb:hover { background: transparent; border: 0; }
+.form-preview-thumb .pdf-editor { margin: 0; min-height: 200px; border-radius: 4px; transition: box-shadow .15s; }
+.form-preview-thumb:hover .pdf-editor { box-shadow: 0 0 0 2px var(--accent), 0 12px 32px rgba(16, 37, 66, .12); }
+.pdf-view .pdf-field.pdf-text { display: flex; align-items: center; justify-content: flex-start; padding-block: 0; background: transparent; color: #00008c; font-family: "Times New Roman", Times, serif; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; }
+.pdf-view .pdf-field.pdf-text.mid { justify-content: center; }
+/* Bölüm adının altındaki noktalı çizgi, resmî çıktıdaki gibi örtülür */
+.pdf-view .pdf-field.pdf-text[data-key=department_short] { background: #fff; }
+.preview-modal { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: start center; overflow: auto; padding: 32px 16px; background: rgb(10 20 40 / 55%); }
+.preview-modal-box { width: min(900px, 100%); padding: 16px; background: var(--card); border-radius: 14px; box-shadow: 0 24px 60px rgb(0 0 0 / 25%); }
+.preview-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; color: var(--navy); }
+.preview-modal-box .pdf-editor { margin: 0; max-width: none; }
+@media (max-width: 1000px) {
+  .doc-split { grid-template-columns: 1fr; }
+  .form-preview { position: static; max-width: 340px; }
+}
+
+
+
+
+
+
+.wizard { min-width: 0; max-width: 100%; }
+.wizard section { min-width: 0; }
+.wizard .ek3-scroll { max-width: 100%; }
+.wizard .template-row { margin: 8px 0 12px; gap: 12px; }
+
+/* Sitenin kendi PDF görüntüleyicisi: Belgeler'deki tarayıcı görüntüleyicisiyle aynı görünüm */
+.pdfv { display: flex; flex-direction: column; height: 80vh; overflow: hidden; background: #525659; }
+.pdfv-bar { position: relative; display: flex; align-items: center; height: 56px; flex: none; padding: 0 16px; background: #323639; color: #f1f3f4; font-size: 14px; box-shadow: 0 1px 4px rgb(0 0 0 / 30%); z-index: 1; }
+.pdfv-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdfv-center { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; }
+.pdfv-right { flex: 1; display: flex; justify-content: flex-end; }
+.pdfv-bar button { display: grid; place-items: center; height: 36px; width: 36px; min-width: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #f1f3f4; box-shadow: none; }
+.pdfv-bar button:hover, .pdfv-bar button.on { background: rgb(255 255 255 / 12%); border: 0; color: #fff; }
+.pdfv-page, .pdfv-zoom { padding: 4px 8px; background: #191b1c; font-variant-numeric: tabular-nums; }
+.pdfv-zoom { min-width: 52px; text-align: center; }
+.pdfv-of { margin: 0 6px 0 4px; }
+.pdfv-sep { width: 1px; height: 20px; margin: 0 12px; background: rgb(255 255 255 / 25%); }
+.pdfv-stage { flex: 1; min-height: 0; overflow: auto; padding: 4px 6px 12px; }
+.pdfv-loading { color: #e8eaed; text-align: center; }
+.pdfv-page-box { position: relative; margin: 0 auto; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 35%); }
+.pdfv-page-box .pdf-canvas { display: block; }
+.pdfv .pdf-field { padding: 1px 2px; }
+.pdfv .pf-input, .pdfv .pdf-field select.pf-input { background: rgb(221 228 255 / 70%); color: #00008c; font-family: Arial, "Liberation Sans", Helvetica, sans-serif; border-radius: 0; padding: 0 3px; }
+.pdfv .pf-input:hover { background: rgb(200 212 255 / 85%); }
+.pdfv .pf-input:focus { background: #fff; outline: 1.5px solid var(--accent); }
+.pdfv .pf-ro { color: #00008c; font-family: Arial, "Liberation Sans", Helvetica, sans-serif; padding: 0 3px; }
+.pdfv .pf-eh { text-align: center; text-align-last: center; padding: 0; appearance: none; cursor: pointer; }
+.pdfv .pf-slash { display: flex; align-items: center; color: #00008c; }
+.pdfv .pdf-field[data-key=department_short] { background: #fff; }
+.pdfv .doc-frame, .doc-frame:has(> .pdfv) { padding: 8px; }
+.ek3-edit td { padding: 4px; }
+.ek3-edit input, .ek3-edit select { height: 34px; min-width: 150px; font-size: .9rem; }
+.ek3-edit td { vertical-align: middle; }
+.doc-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: 4px 0 14px; }
+.doc-options .seg { margin: 0; }
+.inline-select { display: flex; align-items: center; gap: 10px; margin: 0; font-size: var(--fs-meta); }
+.inline-select select { width: auto; height: 36px; }
+.gform .cols { align-items: end; }
+.gform .cols select { height: 40px; }
+/* Düzeltme: hocanın inceleme sayfasıyla aynı iki sütun */
+.wiz-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(255px, 1fr); gap: 16px; align-items: start; }
+.wiz-main { min-width: 0; }
+.wiz-layout .review-sidebar { display: grid; gap: 16px; }
+.wiz-layout .review-sidebar .card { margin: 0; padding: 15px 16px; }
+.wiz-layout .review-sidebar h2 { margin: 0 0 9px; font-size: var(--fs-card); }
+.wiz-reply textarea { width: 100%; margin: 0 0 10px; resize: vertical; }
+.wiz-reply button { width: 100%; }
+.wiz-reply p { margin: 0 0 10px; }
+.wizard:has(.wiz-layout) { max-width: 100%; }
+@media (max-width: 900px) { .wiz-layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* hidden özniteliği her zaman kazanır (ör. düğmenin içindeki dosya seçici görünmesin) */
+[hidden] { display: none !important; }
+.info-sm { padding: 6px 12px; font-size: .82rem; margin: 0 0 12px; }
+.defter-rules { margin: -4px 0 12px; line-height: 1.5; }
+.info-sm p { margin: 0; }
+.info-sm p + p { margin-top: 4px; }
+
+/* Öğrencinin staj defteri kartı: şablonlar + yükle/gönder çifti */
+.defter-label { margin: 0 0 6px; font-size: .78rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.defter-submit { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.defter-status { min-width: 0; flex: 1 1 220px; }
+.defter-status p { margin: 3px 0 0; }

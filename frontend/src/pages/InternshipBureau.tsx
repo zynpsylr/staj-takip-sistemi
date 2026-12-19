@@ -20,7 +20,7 @@ export default function InternshipBureau() {
   const [error, setError] = useState('')
   const refresh = useCallback(async () => {
     const [pending, sent] = await Promise.all([
-      api<Application[]>('/api/review/applications?status=onaylandi'),
+      api<Application[]>('/api/review/dispatch/pending'),
       api<Dispatch[]>('/api/review/dispatches'),
     ])
     setRows(pending)

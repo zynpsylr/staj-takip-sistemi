@@ -85,7 +85,7 @@ def _values(app: Application, previous: str) -> dict[str, str]:
     yaz = app.kind == InternshipKind.YAZ
     return {
         "tc": app.tc_no, "name": app.full_name, "birth": _d(app.birth_date), "student_no": app.student_no,
-        "department": app.department, "previous": previous,
+        "department": app.department, "previous": app.previous_internships or "",
         "contact": f"{app.email} / {app.phone}",
         "company_name": app.company_name, "company_field": app.company_field or "",
         "company_phone": app.company_contact_phone or "", "company_fax": app.company_fax or "",

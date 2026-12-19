@@ -55,6 +55,7 @@ class ApplicationIn(BaseModel):
     company_sgk_no: str | None = None
     company_email: str | None = None
     engineer_info: str | None = None
+    previous_internships: str | None = None
     abroad: bool | None = False
     supervisor_name: str = ""
     supervisor_title: str = ""
@@ -119,10 +120,6 @@ class ReviewIn(BaseModel):
 
 class RevisionIn(ReviewIn):
     document_ids: list[int] = []  # öğrencinin düzeltmesi istenen belgeler
-
-
-class TransferIn(BaseModel):
-    application_ids: list[int] = Field(min_length=1)
 
 
 class DefterSummaryOut(BaseModel):

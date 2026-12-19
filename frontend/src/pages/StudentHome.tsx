@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, fmtDate, type Application, type Status } from '../api'
-import { appTitle, nextStep, StatusBadge, Stepper, studentPhase } from '../components/common'
+import { nextStep, STUDENT_PHASE_TITLES, studentPhaseIndex } from '../components/common'
 import { DEFTER_OPEN } from '../components/DefterUpload'
 import { useAuth } from '../App'
 import { draftKey } from './ApplicationWizard'
@@ -10,6 +10,8 @@ import './StudentHome.css'
 const SGK_URL = 'https://www.turkiye.gov.tr/sosyal-guvenlik-4a-ise-giris-cikis-bildirgesi'
 const DONE: Status[] = ['staj_onaylandi', 'aktarildi']
 const PRE_START_STATES: Status[] = ['onaylandi', 'buroya_gonderildi', 'imzali_belge_yuklendi']
+/** Öğrencinin "Staj" adımı: bu adımda hem SGK hem defter yükleme düğmesi görünür. */
+const STAJ_STEP: Status[] = [...PRE_START_STATES, 'defter_bekleniyor']
 
 type Action = { to: string; label: string; external?: boolean }
 
@@ -24,31 +26,44 @@ function getAction(a: Application, today: string): Action | undefined {
     return { to: SGK_URL, label: 'SGK girişini kontrol et', external: true }
 }
 
-function getHint(a: Application, action: Action | undefined, today: string) {
-  if (['duzeltme_istendi', 'defter_duzeltme_istendi'].includes(a.status) && a.commission_note)
-    return a.commission_note
+/** Yalnızca öğrencinin bir şey yapması gereken uyarılar; aşamayı tekrar eden yazılar yok (aşama çubuğunda görünüyor). */
+function getHint(a: Application, action: Action | undefined) {
+  if (['duzeltme_istendi', 'defter_duzeltme_istendi'].includes(a.status))
+    return a.commission_note || nextStep(a.status)
   if (action?.external) return 'Sigorta girişini doğrulamadan staja başlama.'
-  if (action?.label === 'Defter yükle') return 'Sicil fişini kapalı zarfla elden teslim et.'
-  if (PRE_START_STATES.includes(a.status)) {
-    if (a.start_date && today < a.start_date) return 'Staj henüz başlamadı.'
-    if (a.end_date && today <= a.end_date) return 'Defter yükleme staj bitince öne çıkar.'
-    return ''
-  }
-  if (a.status === 'defter_bekleniyor' && a.end_date && today <= a.end_date)
-    return 'Staj bitince defterini yükle.'
-  if (a.status === 'aktarildi' || a.status === 'taslak') return ''
-  return nextStep(a.status)
+  return ''
 }
 
-/** Kartın solundaki yuvarlak: şirket adının baş harfleri. */
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toLocaleUpperCase('tr')).join('') || 'YB'
+const kindLabel = (a: Pick<Application, 'kind'>) => (a.kind === 'yaz' ? 'Yaz stajı' : 'Dönem içi staj')
+const dates = (a: Application) => (a.start_date ? ` · ${fmtDate(a.start_date)} – ${fmtDate(a.end_date)}` : '')
+const TOTAL = STUDENT_PHASE_TITLES.length
+
+/** 5 parçalı süreç çubuğu: biten adımlar koyu, şu anki açık, kalanlar gri. */
+function Segments({ status, mini = false }: { status: Status; mini?: boolean }) {
+  const idx = studentPhaseIndex(status)
+  const finished = DONE.includes(status)
+  return (
+    <div className={`segments ${mini ? 'mini' : ''}`} aria-hidden={mini || undefined}>
+      {STUDENT_PHASE_TITLES.map((t, i) => {
+        const state = finished || i < idx ? 'on' : i === idx ? (mini ? 'on' : 'now') : ''
+        return mini ? <span key={t} className={state} /> : (
+          <div key={t} className={`segment ${state}`} aria-current={state === 'now' ? 'step' : undefined}>
+            <span /><small>{state === 'on' && '✓ '}{t}</small>
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
-function phaseBadge(status: Status) {
-  if (status === 'taslak') return null
-  if (DONE.includes(status)) return <span className="badge badge-phase-done">Tamamlandı</span>
-  return <span className="badge badge-phase">{studentPhase(status)} aşamasında</span>
+function ActionButton({ action, fallback }: { action?: Action; fallback: string }) {
+  if (action?.external) return <a href={action.to} className="button" target="_blank" rel="noreferrer">{action.label} →</a>
+  if (action) return <Link to={action.to} className="button">{action.label} →</Link>
+  return <Link to={fallback} className="details-link">Detaylar →</Link>
+}
+
+function DeleteButton({ onDelete }: { onDelete: () => void }) {
+  return <button type="button" className="button danger-outline" onClick={onDelete}>Sil</button>
 }
 
 export default function StudentHome() {
@@ -64,7 +79,7 @@ export default function StudentHome() {
   useEffect(load, [])
 
   async function removeDraft(a: Application | null) {
-    if (!user || !confirm('Taslak silinsin mi?')) return
+    if (!user) return
     if (!a) {
       localStorage.removeItem(draftKey(user.id, 'yeni'))
       setLocalDraft(false)
@@ -78,14 +93,17 @@ export default function StudentHome() {
   }
 
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
-  const rank = (a: Application) => DONE.includes(a.status) ? 2 : getAction(a, today) ? 0 : 1
-  const list = [...(apps ?? [])].sort((a, b) => rank(a) - rank(b) || b.id - a.id)
+  const all = apps ?? []
+  const drafts = all.filter((a) => a.status === 'taslak').sort((a, b) => b.id - a.id)
+  const history = all.filter((a) => DONE.includes(a.status)).sort((a, b) => b.id - a.id)
+  const ongoing = all.filter((a) => a.status !== 'taslak' && !DONE.includes(a.status)).sort((a, b) => b.id - a.id)
+  const draftCount = drafts.length + (localDraft ? 1 : 0)
 
   return (
     <div className="home student-home">
       <div className="page-head">
         <h1>Stajlarım</h1>
-        <Link className="button" to="/basvuru/yeni">+ Yeni başvuru</Link>
+        <Link className="button secondary new-app" to="/basvuru/yeni">+ Yeni başvuru</Link>
       </div>
       {error && <p className="error" role="alert">{error} <button type="button" className="link small" onClick={load}>Tekrar dene</button></p>}
       {!apps && !error && <p className="muted" role="status">Başvurular yükleniyor…</p>}
@@ -94,55 +112,87 @@ export default function StudentHome() {
           <Link className="button" to="/basvuru/yeni">Başvuruya başla</Link>
         </div>
       )}
-      {(localDraft || list.length > 0) && <ul className="student-cards" aria-label="Stajlarım">
-        {localDraft && (
-          <li className="student-card">
-            <span className="avatar avatar-draft" aria-hidden="true">YB</span>
-            <div className="student-card-title">
-              <Link to="/basvuru/yeni">Yeni başvuru</Link>
-              <span className="muted small">Bu cihazdaki taslak</span>
+
+      {ongoing.map((a) => {
+        const action = getAction(a, today)
+        const hint = getHint(a, action)
+        return (
+          <section key={a.id} className="ongoing-card">
+            <div className="ongoing-head">
+              <div>
+                <p className="eyebrow">Devam eden staj</p>
+                <h2><Link to={'/basvuru/' + a.id}>{a.company_name || kindLabel(a)}</Link></h2>
+                <p className="muted">{kindLabel(a)} · {a.work_days} iş günü{dates(a)}</p>
+              </div>
+              <div className="ongoing-actions">
+                {STAJ_STEP.includes(a.status) ? (
+                  <>
+                    {!a.abroad && <a href={SGK_URL} className="button" target="_blank" rel="noreferrer">SGK girişini kontrol et →</a>}
+                    {DEFTER_OPEN.includes(a.status) && (
+                      <Link to={'/basvuru/' + a.id + '#defter'} className={'button' + (a.abroad ? '' : ' secondary')}>Staj defterini yükle</Link>
+                    )}
+                    {a.abroad && !DEFTER_OPEN.includes(a.status) && <Link to={'/basvuru/' + a.id} className="details-link">Detaylar →</Link>}
+                  </>
+                ) : <ActionButton action={action} fallback={'/basvuru/' + a.id} />}
+              </div>
             </div>
-            <div className="student-card-badges"><span className="badge badge-taslak">Taslak</span></div>
-            <div className="student-progression"><Stepper status="taslak" student compact /></div>
-            <div className="student-actions">
-              <Link className="button" to="/basvuru/yeni">Devam et</Link>
-              <button type="button" className="danger-outline" onClick={() => void removeDraft(null)}>Taslağı sil</button>
-            </div>
-          </li>
-        )}
-        {list.map((a) => {
-          const action = getAction(a, today)
-          const hint = getHint(a, action, today)
-          const done = DONE.includes(a.status)
-          return (
-            <li key={a.id} className="student-card">
-              <span className={`avatar ${a.status === 'taslak' ? 'avatar-draft' : done ? 'avatar-done' : ''}`} aria-hidden="true">
-                {initials(a.company_name || 'Yeni başvuru')}
-              </span>
-              <div className="student-card-title">
-                <Link to={'/basvuru/' + a.id}>{a.company_name ? appTitle(a) : 'Yeni başvuru'}</Link>
-                <span className="muted small">{a.kind === 'yaz' ? 'Yaz stajı' : 'Dönem içi staj'} · {a.work_days} iş günü</span>
-                {a.start_date && <span className="date-chip">{fmtDate(a.start_date)} – {fmtDate(a.end_date)}</span>}
-              </div>
-              <div className="student-card-badges">
-                {phaseBadge(a.status)}
-                {a.status === 'aktarildi' ? <span className="badge badge-obs">OBS not girişi bekleniyor</span>
-                  : a.status === 'taslak' ? <span className="badge badge-taslak">Taslak</span> : <StatusBadge status={a.status} student />}
-              </div>
-              <div className="student-progression">
-                <Stepper status={a.status} student compact />
-                {hint && <p className="student-status-hint">{hint}</p>}
-              </div>
-              <div className="student-actions">
-                {action?.external ? <a href={action.to} className="button" target="_blank" rel="noreferrer">{action.label}</a>
-                  : action ? <Link to={action.to} className="button">{action.label}</Link>
-                  : <Link to={'/basvuru/' + a.id} className="button secondary">Detayları görüntüle</Link>}
-                {a.status === 'taslak' && <button type="button" className="danger-outline" onClick={() => void removeDraft(a)}>Taslağı sil</button>}
-              </div>
-            </li>
-          )
-        })}
-      </ul>}
+            <Segments status={a.status} />
+            {hint && <p className="ongoing-hint"><span aria-hidden="true">⚠</span> {hint}</p>}
+          </section>
+        )
+      })}
+
+      {draftCount > 0 && (
+        <section className="home-section">
+          <h2 className="section-label">Taslaklar</h2>
+          <ul className="row-list">
+            {localDraft && (
+              <li>
+                <div className="row-main">
+                  <Link to="/basvuru/yeni" className="row-title">Yeni başvuru taslağı</Link>
+                  <div className="row-meta"><span className="muted">Bu cihazda</span><Segments status="taslak" mini /><span className="muted">1 / {TOTAL} · {STUDENT_PHASE_TITLES[0]}</span></div>
+                </div>
+                <div className="row-actions">
+                  <Link className="button small-button" to="/basvuru/yeni">Devam et</Link>
+                  <DeleteButton onDelete={() => void removeDraft(null)} />
+                </div>
+              </li>
+            )}
+            {drafts.map((a) => (
+              <li key={a.id}>
+                <div className="row-main">
+                  <Link to={'/basvuru/' + a.id + '/adim'} className="row-title">{a.company_name || `${kindLabel(a)} taslağı`}</Link>
+                  <div className="row-meta"><span className="muted">{a.work_days} iş günü</span><Segments status={a.status} mini /><span className="muted">1 / {TOTAL} · {STUDENT_PHASE_TITLES[0]}</span></div>
+                </div>
+                <div className="row-actions">
+                  <Link className="button small-button" to={'/basvuru/' + a.id + '/adim'}>Devam et</Link>
+                  <DeleteButton onDelete={() => void removeDraft(a)} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {history.length > 0 && (
+        <section className="home-section">
+          <h2 className="section-label">Geçmiş</h2>
+          <ul className="row-list">
+            {history.map((a) => (
+              <li key={a.id}>
+                <div className="row-main">
+                  <div className="row-title-line">
+                    <Link to={'/basvuru/' + a.id} className="row-title">{a.company_name || kindLabel(a)}</Link>
+                    <span className="badge badge-phase-done">✓ Tamamlandı</span>
+                  </div>
+                  <p className="muted row-sub">{kindLabel(a)} · {a.work_days} iş günü{dates(a)}</p>
+                </div>
+                <div className="row-actions"><Link to={'/basvuru/' + a.id} className="details-link">Detaylar →</Link></div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

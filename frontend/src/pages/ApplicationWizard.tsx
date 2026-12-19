@@ -1,49 +1,36 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../App'
-import { api, canApply, download, fmtDate, getToken, ApiError, type Application, type ApplicationForm, type Status } from '../api'
-import { PdfFormEditor, type FieldRenderer } from '../components/PdfFormEditor'
+import { PdfFormViewer, type FieldRenderer } from '../components/PdfFormEditor'
+import { DatePicker } from '../components/DatePicker'
+import { History } from '../components/common'
+import { api, download, fmtDate, getToken, ApiError, type Application, type ApplicationForm, type CalendarEntry } from '../api'
 
 const EMPTY: ApplicationForm = {
   full_name: '', tc_no: '', department: 'Bilgisayar Mühendisliği', student_no: '', phone: '', birth_date: '',
   email: '', internship_no: 1, kind: 'yaz', start_date: '', work_days: 20, saturday_included: false,
   weekdays: null, paid: false, company_name: '', company_address: '', company_staff_count: null,
   company_contact_phone: '', company_field: '', company_fax: null, company_sgk_no: null, company_email: null,
-  engineer_info: null, abroad: false, supervisor_name: '', supervisor_title: '', supervisor_email: null,
+  engineer_info: null, previous_internships: null, abroad: false, supervisor_name: '', supervisor_title: '', supervisor_email: null,
   supervisor_phone: null, tax_no: null, tax_office: null, bank_name: null, iban: null, wage: null,
 }
 
-const OFFICIAL = {
-  department: 'https://ceng.balikesir.edu.tr/staj',
-  form: 'https://forms.gle/Yjq1EcGeLhYUyuzT7',
-  documents: 'https://mf.balikesir.edu.tr/staj-evraklari',
-  handbook: 'https://baunwebapi.balikesir.edu.tr/uploads/1777569601865.pdf',
-  excel: 'https://baunwebapi.balikesir.edu.tr/uploads/1767788265426.xlsx',
-}
 const BASIS: [keyof ApplicationForm, string][] = [
   ['full_name', 'ad soyad'], ['student_no', 'öğrenci numarası'], ['email', 'e-posta'],
-  ['phone', 'cep telefonu'], ['company_name', 'işyeri adı'], ['start_date', 'başlama tarihi'],
+  ['phone', 'cep telefonu'], ['start_date', 'başlama tarihi'],
 ]
 const WORK_WEEK = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi']
 
-const COUNTED: Status[] = ['onaylandi', 'buroya_gonderildi', 'imzali_belge_yuklendi', 'defter_bekleniyor',
-  'defter_incelemede', 'defter_duzeltme_istendi', 'staj_onaylandi', 'aktarildi']
-
 const REQUIRED: [keyof ApplicationForm, string][] = [
   ['full_name', 'ad soyad'], ['tc_no', 'T.C. kimlik no'], ['student_no', 'öğrenci numarası'], ['phone', 'telefon'], ['email', 'e-posta'],
-  ['company_name', 'işyeri adı'], ['company_contact_phone', 'işyeri telefonu'], ['company_address', 'işyeri adresi (EK-2 / EK-3)'],
-  ['supervisor_name', 'işveren/yetkili adı'],
+  ['company_name', 'işyeri adı (EK-1)'], ['company_contact_phone', 'işyeri telefonu (EK-1)'], ['company_address', 'işyeri adresi (EK-3 tablosunda)'],
+  ['supervisor_name', 'işveren/yetkili adı (EK-1)'],
 ]
 
 const EK3_FIELDS: (keyof ApplicationForm)[] = ['full_name', 'tc_no', 'student_no', 'phone', 'birth_date', 'start_date',
   'work_days', 'email', 'company_name', 'company_address', 'company_staff_count', 'company_contact_phone']
 
 type Delivery = { days_left: number; state: 'normal' | 'esnek' | 'kapali'; normal_deadline: string; final_deadline: string }
-
-const PREVIEW_HEADER: Record<string, string> = {
-  preview_document_no: 'Doküman no', preview_publication_date: 'İlk yayın tarihi',
-  preview_revision_date: 'Revizyon tarihi', preview_revision_no: 'Revizyon no', preview_page_no: 'Sayfa no',
-}
 
 type Panel = 'ek1' | 'ek2' | 'ek3' | 'transkript'
 type Draft = { form: ApplicationForm; synced: boolean; at: string }
@@ -70,7 +57,7 @@ function payload(f: ApplicationForm) {
     company_staff_count: f.company_staff_count ? Number(f.company_staff_count) : null,
     weekdays: f.kind === 'donem_ici' ? f.weekdays : null,
     company_fax: blank(f.company_fax), company_sgk_no: blank(f.company_sgk_no), company_email: blank(f.company_email),
-    engineer_info: blank(f.engineer_info), supervisor_email: blank(f.supervisor_email),
+    engineer_info: blank(f.engineer_info), previous_internships: blank(f.previous_internships), supervisor_email: blank(f.supervisor_email),
     supervisor_phone: blank(f.supervisor_phone), tax_no: blank(f.tax_no), tax_office: blank(f.tax_office),
     bank_name: blank(f.bank_name), iban: blank(f.iban), wage: blank(f.wage),
   }
@@ -88,9 +75,8 @@ function missingBasics(f: ApplicationForm) {
   const missing = BASIS.filter(([k]) => !String(f[k] ?? '').trim()).map(([, label]) => label)
   if (f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) missing.push('geçerli e-posta')
   const count = Number(f.work_days)
-  if (!Number.isFinite(count) || count < 1 || count > 60 || count * 2 % 1 !== 0) missing.push('geçerli iş günü sayısı')
+  if (!Number.isFinite(count) || count < 1 || count > 20 || count * 2 % 1 !== 0) missing.push('geçerli iş günü sayısı')
   if (f.kind === 'donem_ici' && selectedWorkdays(f).size < 3) missing.push('haftada en az 3 çalışma günü')
-  if (invalidStartDay(f)) missing.push('geçerli başlangıç günü')
   return missing
 }
 
@@ -112,11 +98,10 @@ export default function ApplicationWizard() {
   const [endDate, setEndDate] = useState<string | null>(null)
   const [calendarError, setCalendarError] = useState('')
   const [earliestSummer, setEarliestSummer] = useState<string | null>(null)
+  const [academic, setAcademic] = useState<CalendarEntry[]>([])
+  useEffect(() => { api<CalendarEntry[]>('/api/calendar').then(setAcademic).catch(() => undefined) }, [])
   const [delivery, setDelivery] = useState<Delivery | null>(null)
-  const [headerNotes, setHeaderNotes] = useState<Record<string, string>>({})
-  const [previous, setPrevious] = useState('Yok')
   const autoNo = useRef(1)
-  const [limitFull, setLimitFull] = useState(false)
   const [saveState, setSaveState] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -164,10 +149,7 @@ export default function ApplicationWizard() {
 
   useEffect(() => {
     api<Application[]>('/api/applications').then((list) => {
-      setLimitFull(!canApply(list.filter((o) => o.id !== Number(id))))
-      const done = list.filter((o) => o.id !== Number(id) && COUNTED.includes(o.status))
       autoNo.current = Math.min(2, list.filter((o) => o.id !== Number(id) && !['taslak', 'duzeltme_istendi'].includes(o.status)).length + 1)
-      setPrevious(done.length ? done.map((o) => `${o.work_days} gün (${o.kind === 'yaz' ? 'yaz' : 'dönem içi'})`).join(', ') : 'Yok')
     })
   }, [id])
 
@@ -334,6 +316,8 @@ export default function ApplicationWizard() {
     setSendMsg('PDF indirildi')
   }
 
+  const [studentNote, setStudentNote] = useState('')
+
   async function submit() {
     if (busy || !delivery || !endDate || delivery.state === 'kapali') return
     setError('')
@@ -341,7 +325,7 @@ export default function ApplicationWizard() {
     try {
       const a = await flush()
       if (!a || dirty.current) throw new ApiError('Bilgiler kaydedilemedi. Kontrol edip tekrar dene.')
-      await api(`/api/applications/${a.id}/submit`, { method: 'POST' })
+      await api(`/api/applications/${a.id}/submit`, { method: 'POST', body: JSON.stringify({ note: studentNote.trim() || null }) })
       navigate(`/basvuru/${a.id}`)
     } catch (err) {
       setError((err as ApiError).message)
@@ -359,96 +343,93 @@ export default function ApplicationWizard() {
     )
   if (!form) return <p>Yükleniyor…</p>
 
-  // ---- PDF kutularına giriş alanları ----
+  // ---- yardımcılar ----
   const str = (v: unknown) => (v === null || v === undefined ? '' : String(v))
-  const input = (k: keyof ApplicationForm, props: Record<string, unknown> = {}) => (
-    <input className="pf-input" value={str(form[k])} onChange={(e) => set(k, e.target.value as never)} {...props} />
-  )
-  const ro = (text: string, hint = 'Otomatik doldurulur') => <span className="pf-ro" title={hint}>{text}</span>
-  const eh = (k: 'abroad' | 'saturday_included' | 'paid') => (
-    <select className="pf-input" value={form[k] ? 'E' : 'H'} onChange={(e) => set(k, e.target.value === 'E')}>
-      <option value="H">H</option>
-      <option value="E">E</option>
-    </select>
-  )
   /** Gün seçimi; Cumartesi işaretlenince "Cumartesi çalışılıyor" da Evet olur. */
   const toggleDay = (i: number) => {
     const cur = (form.weekdays ?? []).filter((x) => x !== 5 || form.saturday_included)
     if (i === 5 && !form.saturday_included) set('saturday_included', true)
     set('weekdays', cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i].sort())
   }
-  const day = (i: number) => (
-    <label className="pf-check">
-      <input type="checkbox" checked={(i !== 5 || form.saturday_included) && (form.weekdays?.includes(i) ?? false)} onChange={() => toggleDay(i)} />
-      <span>{(i !== 5 || form.saturday_included) && form.weekdays?.includes(i) ? 'X' : ''}</span>
-    </label>
+  // ---- belgenin kutularına doğrudan yazma ----
+  const input = (k: keyof ApplicationForm, props: Record<string, unknown> = {}) => (
+    <input className="pf-input" value={str(form[k])} onChange={(e) => set(k, e.target.value as never)} {...props} />
   )
+  const ro = (text: string, hint = 'Otomatik doldurulur') => <span className="pf-ro" title={hint}>{text}</span>
+  const eh = (k: 'abroad' | 'saturday_included' | 'paid') => (
+    <select className="pf-input pf-eh" value={form[k] ? 'E' : 'H'} onChange={(e) => set(k, e.target.value === 'E')}>
+      <option value="H">H</option>
+      <option value="E">E</option>
+    </select>
+  )
+  const day = (i: number) => {
+    const on = (i !== 5 || form.saturday_included) && (form.weekdays?.includes(i) ?? false)
+    return (
+      <label className="pf-check">
+        <input type="checkbox" checked={on} onChange={() => toggleDay(i)} />
+        <span>{on ? 'X' : ''}</span>
+      </label>
+    )
+  }
   const part = (iso: string | null, p: 'd' | 'm' | 'y') => {
     if (!iso) return ''
     const [y, m, dd] = iso.split('-')
     return p === 'd' ? dd : p === 'm' ? m : y.slice(2)
   }
-  const kindLabel = form.kind === 'yaz' ? 'yaz' : 'dönem içi'
-
   const render = (onEk2: boolean): FieldRenderer => (k) => {
-    const headerLabel = PREVIEW_HEADER[k]
-    if (headerLabel) return (
-      <input className="pf-input pf-preview-header" aria-label={`${headerLabel} (yalnızca önizleme)`}
-        value={headerNotes[k] || ''} maxLength={32}
-        onChange={(e) => setHeaderNotes((current) => ({...current, [k]: e.target.value}))} />
-    )
     switch (k) {
       case 'department_short': return ro('Bilgisayar')
       case 'department': return ro(form.department)
-      case 'tc': return input('tc_no', { inputMode: 'numeric', maxLength: 11, placeholder: 'T.C. kimlik no' })
-      case 'name': return input('full_name', { placeholder: 'Adı soyadı' })
-      case 'student_no': return input('student_no', { placeholder: 'Öğrenci no' })
-      case 'previous': return ro(previous, 'Daha önce onaylanan stajların, sistem doldurur')
-      case 'birth': return input('birth_date', { type: 'date', title: 'Doğum tarihi' })
+      case 'tc': return input('tc_no', { inputMode: 'numeric', maxLength: 11, 'aria-label': 'T.C. kimlik no' })
+      case 'name': return input('full_name', { 'aria-label': 'Adı soyadı' })
+      case 'student_no': return input('student_no', { 'aria-label': 'Öğrenci numarası' })
+      case 'previous': return input('previous_internships', { 'aria-label': 'Daha önce kabul edilen staj gün sayıları ve türleri' })
+      case 'birth': return input('birth_date', { type: 'date', 'aria-label': 'Doğum tarihi' })
       case 'contact':
         return (
           <span className="pf-pair">
-            {input('email', { type: 'email', placeholder: 'e-posta' })}
-            {input('phone', { placeholder: 'telefon', inputMode: 'tel' })}
+            {input('email', { type: 'email', 'aria-label': 'E-posta' })}
+            <span className="pf-slash">/</span>
+            {input('phone', { inputMode: 'tel', 'aria-label': 'Telefon' })}
           </span>
         )
-      case 'company_name': return input('company_name', { placeholder: 'İşyerinin adı' })
-      case 'company_field': return input('company_field', { placeholder: 'Faaliyet alanı' })
-      case 'company_phone': return input('company_contact_phone', { placeholder: 'Telefon' })
-      case 'company_fax': return input('company_fax', { placeholder: 'Faks' })
-      case 'company_email': return input('company_email', { type: 'email', placeholder: 'E-posta' })
-      case 'company_sgk': return input('company_sgk_no', { placeholder: 'SGK sicil no' })
-      case 'company_address': return input('company_address', { placeholder: 'İşyeri adresi' })
-      case 'staff': return input('company_staff_count', { type: 'number', min: 1, placeholder: 'Sayı' })
-      case 'engineers': return input('engineer_info', { placeholder: 'ör. 3 bilgisayar mühendisi' })
+      case 'company_name': return input('company_name', { 'aria-label': 'İşyeri adı' })
+      case 'company_field': return input('company_field', { 'aria-label': 'Faaliyet alanı' })
+      case 'company_phone': return input('company_contact_phone', { 'aria-label': 'İşyeri telefonu' })
+      case 'company_fax': return input('company_fax', { 'aria-label': 'Faks' })
+      case 'company_email': return input('company_email', { type: 'email', 'aria-label': 'İşyeri e-postası' })
+      case 'company_sgk': return input('company_sgk_no', { 'aria-label': 'SGK sicil no' })
+      case 'company_address': return input('company_address', { 'aria-label': 'İşyeri adresi' })
+      case 'staff': return input('company_staff_count', { type: 'number', min: 1, 'aria-label': 'Çalışan sayısı' })
+      case 'engineers': return input('engineer_info', { 'aria-label': 'Mühendis sayısı ve alanı' })
       case 'abroad': return eh('abroad')
       case 'saturday': return eh('saturday_included')
       case 'paid': return eh('paid')
-      case 'start': return onEk2 ? ro(d(form.start_date), 'EK-1 formundaki başlama tarihi') : input('start_date', { type: 'date', title: 'Başlama tarihi' })
-      case 'end': return ro(endDate ? d(endDate) : '', 'Gün sayısına, resmi tatillere ve akademik takvime göre hesaplanır')
+      case 'start': return onEk2 ? ro(d(form.start_date)) : input('start_date', { type: 'date', 'aria-label': 'Başlama tarihi' })
+      case 'end': return ro(endDate ? d(endDate) : '', 'Gün sayısına, resmî tatillere ve akademik takvime göre hesaplanır')
       case 'kind_days':
         return (
           <span className="pf-pair">
-            <span className="pf-ro" title={`Zorunlu staj (${kindLabel})`}>{form.kind === 'yaz' ? 'Yaz' : 'Dönem içi'} /</span>
-            <input className="pf-input pf-num" type="number" min={1} max={60} step={0.5} value={str(form.work_days)}
-              onChange={(e) => set('work_days', e.target.value as never)} title="İş günü sayısı" readOnly={form.kind === 'yaz'} />
+            <span className="pf-ro">{form.kind === 'yaz' ? 'Yaz' : 'Dönem içi'} /</span>
+            <input className="pf-input pf-num" type="number" min={1} max={20} step={0.5} value={str(form.work_days)} aria-label="İş günü sayısı"
+              onChange={(e) => set('work_days', e.target.value as never)} readOnly={form.kind === 'yaz'} />
             <span className="pf-ro">iş günü</span>
           </span>
         )
-      case 'days': return ro(`${form.work_days} iş günü`, 'EK-1 formundaki gün sayısı')
-      case 'sup_name': return input('supervisor_name', { placeholder: 'Adı soyadı' })
-      case 'sup_title': return input('supervisor_title', { placeholder: 'Görev unvanı' })
-      case 'sup_email': return input('supervisor_email', { type: 'email', placeholder: 'E-posta' })
-      case 'sup_phone': return input('supervisor_phone', { placeholder: 'Telefon' })
-      case 'tax_no': return input('tax_no', { placeholder: 'Vergi no' })
-      case 'tax_office': return input('tax_office', { placeholder: 'Vergi dairesi' })
-      case 'bank': return input('bank_name', { placeholder: 'Banka / şube' })
+      case 'days': return ro(`${str(form.work_days)} iş günü`)
+      case 'sup_name': return input('supervisor_name', { 'aria-label': 'Yetkili adı soyadı' })
+      case 'sup_title': return input('supervisor_title', { 'aria-label': 'Görev unvanı' })
+      case 'sup_email': return input('supervisor_email', { type: 'email', 'aria-label': 'Yetkili e-postası' })
+      case 'sup_phone': return input('supervisor_phone', { 'aria-label': 'Yetkili telefonu' })
+      case 'tax_no': return input('tax_no', { 'aria-label': 'Vergi no' })
+      case 'tax_office': return input('tax_office', { 'aria-label': 'Vergi dairesi' })
+      case 'bank': return input('bank_name', { 'aria-label': 'Banka / şube' })
       case 'iban_no_tr':
         return (
-          <input className="pf-input" placeholder="IBAN (TR'den sonrası)" value={str(form.iban).replace(/^TR/i, '')}
+          <input className="pf-input" aria-label="IBAN" value={str(form.iban).replace(/^TR/i, '')}
             onChange={(e) => set('iban', e.target.value ? `TR${e.target.value.replace(/^TR/i, '')}` : '')} />
         )
-      case 'wage': return input('wage', { inputMode: 'decimal', placeholder: 'Ücret' })
+      case 'wage': return input('wage', { inputMode: 'decimal', 'aria-label': 'Ücret' })
       case 'start_d': return ro(part(form.start_date, 'd'))
       case 'start_m': return ro(part(form.start_date, 'm'))
       case 'start_y': return ro(part(form.start_date, 'y'))
@@ -485,7 +466,6 @@ export default function ApplicationWizard() {
     ...emptyFields,
     form.paid && !ek2Info && 'firma vergi no, vergi dairesi, banka ve IBAN',
     scheduleMissing && 'dönem içi staj için haftada en az 3 çalışma günü',
-    invalidStart && 'başlangıç günü çalışma günlerinden biri olmalı',
     form.start_date && !endDate && !scheduleMissing && (calendarError || 'bitiş tarihi henüz hesaplanmadı'),
   ].filter(Boolean) as string[]
   const docsMissing = [
@@ -494,7 +474,6 @@ export default function ApplicationWizard() {
     donem && !trDoc && 'Transkript',
   ].filter(Boolean) as string[]
   const missing = [
-    limitFull && app?.status !== 'duzeltme_istendi' && 'İki staj hakkını doldurdun, yeni başvuru gönderilemez.',
     infoMissing.length > 0 && `Bilgiler: ${infoMissing.join(', ')}`,
     ...docsMissing.map((d) => `Belge: ${d}`),
   ].filter(Boolean) as string[]
@@ -521,15 +500,6 @@ export default function ApplicationWizard() {
     </div>
   )
 
-  const toolbar = (which: 'ek1' | 'ek2', blank: string, title: string) => (
-    <div className="pdf-toolbar">
-      {addButton(which, which === 'ek1' ? ek1Doc : ek2Doc, 'İmzalı formu ekle')}
-      <span className="spacer" />
-      <button type="button" className="secondary" onClick={() => shareForm(which, blank, title)}>Paylaş</button>
-      <button type="button" onClick={() => downloadForm(which, blank, title)}>PDF indir</button>
-    </div>
-  )
-
   // ---- 1. adım: başvuru bilgileri ----
   const field = (k: keyof ApplicationForm, label: string, props: Record<string, unknown> = {}) => (
     <label>
@@ -537,17 +507,9 @@ export default function ApplicationWizard() {
       <input value={str(form[k])} onChange={(e) => set(k, e.target.value as never)} {...props} />
     </label>
   )
-  const yesNo = (k: 'saturday_included' | 'paid' | 'abroad', label: string) => (
-    <label>
-      {label}
-      <select value={form[k] ? 'E' : 'H'} onChange={(e) => set(k, e.target.value === 'E')}>
-        <option value="H">Hayır</option>
-        <option value="E">Evet</option>
-      </select>
-    </label>
-  )
   const DAYS = WORK_WEEK
 
+  // ---- 2. adım: belgelerin bilgileri ayrı formda, yanında resmî biçimde önizleme ----
   const goto = (n: 1 | 2 | 3) => {
     if (n === 2 && step === 1) setPanel('ek1')
     setStep(n)
@@ -593,8 +555,17 @@ export default function ApplicationWizard() {
     ...(donem ? [{ label: 'Transkript', doc: trDoc, ok: !!trDoc, state: 'Eklenmedi' }] : []),
   ]
 
-  const stepDone = [infoMissing.length === 0, docsMissing.length === 0, false]
+  // 1. adım: Bilgi girişi alanları; 2. adım: belgelerin üzerindeki alanlar (işyeri, yetkili, EK-2, EK-3) ve yüklemeler.
+  // Ön izlemedeki "Eksik bilgi var" ile aynı kurala bakar, biri eksik derken öbürü tik koymaz.
+  const DOC_KEYS = new Set(['company_name', 'company_contact_phone', 'company_address', 'supervisor_name'])
+  const docInfoMissing = REQUIRED.filter(([k, l]) => DOC_KEYS.has(k) && emptyFields.includes(l)).length > 0 || (form.paid && !ek2Info)
+  const step1Missing = infoMissing.filter((m) => !emptyFields.includes(m) || !REQUIRED.some(([k, l]) => l === m && DOC_KEYS.has(k)))
+    .filter((m) => m !== 'firma vergi no, vergi dairesi, banka ve IBAN')
+  const stepDone = [step1Missing.length === 0, docsMissing.length === 0 && !docInfoMissing && ek3Done, false]
   const STEP_NAMES = ['Bilgi girişi', 'PDF ve belgeler', 'Ön izleme ve gönder']
+  // Hoca geri gönderdiyse hocanın sayfasındaki gibi: solda başvuru, sağda işlem geçmişi (son adımda üstünde hocaya not)
+  const revising = app?.status === 'duzeltme_istendi'
+  const cannotSend = busy || missing.length > 0 || !delivery || delivery.state === 'kapali'
 
   return (
     <div className="wizard">
@@ -611,7 +582,6 @@ export default function ApplicationWizard() {
               : `Normal teslim: ${d(delivery.normal_deadline)}. Bu sistemdeki son gönderim: ${d(delivery.final_deadline)}.`}
         </p>
       )}
-      {app?.commission_note && app.status === 'duzeltme_istendi' && <p><strong>Hocanın notu:</strong> {app.commission_note}</p>}
 
       <ol className="wiz-steps">
         {STEP_NAMES.map((n, i) => (
@@ -622,6 +592,8 @@ export default function ApplicationWizard() {
           </li>
         ))}
       </ol>
+      <div className={revising ? 'wiz-layout' : undefined}>
+      <div className="wiz-main">
       {step > 1 && basisMissing.length > 0 && (
         <p className="muted small" role="status">
           Bilgi girişinde eksikler var: {basisMissing.join(', ')}. Bu adıma göz atabilirsin, ama belge eklemek ve göndermek için önce{' '}
@@ -632,30 +604,16 @@ export default function ApplicationWizard() {
       {step === 1 && (
         <form className="card gform" noValidate onSubmit={(e) => { e.preventDefault(); goto(2) }}>
           <fieldset>
-            <legend>Staj</legend>
-            <div className="seg" role="group" aria-label="Staj türü">
-              <button type="button" className={!donem ? 'on' : ''} onClick={() => set('kind', 'yaz')}>Yaz / ara dönem stajı (EK-1)</button>
-              <button type="button" className={donem ? 'on' : ''} onClick={() => set('kind', 'donem_ici')}>Dönem içi staj (EK-1A)</button>
+            <legend>Staj türü</legend>
+            <div className="doc-options start-options">
+              <div className="seg" role="group" aria-label="Staj türü">
+                <button type="button" className={!donem ? 'on' : ''} onClick={() => set('kind', 'yaz')}>EK-1 Zorunlu yaz stajı</button>
+                <button type="button" className={donem ? 'on' : ''} onClick={() => set('kind', 'donem_ici')}>EK-1A Dönem içi staj</button>
+              </div>
             </div>
-            {donem && <p className="muted small">Bölüm sayfasındaki dönem içi başvuru penceresi ayın 10’u dahil. Haftada en az üç gün seç; ders veya sınavın olan günleri seçme.</p>}
-            <div className="cols">
-              {field('start_date', 'Başlama tarihi', { type: 'date', required: true })}
-              {field('work_days', 'Staj gün sayısı (iş günü)', { type: 'number', min: 1, max: 60, step: 0.5, required: true, readOnly: !donem })}
-              {!donem && Number(form.work_days) !== 20 && <button type="button" className="secondary" onClick={() => set('work_days', 20)}>20 iş gününe düzelt</button>}
-              {yesNo('saturday_included', 'Cumartesi günü çalışılıyor mu?')}
-              {yesNo('paid', 'Ücret alıyor musun?')}
-              <label>
-                Hesaplanan bitiş tarihi
-                <input value={endDate ? d(endDate) : ''} readOnly placeholder="Otomatik hesaplanır" className="readonly" />
-              </label>
-            </div>
-            {invalidStart && <p className="error">Başlangıç pazar günü veya çalışılmayan cumartesi olamaz.</p>}
-            {calendarError && <p className="error">{calendarError}</p>}
-            {!!pastSummerSuggestion && <p className="muted small">Takvimde yaz stajı için önerilen ilk pazartesi {d(earliestSummer)}. Daha erken bir tarih seçtiysen komisyonla kontrol et.</p>}
-            <p className="muted small">Pazar ve resmî tatiller sayılmaz. Cumartesiyi yalnızca işyeri çalışıyorsa seç; uygunluğunu komisyon kontrol eder.</p>
             {donem && (
               <div className="weekdays">
-                <span className="weekdays-label">Çalışılacak günler (en az 3)</span>
+                <span className="weekdays-label">Çalışılacak günler (en az 3; ders veya sınavın olan günleri seçme)</span>
                 {DAYS.map((g, i) => (
                   <label key={g} className="inline">
                     <input type="checkbox" checked={selectedDays.has(i)} onChange={() => toggleDay(i)} /> {g}
@@ -663,19 +621,52 @@ export default function ApplicationWizard() {
                 ))}
               </div>
             )}
+            {donem && <p className="muted small">Bölüm sayfasındaki dönem içi başvuru penceresi ayın 10’u dahil.</p>}
           </fieldset>
+          {/* Bölümün Google Form'undaki sorular, aynı sırayla; işyeri vb. bilgiler belgelerin üzerine yazılır */}
           <fieldset>
-            <legend>Öğrencinin</legend>
+            <legend>Başvuru bilgileri</legend>
             <div className="cols">
-              {field('full_name', 'Adı soyadı', { required: true })}
-              {field('student_no', 'Öğrenci numarası', { required: true })}
-              {field('email', 'E-posta', { type: 'email', required: true })}
-              {field('phone', 'Cep telefonu', { required: true, placeholder: '05xx xxx xx xx' })}
+              {field('full_name', 'Ad Soyad', { required: true })}
+              <DatePicker label="Doğum Tarihi" required value={form.birth_date || ''} onChange={(v) => set('birth_date', v)}
+                years={[new Date().getFullYear() - 60, new Date().getFullYear() - 15]} />
+              {field('tc_no', 'T.C. / Yabancı Uyruk Kimlik No', { required: true, inputMode: 'numeric', maxLength: 11 })}
+              {field('student_no', 'Öğrenci No')}
+              {field('phone', 'Öğrenci Cep Telefonu Numarası', { required: true, placeholder: '05xx xxx xx xx' })}
+              {field('email', 'Öğrenci E-posta Adresi', { type: 'email', required: true })}
+              <label>
+                Cumartesi Günü Dahil mi?<span className="req"> *</span>
+                <select value={form.saturday_included ? 'E' : 'H'} onChange={(e) => set('saturday_included', e.target.value === 'E')}>
+                  <option value="E">Evet</option>
+                  <option value="H">Hayır</option>
+                </select>
+              </label>
+              <label>
+                Stajda ücret alacak mısın?<span className="req"> *</span>
+                <select value={form.paid ? 'E' : 'H'} onChange={(e) => set('paid', e.target.value === 'E')}>
+                  <option value="H">Hayır</option>
+                  <option value="E">Evet (EK-2 gerekir)</option>
+                </select>
+              </label>
             </div>
           </fieldset>
           <fieldset>
-            <legend>Staj yeri</legend>
-            {field('company_name', 'İşyeri adı', { required: true })}
+            <legend>Staj tarihleri</legend>
+            <div className="cols">
+              <DatePicker label="Staj Başlangıç Tarihi" required value={form.start_date || ''} onChange={(v) => set('start_date', v)}
+                calendar={academic} workdays={{ saturday: form.saturday_included }} rangeEnd={endDate}
+                suggested={!donem ? earliestSummer : null} suggestedLabel="Önerilen ilk pazartesi" />
+              <label>
+                Staj Bitiş Tarihi<span className="req"> *</span>
+                <input value={endDate ? d(endDate) : ''} readOnly placeholder="Otomatik hesaplanır" className="readonly" />
+              </label>
+              {field('work_days', 'Staj Gün Sayısı', { type: 'number', min: 1, max: 20, step: 0.5, required: true, readOnly: !donem })}
+            </div>
+            <p className="muted small">Staj tarihlerini hesaplarken resmî tatiller dikkate alınır; bir staj 20 günden fazla olamaz. Bitiş tarihi buna göre otomatik hesaplanır.</p>
+            <p className="muted small">Hâlâ almadığın dersler varsa sınav dönemlerinde (bütünleme dahil) staj yapamazsın.</p>
+            {invalidStart && <p className="muted small">Seçtiğin gün hafta sonu; staj ilk iş gününden itibaren sayılır. Özel bir durum yoksa pazartesi başlatman önerilir.</p>}
+            {calendarError && <p className="error">{calendarError}</p>}
+            {!!pastSummerSuggestion && <p className="muted small">Takvimde yaz stajı için önerilen ilk pazartesi {d(earliestSummer)}. Daha erken bir tarih seçtiysen komisyonla kontrol et.</p>}
           </fieldset>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="wiz-nav">
@@ -698,38 +689,39 @@ export default function ApplicationWizard() {
             ))}
           </div>
 
-          {panel === 'ek1' && (
+          {(panel === 'ek1' || (panel === 'ek2' && form.paid)) && (
             <section>
-              <p className="muted small">Formu doldurup indir. Öğrenci imzasını, işyeri imzasını ve kaşesini tamamladıktan sonra okunaklı PDF’yi yükle. Komisyon imzası incelemeden sonra gelir.</p>
-              {toolbar('ek1', donem ? 'ek1a' : 'ek1', `${formName} Zorunlu Staj Kabul Formu`)}
+              <div className="template-row">
+                <span className="muted small">Kutulara doğrudan yazabilirsin, yazdıkların kaydedilir. İndirip imzalat, kaşelet ve okunaklı PDF’yi yükle.</span>
+                <div className="defter-actions">
+                  {addButton(panel as 'ek1' | 'ek2', panel === 'ek1' ? ek1Doc : ek2Doc, 'İmzalı formu ekle')}
+                  <button type="button" className="secondary" onClick={() => panel === 'ek1'
+                    ? shareForm('ek1', donem ? 'ek1a' : 'ek1', `${formName} Zorunlu Staj Kabul Formu`)
+                    : shareForm('ek2', 'ek2', 'EK-2 İşsizlik Fonu Katkısı Bilgi Formu')}>Paylaş</button>
+                </div>
+              </div>
               {sendMsg && <p className="small">{sendMsg}</p>}
-              <PdfFormEditor kind={donem ? 'ek1a' : 'ek1'} render={render(false)} />
-            </section>
-          )}
-
-          {panel === 'ek2' && form.paid && (
-            <section>
-              <p className="muted small">Öğrenci ve işyeri alanlarını tamamla; imzalanmış formu PDF olarak yükle. Özel bir durum varsa göndermeden önce komisyona danış.</p>
-              {toolbar('ek2', 'ek2', 'EK-2 İşsizlik Fonu Katkısı Bilgi Formu')}
-              {sendMsg && <p className="small">{sendMsg}</p>}
-              <PdfFormEditor kind="ek2" render={render(true)} />
+              {panel === 'ek1'
+                ? <PdfFormViewer kind={donem ? 'ek1a' : 'ek1'} render={render(false)} title={`${formName} Staj Kabul Formu`}
+                    onDownload={() => void downloadForm('ek1', donem ? 'ek1a' : 'ek1', `${formName} Zorunlu Staj Kabul Formu`)} />
+                : <PdfFormViewer kind="ek2" render={render(true)} title="EK-2 İşsizlik Fonu Bilgi Formu"
+                    onDownload={() => void downloadForm('ek2', 'ek2', 'EK-2 İşsizlik Fonu Katkısı Bilgi Formu')} />}
             </section>
           )}
 
           {panel === 'ek3' && (
             <section>
-              <div className="pdf-toolbar flat">
-                <span className="spacer" />
-                <a href={OFFICIAL.excel} target="_blank" rel="noreferrer">Resmî boş şablon</a>
-                <button type="button" onClick={() => downloadForm('ek3')}>Doldurulmuş Excel’i indir</button>
+              <div className="template-row">
+                <span className="muted small">Staj bürosu listesindeki satırın. Resmî Google Form için Excel olarak indir.</span>
+                <button type="button" className="secondary" onClick={() => downloadForm('ek3')}>Excel olarak indir</button>
               </div>
-              <p className="muted small">Bu satırdan Excel hazırlanır. Resmî Google Form için PDF’ye çevirmeden Excel olarak indir.</p>
-              <Ek3Row form={form} endDate={endDate} set={set} />
+              <Ek3Edit form={form} endDate={endDate} set={set} />
             </section>
           )}
 
           {panel === 'transkript' && donem && (
             <section>
+              <p className="muted small">OBS'den alınan e-imzalı veya ıslak imzalı transkript. Dönem içi stajda devam zorunluluğun olmadığını göstermek için gerekir.</p>
               <div className="pdf-toolbar flat">{addButton('transkript', trDoc, 'Transkripti ekle')}</div>
             </section>
           )}
@@ -737,7 +729,7 @@ export default function ApplicationWizard() {
           {error && <p className="error">{error}</p>}
           <div className="wiz-nav">
             <button type="button" className="secondary" onClick={() => goto(1)}>Geri</button>
-            <button type="button" onClick={() => goto(3)}>Ön izlemeye geç</button>
+            <button type="button" onClick={() => goto(3)}>Önizlemeye geç</button>
           </div>
         </>
       )}
@@ -789,65 +781,79 @@ export default function ApplicationWizard() {
           {error && <p className="error">{error}</p>}
           <div className="wiz-nav">
             <button type="button" className="secondary" onClick={() => goto(2)}>Geri</button>
-            <button onClick={submit} disabled={busy || missing.length > 0 || !delivery || delivery.state === 'kapali'}>
-              {app?.status === 'duzeltme_istendi' ? 'Düzeltilmiş başvuruyu gönder' : 'Komisyon incelemesine gönder'}
-            </button>
+            {!revising && (
+              <button onClick={submit} disabled={cannotSend}>Komisyon incelemesine gönder</button>
+            )}
           </div>
         </>
       )}
+      </div>
+      {revising && app && (
+        <aside className="review-sidebar">
+          {step === 3 && (
+            <div className="card wiz-reply">
+              <h2>Hocaya not</h2>
+              <textarea value={studentNote} onChange={(e) => setStudentNote(e.target.value)} rows={4}
+                placeholder="Neleri düzelttiğini kısaca yazabilirsin (isteğe bağlı)" />
+              <p className="muted small">Mesaj hocaya hem uygulamadan hem e-postayla gidecek.</p>
+              <button onClick={submit} disabled={cannotSend}>{busy ? 'Gönderiliyor…' : 'Tekrar gönder'}</button>
+              {missing.length > 0 && <p className="muted small">Göndermek için soldaki eksikleri tamamla.</p>}
+            </div>
+          )}
+          <div className="card review-history">
+            <h2>İşlem geçmişi</h2>
+            <History app={app} student />
+          </div>
+        </aside>
+      )}
+      </div>
     </div>
   )
 }
 
-/** EK-3 Excel listesindeki öğrencinin satırı: sütunlar staj bürosunun şablonuyla aynı. */
-function Ek3Row({ form, endDate, set }: {
+/** EK-3: staj bürosu listesindeki tek satır; sütunlar Excel şablonuyla aynı, hücrelere yazılabilir. */
+function Ek3Edit({ form, endDate, set }: {
   form: ApplicationForm
   endDate: string | null
   set: <K extends keyof ApplicationForm>(k: K, v: ApplicationForm[K]) => void
 }) {
   const v = (x: unknown) => (x === null || x === undefined ? '' : String(x))
-  const cell = (k: keyof ApplicationForm, props: Record<string, unknown> = {}) => (
-    <input value={v(form[k])} onChange={(e) => set(k, e.target.value as never)} {...props} />
+  const cell = (k: keyof ApplicationForm, label: string, props: Record<string, unknown> = {}) => (
+    <input value={v(form[k])} aria-label={label} onChange={(e) => set(k, e.target.value as never)} {...props} />
   )
-  const paidOnly = (k: keyof ApplicationForm) => (form.paid ? cell(k) : <span className="muted">Ücretsiz</span>)
+  const paidOnly = (k: keyof ApplicationForm, label: string) => (form.paid ? cell(k, label) : <span className="muted">Ücretsiz</span>)
   const cols: [string, ReactNode][] = [
-    ['Sıra No', '1'],
-    ['Adı Soyadı', cell('full_name')],
-    ['T.C. Kimlik No', cell('tc_no', { maxLength: 11 })],
+    ['Adı Soyadı', cell('full_name', 'Adı soyadı')],
+    ['T.C. Kimlik No', cell('tc_no', 'T.C. kimlik no', { maxLength: 11, inputMode: 'numeric' })],
     ['Bölümü', form.department],
-    ['Öğrenci Numarası', cell('student_no')],
-    ['Öğrenci Cep Tel No.', cell('phone')],
-    ['Doğum Tarihi', cell('birth_date', { type: 'date' })],
+    ['Öğrenci Numarası', cell('student_no', 'Öğrenci numarası')],
+    ['Öğrenci Cep Tel No.', cell('phone', 'Cep telefonu')],
+    ['Doğum Tarihi', cell('birth_date', 'Doğum tarihi', { type: 'date' })],
     ['Cumartesi Günü Dahil - Değil', (
       <select aria-label="Cumartesi dahil" value={form.saturday_included ? 'E' : 'H'} onChange={(e) => set('saturday_included', e.target.value === 'E')}>
         <option value="H">Değil</option>
         <option value="E">Dahil</option>
       </select>
     )],
-    ['Staj Başlangıç Tarihi', cell('start_date', { type: 'date' })],
+    ['Staj Başlangıç Tarihi', cell('start_date', 'Başlangıç tarihi', { type: 'date' })],
     ['Staj Bitiş Tarihi', endDate ? fmtDate(endDate) : '—'],
-    ['Staj Gün Sayısı', cell('work_days', { type: 'number', min: 1, max: 60, step: 0.5, readOnly: form.kind === 'yaz' })],
-    ['e-posta adresi', cell('email', { type: 'email' })],
+    ['Staj Gün Sayısı', cell('work_days', 'Gün sayısı', { type: 'number', min: 1, max: 20, step: 0.5, readOnly: form.kind === 'yaz' })],
+    ['e-posta adresi', cell('email', 'E-posta', { type: 'email' })],
     ['Stajın Adı', `${form.kind === 'yaz' ? 'Zorunlu Yaz Stajı' : 'Dönem İçi Zorunlu Staj'} (${form.internship_no}. staj)`],
-    ['Staj Yaptığı İşletme Adı', cell('company_name')],
-    ['İşletme Adresi', cell('company_address')],
-    ['İşletmede Çalışan Personel Sayısı', cell('company_staff_count', { type: 'number', min: 1 })],
-    ['İşletmedeki İlgili Kişi Tel', cell('company_contact_phone')],
-    ['İşletme Vergi Numarası', paidOnly('tax_no')],
-    ['İşletme Vergi Dairesi', paidOnly('tax_office')],
-    ['Banka Adı', paidOnly('bank_name')],
-    ['İBAN Numarası', paidOnly('iban')],
+    ['Staj Yaptığı İşletme Adı', cell('company_name', 'İşletme adı')],
+    ['İşletme Adresi', cell('company_address', 'İşletme adresi')],
+    ['İşletmede Çalışan Personel Sayısı', cell('company_staff_count', 'Personel sayısı', { type: 'number', min: 1 })],
+    ['İşletmedeki İlgili Kişi Tel', cell('company_contact_phone', 'İlgili kişi telefonu')],
+    ['İşletme Vergi Numarası', paidOnly('tax_no', 'Vergi numarası')],
+    ['İşletme Vergi Dairesi', paidOnly('tax_office', 'Vergi dairesi')],
+    ['Banka Adı', paidOnly('bank_name', 'Banka adı')],
+    ['İBAN Numarası', paidOnly('iban', 'IBAN')],
   ]
   return (
-    <div className="sheet-wrap">
-      <table className="sheet">
-        <thead>
-          <tr><th className="rowhead" />{cols.map(([h], i) => <th key={h}>{String.fromCharCode(65 + i)}</th>)}</tr>
-        </thead>
-        <tbody>
-          <tr><th className="rowhead">1</th>{cols.map(([h]) => <td key={h} className="sheet-head">{h}</td>)}</tr>
-          <tr><th className="rowhead">2</th>{cols.map(([h, c]) => <td key={h}>{c}</td>)}</tr>
-        </tbody>
+    <div className="ek3-scroll" tabIndex={0} role="region" aria-label="EK-3 satırı">
+      <table className="ek3-table ek3-edit">
+        <thead><tr>{cols.map(([h]) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody><tr>{cols.map(([h, c]) => <td key={h}>{c}</td>)}</tr></tbody>
       </table>
     </div>
   )
