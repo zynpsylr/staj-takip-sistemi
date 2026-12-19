@@ -1,0 +1,37 @@
+/* Commission application list only. */
+.application-list .report-filters .commission-status-filter {
+  appearance: none;
+  padding-inline-end: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23536378' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px 16px;
+  text-overflow: ellipsis;
+}
+.commission-pagination {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 12px;
+}
+.commission-pagination button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.commission-pagination button svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+@media (forced-colors: active) {
+  .application-list .report-filters .commission-status-filter {
+    appearance: auto;
+    background-image: none;
+  }
+}

@@ -1,6 +1,7 @@
 import os
 import re
 import tempfile
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -25,7 +26,9 @@ OUTBOX = _tmp / "outbox"
 
 
 @pytest.fixture()
-def client():
+def client(monkeypatch):
+    from app.services import submission_policy
+    monkeypatch.setattr(submission_policy, "today", lambda: date(2026, 7, 1))
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     with SessionLocal() as db:

@@ -157,12 +157,25 @@ def boxes(kind: str) -> tuple[tuple[str, tuple[float, ...]], ...]:
     return tuple((k, tuple(round(v, 1) for v in r)) for k, r in rows)
 
 
+# Only the web editing preview uses these boxes; official PDF rendering is untouched.
+_EK1_PREVIEW_HEADER = [
+    ("preview_document_no", 471.5, 16, 552, 28),
+    ("preview_publication_date", 471.5, 31, 552, 42),
+    ("preview_revision_date", 471.5, 42.5, 552, 53),
+    ("preview_revision_no", 471.5, 55, 552, 66),
+    ("preview_page_no", 471.5, 74, 552, 85.5),
+]
+
+
 LAYOUT_KINDS = ("ek1", "ek1a", "ek2")
 
 
 def layout(kind: str) -> dict:
+    rows = list(boxes(kind))
+    if kind == "ek1":
+        rows.extend(_from_top(_EK1_PREVIEW_HEADER))
     return {"width": 595.3, "height": PAGE_H,
-            "fields": [{"key": k, "rect": list(r)} for k, r in boxes(kind)]}
+            "fields": [{"key": k, "rect": list(r)} for k, r in rows]}
 
 
 def _fill(kind: str, vals: dict[str, str]) -> bytes:

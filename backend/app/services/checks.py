@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from email_validator import EmailNotValidError, validate_email
 
 from . import calendar as cal
+from . import submission_policy
 
 OK, WARN, UNKNOWN = "ok", "uyari", "bilinmiyor"
 
@@ -79,8 +80,11 @@ def application_window(kind: str, applied_on: date, start: date) -> list[str]:
     elif applied_on.day > 10:
         problems.append("Dönem içi staj başvuruları her ayın 10'una kadar yapılır.")
     lead = (start - applied_on).days
-    if lead < 15:
-        problems.append(f"Evrak başlangıçtan en az 15 gün önce verilmeli (kalan: {lead} gün).")
+    timing = submission_policy.delivery_timing(start, applied_on)
+    if timing.state == "kapali":
+        problems.append("Normal teslim süresi en az 15 takvim günü; son sınır 10 takvim günü.")
+    elif timing.state == "esnek":
+        problems.append(f"Geç teslim izni: başlangıca {lead} takvim günü kaldı (normal süre en az 15 gün).")
     elif lead > 30:
         problems.append(f"Evrak başlangıçtan en fazla 30 gün önce verilmeli (kalan: {lead} gün).")
     return problems
@@ -115,7 +119,10 @@ def run_rule_checks(app, periods: list[cal.Period], applied_on: date, has_ek2: b
 
     days_ok = app.work_days >= required_days and previous_days + app.work_days <= total_days
     msg = ""
-    if app.work_days < required_days:
+    if app.kind.value == "yaz" and app.work_days != submission_policy.SUMMER_WORK_DAYS:
+        days_ok = False
+        msg = "Yaz stajı tam 20 iş günü olmalı."
+    elif app.work_days < required_days:
         msg = f"Bir staj en az {required_days} iş günü olmalı."
     elif previous_days + app.work_days > total_days:
         msg = f"Önceki stajlarla toplam {previous_days + app.work_days:g} gün; gereken {total_days}."
@@ -133,9 +140,6 @@ def run_rule_checks(app, periods: list[cal.Period], applied_on: date, has_ek2: b
                              "" if ok12 else "Haftada en az 3 gün seçilmeli; zorunlu dersi olan günler hocaca kontrol edilir."))
     else:
         r.append(CheckResult(12, "Dönem içi staj kuralları", OK, "Yaz stajı, uygulanmaz."))
-
-    window = application_window(app.kind.value, applied_on, app.start_date)
-    r.append(CheckResult(13, "Başvuru zamanı uygun", WARN if window else OK, " ".join(window)))
 
     ek3_missing = [name for name, v in [("doğum tarihi", app.birth_date), ("telefon", app.phone),
                                          ("e-posta", app.email), ("işletme adresi", app.company_address),

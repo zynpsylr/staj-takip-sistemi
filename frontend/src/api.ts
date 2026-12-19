@@ -94,10 +94,24 @@ export interface Application extends ApplicationForm {
   end_date: string
   created_at: string
   submitted_at: string | null
+  sicil_received_at: string | null
   commission_note: string | null
   checks: Check[] | null
   documents: Doc[]
   events: { from_status: Status | null; to_status: Status; note: string | null; created_at: string }[]
+}
+
+export interface CompletedInternship {
+  id: number
+  full_name: string
+  student_no: string
+  internship_no: number
+  company_name: string
+  start_date: string
+  end_date: string
+  work_days: number
+  status: 'staj_onaylandi' | 'aktarildi'
+  sicil_received_at: string
 }
 
 export interface Notification {
@@ -121,6 +135,15 @@ export interface Dispatch {
   created_at: string
   recipient: string
   application_ids: number[]
+}
+
+export interface DispatchMail {
+  recipient: string
+  created_at: string
+  subject: string | null
+  body: string | null
+  attachment: string
+  students: string[]
 }
 
 const TOKEN_KEY = 'staj-token'
@@ -163,5 +186,11 @@ export async function download(path: string, filename: string) {
   URL.revokeObjectURL(url)
 }
 
-export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('tr-TR')
-export const fmtDateTime = (iso: string) => new Date(iso).toLocaleString('tr-TR')
+export const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('tr-TR') : '—')
+export const fmtDateTime = (iso: string) => new Date(iso).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })
+
+/** Öğrenci yeni staj başvurusu gönderebilir mi: en çok 2 staj ve toplam 40 iş günü (taslaklar sayılmaz). */
+export const canApply = (apps: Application[]) => {
+  const sent = apps.filter((a) => a.status !== 'taslak')
+  return sent.length < 2 && sent.reduce((sum, a) => sum + Number(a.work_days), 0) < 40
+}

@@ -2,7 +2,9 @@
 
 import smtplib
 import uuid
+from email import policy
 from email.message import EmailMessage
+from email.parser import BytesParser
 from pathlib import Path
 
 from ..config import get_settings
@@ -26,7 +28,7 @@ def send_mail(to: str, subject: str, body: str, attachments: list[Attachment] | 
         maintype, subtype = mime.split("/", 1)
         msg.add_attachment(data, maintype=maintype, subtype=subtype, filename=name)
     if s.smtp_host:
-        with smtplib.SMTP(s.smtp_host, s.smtp_port) as smtp:
+        with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=20) as smtp:
             smtp.starttls()
             if s.smtp_user:
                 smtp.login(s.smtp_user, s.smtp_password)
@@ -36,3 +38,16 @@ def send_mail(to: str, subject: str, body: str, attachments: list[Attachment] | 
     out = s.outbox_dir / f"{uuid.uuid4().hex}.eml"
     out.write_bytes(bytes(msg))
     return out
+
+
+def find_outbox_mail(attachment: str) -> tuple[str, str] | None:
+    """Outbox'taki e-postayı ek dosyasının adıyla bulur: (konu, metin)."""
+    for path in get_settings().outbox_dir.glob("*.eml"):
+        try:
+            msg = BytesParser(policy=policy.default).parsebytes(path.read_bytes())
+        except OSError:
+            continue
+        if any(a.get_filename() == attachment for a in msg.iter_attachments()):
+            text = msg.get_body(("plain",))
+            return str(msg["Subject"]), text.get_content() if text else ""
+    return None

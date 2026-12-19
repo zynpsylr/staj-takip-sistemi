@@ -1,0 +1,23 @@
+
+.application-detail.grid { grid-template-columns: minmax(0, 2fr) minmax(255px, 1fr); gap: 16px; align-items: start; }
+.review-overview { grid-column: 1 / -1; }
+.review-title { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; }
+.review-title h1 { margin: 0 0 3px; overflow-wrap: anywhere; }
+.review-title p { margin: 0; overflow-wrap: anywhere; }
+.review-status { display: grid; justify-items: end; align-content: start; gap: 4px; }
+.review-overview .journey { margin-block: 16px 6px; }
+.review-main, .review-sidebar { min-width: 0; }
+.application-detail .card { padding: 15px 16px; }
+.application-detail .card h2 { margin: 0 0 9px; font-size: 1.05rem; }
+.review-main .ai-notice { margin-top: 0; }
+.review-documents h2 { display: flex; justify-content: space-between; align-items: center; }
+.review-doc-count { border-radius: 999px; background: var(--bg); padding: 2px 8px; font-size: .78rem; }
+.review-history .history { margin-bottom: 0; }
+@media (max-width: 800px) {
+  .application-detail.grid { grid-template-columns: minmax(0,1fr); }
+  .review-status { justify-items: start; }
+}
+
+@media (max-width: 420px) {
+  .review-title h1 { font-size: 1.28rem; }
+}

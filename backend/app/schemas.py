@@ -1,8 +1,12 @@
-from datetime import date, datetime
+from typing import Annotated, Literal
+from datetime import date, datetime, timezone
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 
 from .models import CalendarKind, DocKind, InternshipKind, Role, Status
+
+# SQLite saat dilimini saklamaz: dilimsiz dönen saatler UTC'dir ve öyle işaretlenir.
+UtcDatetime = Annotated[datetime, AfterValidator(lambda v: v if v.tzinfo else v.replace(tzinfo=timezone.utc))]
 
 
 class RegisterIn(BaseModel):
@@ -33,11 +37,11 @@ class ApplicationIn(BaseModel):
     department: str = "Bilgisayar Mühendisliği"
     student_no: str = ""
     phone: str = ""
-    birth_date: date
-    email: EmailStr
+    birth_date: date | None = None
+    email: EmailStr | Literal[""] = ""
     internship_no: int = Field(1, ge=1, le=2)
     kind: InternshipKind
-    start_date: date
+    start_date: date | None = None
     work_days: float = Field(gt=0, le=60)
     saturday_included: bool = False
     weekdays: list[int] | None = None
@@ -68,7 +72,7 @@ class DocumentOut(BaseModel):
     id: int
     kind: DocKind
     original_name: str
-    uploaded_at: datetime
+    uploaded_at: UtcDatetime
     active: bool
 
 
@@ -77,7 +81,7 @@ class EventOut(BaseModel):
     from_status: Status | None
     to_status: Status
     note: str | None
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class ApplicationOut(ApplicationIn):
@@ -85,17 +89,36 @@ class ApplicationOut(ApplicationIn):
     id: int
     status: Status
     status_label: str = ""
-    end_date: date
-    created_at: datetime
-    submitted_at: datetime | None = None
+    end_date: date | None
+    created_at: UtcDatetime
+    submitted_at: UtcDatetime | None = None
+    sicil_received_at: UtcDatetime | None = None
     commission_note: str | None
     checks: list[dict] | None
     documents: list[DocumentOut] = []
     events: list[EventOut] = []
 
 
+class CompletedInternshipOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    full_name: str
+    student_no: str
+    internship_no: int
+    company_name: str
+    start_date: date
+    end_date: date
+    work_days: float
+    status: Status
+    sicil_received_at: UtcDatetime
+
+
 class ReviewIn(BaseModel):
     note: str | None = None
+
+
+class RevisionIn(ReviewIn):
+    document_ids: list[int] = []  # öğrencinin düzeltmesi istenen belgeler
 
 
 class TransferIn(BaseModel):
@@ -106,6 +129,7 @@ class DefterSummaryOut(BaseModel):
     pages: int
     summary: str
     source: str  # "yz" ya da "basit"
+    can_refresh: bool = False  # YZ bağlıysa yeniden özetlenebilir
 
 
 class DispatchIn(BaseModel):
@@ -113,12 +137,26 @@ class DispatchIn(BaseModel):
     recipient: EmailStr | None = None
 
 
+class DispatchConfigOut(BaseModel):
+    recipient: EmailStr
+    mode: Literal["smtp", "outbox"]
+
+
 class DispatchOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
-    created_at: datetime
+    created_at: UtcDatetime
     recipient: str
     application_ids: list[int]
+
+
+class DispatchMailOut(BaseModel):
+    recipient: str
+    created_at: UtcDatetime
+    subject: str | None
+    body: str | None
+    attachment: str
+    students: list[str]
 
 
 class CalendarIn(BaseModel):
@@ -133,9 +171,17 @@ class CalendarOut(CalendarIn):
     id: int
 
 
+class DeliveryTimingOut(BaseModel):
+    days_left: int
+    state: Literal["normal", "esnek", "kapali"]
+    normal_deadline: date
+    final_deadline: date
+
+
 class EndDateOut(BaseModel):
     end_date: date
     earliest_summer_start: date | None = None
+    delivery: DeliveryTimingOut
 
 
 class NotificationOut(BaseModel):
@@ -144,4 +190,4 @@ class NotificationOut(BaseModel):
     message: str
     application_id: int | None
     read: bool
-    created_at: datetime
+    created_at: UtcDatetime

@@ -88,14 +88,14 @@ class Application(Base):
     department: Mapped[str] = mapped_column(String(100), default="Bilgisayar Mühendisliği")
     student_no: Mapped[str] = mapped_column(String(30))
     phone: Mapped[str] = mapped_column(String(20))
-    birth_date: Mapped[date] = mapped_column(Date)
+    birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)  # taslakta boş olabilir
     email: Mapped[str] = mapped_column(String(255))
 
     # Staj bilgileri
     internship_no: Mapped[int] = mapped_column(Integer, default=1)  # 1. veya 2. staj (ya da tek seferde 40 gün)
     kind: Mapped[InternshipKind] = mapped_column(Enum(InternshipKind, native_enum=False))
-    start_date: Mapped[date] = mapped_column(Date)
-    end_date: Mapped[date] = mapped_column(Date)
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)  # taslakta boş olabilir
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     work_days: Mapped[float] = mapped_column(Float)
     saturday_included: Mapped[bool] = mapped_column(Boolean, default=False)
     # Dönem içi stajda çalışılan hafta günleri (0=Pzt ... 5=Cmt)
@@ -125,6 +125,7 @@ class Application(Base):
     iban: Mapped[str | None] = mapped_column(String(34), nullable=True)
     wage: Mapped[str | None] = mapped_column(String(30), nullable=True)  # stajyere ödenecek ücret (TL)
 
+    sicil_received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     commission_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     checks: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     dispatch_id: Mapped[int | None] = mapped_column(ForeignKey("dispatches.id"), nullable=True)
@@ -147,6 +148,10 @@ class Document(Base):
     content_type: Mapped[str] = mapped_column(String(100))
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Staj defterinin özeti; belgeye bağlı olduğu için yeni defter yüklenince yeniden üretilir.
+    summary: Mapped[str | None] = mapped_column(Text)
+    summary_source: Mapped[str | None] = mapped_column(String(10))
+    summary_pages: Mapped[int | None] = mapped_column(Integer)
     active: Mapped[bool] = mapped_column(Boolean, default=True)  # yeniden yüklenince eskisi pasif olur
 
     application: Mapped[Application] = relationship(back_populates="documents")
@@ -179,6 +184,9 @@ class Dispatch(Base):
     recipient: Mapped[str] = mapped_column(String(255))
     excel_path: Mapped[str] = mapped_column(String(500))
     application_ids: Mapped[list[int]] = mapped_column(JSON)
+    # Büroya giden e-posta (eski gönderimlerde boş)
+    subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    body: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class CalendarEntry(Base):

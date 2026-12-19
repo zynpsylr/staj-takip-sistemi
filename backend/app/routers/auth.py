@@ -1,7 +1,9 @@
 import secrets
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -57,6 +59,29 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
         raise HTTPException(401, "E-posta veya şifre hatalı")
     if not user.email_verified:
         raise HTTPException(403, "Önce e-posta adresinizi doğrulayın")
+    return TokenOut(access_token=create_token(user))
+
+
+class DevLoginIn(BaseModel):
+    role: Literal["student", "commission"]
+
+
+DEV_LOGIN_EMAILS = {
+    "student": ["ogrenci@ogr.balikesir.edu.tr", "test@ogr.balikesir.edu.tr"],
+    "commission": ["hoca@balikesir.edu.tr"],
+}
+
+
+@router.post("/dev-login", response_model=TokenOut)
+def dev_login(body: DevLoginIn, db: Session = Depends(get_db)):
+    """Geliştirme için şifresiz giriş. DEMO_MODE kapalıyken (gerçek kullanım) yoktur: 404 döner."""
+    if not get_settings().demo_mode:
+        raise HTTPException(404, "Not Found")
+    users = select(User).where(User.role == Role(body.role), User.email_verified.is_(True))
+    preferred = (db.scalar(users.where(User.email == email)) for email in DEV_LOGIN_EMAILS[body.role])
+    user = next(filter(None, preferred), None) or db.scalar(users.order_by(User.id).limit(1))
+    if user is None:
+        raise HTTPException(409, "Bu rolde doğrulanmış hesap yok")
     return TokenOut(access_token=create_token(user))
 
 

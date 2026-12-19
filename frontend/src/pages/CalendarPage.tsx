@@ -21,9 +21,6 @@ export default function CalendarPage() {
   return (
     <div className="calendar">
       <h1>Akademik Takvim</h1>
-      <p className="muted small">
-        Kaynak: <a href="https://oidb.balikesir.edu.tr/akademik-takvim" target="_blank" rel="noreferrer">Öğrenci İşleri Daire Başkanlığı</a>
-      </p>
       <ul className="card cal-links">
         {CALENDARS.map((c) => (
           <li key={c.year}>

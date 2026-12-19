@@ -12,6 +12,7 @@ FORM = {
     "supervisor_name": "Ali Veli", "supervisor_title": "Bilgisayar Mühendisi",
 }
 PDF = ("ek1.pdf", b"%PDF-1.4 test", "application/pdf")
+SIGNED = ("imzali.pdf", b"%PDF imzali", "application/pdf")
 
 
 def apply(client, headers, uploads=("ek1", "ek2"), **overrides):
@@ -48,12 +49,12 @@ def test_full_application_flow(client):
     assert app["status"] == "hoca_incelemesinde"
     assert app["end_date"] == "2026-08-14"  # 15 Temmuz tatili nedeniyle bir gün kaydı
     checks = {c["no"]: c for c in app["checks"]}
-    assert len(checks) == 24
+    assert len(checks) == 23 and 13 not in checks
     assert checks[9]["result"] == "ok"
     assert checks[17]["source"] == "yz"
 
     # Öğrenci başkasının işlemini yapamaz
-    assert client.post(f"/api/review/applications/{app['id']}/approve", headers=student, json={}).status_code == 403
+    assert client.post(f"/api/review/applications/{app['id']}/approve", headers=student, files={"file": SIGNED}).status_code == 403
 
     # Hoca düzeltme ister, not zorunlu
     assert client.post(f"/api/review/applications/{app['id']}/request-revision", headers=hoca,
@@ -76,7 +77,7 @@ def test_full_application_flow(client):
     assert sum(d["active"] for d in r.json()["documents"] if d["kind"] == "ek1") == 1
 
     # Onay
-    r = client.post(f"/api/review/applications/{app['id']}/approve", headers=hoca, json={})
+    r = client.post(f"/api/review/applications/{app['id']}/approve", headers=hoca, files={"file": SIGNED})
     assert r.json()["status"] == "onaylandi"
 
     # İkinci öğrenci, ücretli staj
@@ -85,7 +86,7 @@ def test_full_application_flow(client):
               tax_no="1234567890", tax_office="Karesi", bank_name="Ziraat",
               iban="TR33 0006 1005 1978 6457 8413 26")
     app2 = r.json()
-    client.post(f"/api/review/applications/{app2['id']}/approve", headers=hoca, json={})
+    client.post(f"/api/review/applications/{app2['id']}/approve", headers=hoca, files={"file": SIGNED})
 
     # Onaylanmamış başvuru gönderilemez; ikisi birlikte gönderilir
     before = len(list(OUTBOX.glob("*.eml")))
@@ -106,13 +107,12 @@ def test_full_application_flow(client):
     paid_row = next(r for r in rows[1:] if r[1] == "Mehmet Kaya")
     assert paid_row[-1].startswith("TR33")
 
-    # İmzalı belge yüklenir
-    r = client.post(f"/api/review/applications/{app['id']}/signed-document", headers=hoca,
-                    files={"file": ("imzali.pdf", b"%PDF imzali", "application/pdf")})
-    assert r.json()["status"] == "imzali_belge_yuklendi"
+    # İmzalı belge onayda eklendi; gönderimden sonra ayrı adım yok
+    r = client.get(f"/api/applications/{app['id']}", headers=student)
+    assert r.json()["status"] == "buroya_gonderildi"
     history = [e["to_status"] for e in r.json()["events"]]
     assert history == ["taslak", "hoca_incelemesinde", "duzeltme_istendi", "hoca_incelemesinde", "onaylandi",
-                       "buroya_gonderildi", "imzali_belge_yuklendi"]
+                       "buroya_gonderildi"]
 
     # Öğrenci başkasının başvurusunu göremez
     assert client.get(f"/api/applications/{app2['id']}", headers=student).status_code == 404
@@ -128,7 +128,11 @@ def test_paid_requires_ek2_info(client):
 def test_end_date_endpoint(client):
     student = login(client, "veli@ogr.balikesir.edu.tr")
     r = client.get("/api/calendar/end-date", headers=student, params={"start": "2026-07-20", "days": 20})
-    assert r.json() == {"end_date": "2026-08-14", "earliest_summer_start": "2026-07-20"}
+    assert r.json() == {
+        "end_date": "2026-08-14", "earliest_summer_start": "2026-07-20",
+        "delivery": {"days_left": 19, "state": "normal",
+                     "normal_deadline": "2026-07-05", "final_deadline": "2026-07-10"},
+    }
 
 
 def test_demo_mode(client, monkeypatch):
@@ -217,14 +221,13 @@ def test_defter_sicil_and_notifications(client):
     assert client.delete(f"/api/notifications/{notes[0]['id']}", headers=student).status_code == 404
     assert client.delete(f"/api/notifications/{notes[0]['id']}", headers=hoca).status_code == 204
 
-    # Defter, imzalı belge yüklenmeden yüklenemez
+    # Defter, büroya gönderimden önce yüklenemez
     up = lambda kind: client.post(f"/api/applications/{app_id}/documents/{kind}", headers=student,  # noqa: E731
                                   files={"file": (f"{kind}.pdf", b"%PDF d", "application/pdf")})
     assert up("defter").status_code == 409
-    client.post(f"/api/review/applications/{app_id}/approve", headers=hoca, json={})
+    client.post(f"/api/review/applications/{app_id}/approve", headers=hoca, files={"file": SIGNED})
+    assert up("defter").status_code == 409
     client.post("/api/review/dispatch", headers=hoca, json={"application_ids": [app_id]})
-    client.post(f"/api/review/applications/{app_id}/signed-document", headers=hoca,
-                files={"file": ("imzali.pdf", b"%PDF imzali", "application/pdf")})
 
     assert client.post(f"/api/applications/{app_id}/defter/submit", headers=student).status_code == 400  # defter yok
     assert up("defter").status_code == 200
@@ -234,20 +237,43 @@ def test_defter_sicil_and_notifications(client):
 
     r = client.post(f"/api/review/applications/{app_id}/defter/request-revision", headers=hoca, json={"note": "Kaşe eksik"})
     assert r.json()["status"] == "defter_duzeltme_istendi" and r.json()["commission_note"] == "Kaşe eksik"
+    rejected = client.post(f"/api/applications/{app_id}/defter/submit", headers=student)
+    assert rejected.status_code == 400 and "yeni defter" in rejected.json()["detail"]
+    assert client.get(f"/api/applications/{app_id}", headers=student).json()["status"] == "defter_duzeltme_istendi"
     assert up("defter").status_code == 200
     assert client.post(f"/api/applications/{app_id}/defter/submit", headers=student).json()["status"] == "defter_incelemede"
+    assert up("sicil").status_code == 403
     # Elden gelen sicil fişini hoca yükler; defter özeti çıkar
     r = client.post(f"/api/review/applications/{app_id}/sicil", headers=hoca,
                     files={"file": ("sicil.pdf", b"%PDF sicil", "application/pdf")})
     assert r.status_code == 200 and any(d["kind"] == "sicil" and d["active"] for d in r.json()["documents"])
+    sicil_id = next(d["id"] for d in r.json()["documents"] if d["kind"] == "sicil")
+    assert r.json()["sicil_received_at"] is None  # Tarama, elden teslim kaydı sayılmaz.
+    assert client.get(f"/api/documents/{sicil_id}", headers=hoca).status_code == 200
+    assert client.get(f"/api/documents/{sicil_id}", headers=student).status_code == 404
+    assert all(d["kind"] != "sicil" for d in client.get(f"/api/applications/{app_id}", headers=student).json()["documents"])
     r = client.get(f"/api/review/applications/{app_id}/defter-summary", headers=hoca)
     assert r.status_code == 200 and r.json()["summary"]
     assert client.get(f"/api/review/applications/{app_id}/defter-summary", headers=student).status_code == 403
 
     # Staj onaylanmadan aktarılamaz
     assert client.post("/api/review/transfer", headers=hoca, json={"application_ids": [app_id]}).status_code == 409
-    r = client.post(f"/api/review/applications/{app_id}/defter/approve", headers=hoca, json={})
+    assert client.post(f"/api/review/applications/{app_id}/defter/approve", headers=hoca, json={}).status_code == 409
+    receipt_url = f"/api/review/applications/{app_id}/sicil-received"
+    assert client.post(receipt_url, headers=student).status_code == 403
+    receipt = client.post(receipt_url, headers=hoca).json()
+    repeated = client.post(receipt_url, headers=hoca).json()
+    assert receipt["sicil_received_at"] and repeated["sicil_received_at"] == receipt["sicil_received_at"]
+    assert len([e for e in repeated["events"] if "sicil fişi teslim alındı" in (e["note"] or "")]) == 1
+    assert client.get("/api/review/completed", headers=hoca).json() == []
+    r = client.post(f"/api/review/applications/{app_id}/defter/approve", headers=hoca, json={"note": "Eline sağlık"})
     assert r.json()["status"] == "staj_onaylandi"
+    assert "Eline sağlık" in client.get("/api/notifications", headers=student).json()[0]["message"]
+    completed = client.get("/api/review/completed", headers=hoca).json()
+    assert len(completed) == 1 and completed[0]["id"] == app_id and completed[0]["status"] == "staj_onaylandi"
+    assert client.get(f"/api/applications/{app_id}", headers=student).json()["sicil_received_at"]
+    assert client.get("/api/review/completed/excel", headers=hoca).status_code == 200
+    assert client.get(f"/api/applications/{app_id}", headers=hoca).json()["status"] == "staj_onaylandi"
     r = client.post("/api/review/transfer", headers=hoca, json={"application_ids": [app_id]})
     assert r.status_code == 200 and r.json()[0]["status"] == "aktarildi"
     assert any("Danışmanınızın" in n["message"] for n in client.get("/api/notifications", headers=student).json())
@@ -259,3 +285,167 @@ def test_unpaid_does_not_need_ek2(client):
     student = login(client, "ucretsiz@ogr.balikesir.edu.tr")
     r = apply(client, student, uploads=("ek1",), email="ucretsiz@ogr.balikesir.edu.tr")
     assert r.status_code == 200, r.text
+
+
+def test_dev_login_only_in_demo_mode(client, monkeypatch):
+    from app.config import get_settings
+
+    path = "/api/auth/dev-login"
+    other = login(client, "once@ogr.balikesir.edu.tr")
+    login(client, "hoca@balikesir.edu.tr")
+    for role in ("student", "commission"):
+        assert client.post(path, json={"role": role}).status_code == 404
+
+    def email(role):
+        r = client.post(path, json={"role": role})
+        assert r.status_code == 200, r.text
+        return client.get("/api/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).json()["email"]
+
+    monkeypatch.setattr(get_settings(), "demo_mode", True)
+    assert email("student") == client.get("/api/auth/me", headers=other).json()["email"]
+    login(client, "test@ogr.balikesir.edu.tr")
+    assert email("student") == "test@ogr.balikesir.edu.tr"
+    login(client, "ogrenci@ogr.balikesir.edu.tr")
+    assert email("student") == "ogrenci@ogr.balikesir.edu.tr"
+    assert email("commission") == "hoca@balikesir.edu.tr"
+    assert client.post(path, json={"role": "admin"}).status_code == 422
+
+
+def test_empty_draft_saved_but_not_submitted(client):
+    h = login(client, "bos@ogr.balikesir.edu.tr")
+    r = client.post("/api/applications", json={"kind": "yaz", "work_days": 20}, headers=h)
+    assert r.status_code == 201, r.text
+    app = r.json()
+    assert app["start_date"] is app["end_date"] is app["birth_date"] is None
+    url = f"/api/applications/{app['id']}"
+    for form in ("ek1", "ek2", "ek3"):
+        assert client.get(f"{url}/forms/{form}", headers=h).status_code == 200
+    assert client.put(url, json={"kind": "yaz", "work_days": 20, "full_name": "Boş Taslak"}, headers=h).status_code == 200
+    r = client.post(f"{url}/documents/ek1", files={"file": ("ek1.pdf", b"%PDF-1.4", "application/pdf")}, headers=h)
+    assert r.status_code == 200, r.text
+    r = client.post(f"{url}/submit", headers=h)
+    assert r.status_code == 400
+    for name in ("doğum tarihi", "staj başlama tarihi", "e-posta", "işyeri adı"):
+        assert name in r.json()["detail"]
+
+
+def test_allow_null_keeps_rows(tmp_path):
+    from sqlalchemy import inspect, text
+
+    from app.db import allow_null, make_engine
+
+    e = make_engine(f"sqlite:///{(tmp_path / 'eski.db').as_posix()}")
+    with e.begin() as c:
+        c.execute(text("CREATE TABLE applications (id INTEGER NOT NULL, birth_date DATE NOT NULL, name VARCHAR(9) NOT NULL, PRIMARY KEY (id))"))
+        c.execute(text("CREATE INDEX ix_ad ON applications (name)"))
+        c.execute(text("CREATE TABLE belge (id INTEGER PRIMARY KEY, app INTEGER REFERENCES applications (id))"))
+        c.execute(text("INSERT INTO applications VALUES (7, '2003-04-05', 'a')"))
+        c.execute(text("INSERT INTO belge VALUES (1, 7)"))
+    assert allow_null(e, "applications", ("birth_date",)) == ["birth_date"]
+    assert allow_null(e, "applications", ("birth_date",)) == []
+    with e.begin() as c:
+        c.execute(text("INSERT INTO applications VALUES (8, NULL, 'b')"))
+        assert [tuple(r) for r in c.execute(text("SELECT * FROM applications"))] == [(7, "2003-04-05", "a"), (8, None, "b")]
+        assert c.execute(text("PRAGMA foreign_key_check")).fetchall() == []
+        assert "applications_yeni" not in c.execute(text("SELECT sql FROM sqlite_master WHERE name='belge'")).scalar()
+    assert [i["name"] for i in inspect(e).get_indexes("applications")] == ["ix_ad"]
+    e.dispose()
+
+
+def test_third_internship_is_blocked(client):
+    h = login(client, "sinir@ogr.balikesir.edu.tr")
+    drafts = [client.post("/api/applications", headers=h, json=FORM).json()["id"] for _ in range(3)]
+    for app_id in drafts:
+        assert client.post(f"/api/applications/{app_id}/documents/ek1", headers=h, files={"file": PDF}).status_code == 200
+    # Tek staj varken ikincisi açılabilir
+    assert client.post(f"/api/applications/{drafts[0]}/submit", headers=h).status_code == 200
+    extra = client.post("/api/applications", headers=h, json=FORM)
+    assert extra.status_code == 201
+    assert client.post(f"/api/applications/{drafts[1]}/submit", headers=h).status_code == 200
+    # İki stajdan sonra taslak açmak ve düzenlemek serbest, göndermek kapalı
+    assert client.post("/api/applications", headers=h, json=FORM).status_code == 201
+    assert client.post(f"/api/applications/{drafts[2]}/submit", headers=h).status_code == 409
+    assert client.put(f"/api/applications/{drafts[2]}", headers=h, json=FORM).status_code == 200
+    # Sınır öğrenciye özel
+    other = login(client, "baska@ogr.balikesir.edu.tr")
+    assert client.post("/api/applications", headers=other, json=FORM).status_code == 201
+
+
+def test_approval_sends_signed_document(client, monkeypatch):
+    import smtplib
+    from email import policy
+    from email.parser import BytesParser
+
+    from app.services import workflow
+
+    student = login(client, "onay@ogr.balikesir.edu.tr")
+    hoca = login(client, "hoca@balikesir.edu.tr")
+    app_id = apply(client, student, uploads=("ek1",), email="onay@ogr.balikesir.edu.tr").json()["id"]
+    url = f"/api/review/applications/{app_id}/approve"
+    state = lambda: client.get(f"/api/applications/{app_id}", headers=student).json()  # noqa: E731
+    signed = lambda: [d for d in state()["documents"] if d["kind"] == "imzali_kabul" and d["active"]]  # noqa: E731
+
+    # İmzalı belge olmadan ya da e-posta gitmeden onay kaydedilmez
+    assert client.post(url, headers=hoca).status_code == 400
+    assert client.post(url, headers=hoca, files={"file": ("not.txt", b"x", "text/plain")}).status_code == 400
+
+    def fail(*args, **kwargs):
+        raise smtplib.SMTPConnectError(421, "gizli ayrinti")
+
+    with monkeypatch.context() as m:
+        m.setattr(workflow, "send_mail", fail)
+        r = client.post(url, headers=hoca, files={"file": SIGNED})
+    assert r.status_code == 502 and "gizli" not in r.text
+    assert state()["status"] == "hoca_incelemesinde" and not signed()
+
+    before = set(OUTBOX.glob("*.eml"))
+    r = client.post(url, headers=hoca, files={"file": SIGNED}, data={"note": "Başarılar"})
+    assert r.status_code == 200, r.text
+    mails = [BytesParser(policy=policy.default).parsebytes(p.read_bytes()) for p in set(OUTBOX.glob("*.eml")) - before]
+    assert len(mails) == 1 and str(mails[0]["To"]) == "onay@ogr.balikesir.edu.tr"
+    files = list(mails[0].iter_attachments())
+    assert [(a.get_filename(), a.get_content_type(), a.get_content()) for a in files] == [
+        ("imzali.pdf", "application/pdf", SIGNED[1])]
+    assert state()["status"] == "onaylandi" and state()["events"][-1]["note"] == "Başarılar"
+    assert "Başarılar" in mails[0].get_body(("plain",)).get_content()
+    assert "Başarılar" in client.get("/api/notifications", headers=student).json()[0]["message"]
+    assert client.get(f"/api/documents/{signed()[0]['id']}", headers=student).content == SIGNED[1]
+    assert client.post(url, headers=hoca, files={"file": SIGNED}).status_code == 409
+
+    # Onay geri alınırsa eski imzalı belge geçersiz olur
+    client.post(f"/api/review/applications/{app_id}/request-revision", headers=hoca, json={"note": "Tarih yanlış"})
+    assert state()["status"] == "duzeltme_istendi" and not signed()
+
+
+def test_revision_lists_selected_documents(client, monkeypatch):
+    import smtplib
+    from email import policy
+    from email.parser import BytesParser
+
+    from app.services import workflow
+
+    student = login(client, "duzelt@ogr.balikesir.edu.tr")
+    hoca = login(client, "hoca@balikesir.edu.tr")
+    app = apply(client, student, email="duzelt@ogr.balikesir.edu.tr").json()
+    url = f"/api/review/applications/{app['id']}/request-revision"
+    ids = {d["kind"]: d["id"] for d in app["documents"]}
+    assert client.post(url, headers=hoca, json={"note": " ", "document_ids": [ids["ek1"]]}).status_code == 400
+    assert client.post(url, headers=hoca, json={"note": "x", "document_ids": [9999]}).status_code == 400
+
+    def fail(*args, **kwargs):
+        raise smtplib.SMTPConnectError(421, "gizli ayrinti")
+
+    with monkeypatch.context() as m:
+        m.setattr(workflow, "send_mail", fail)
+        assert client.post(url, headers=hoca, json={"note": "x"}).status_code == 502
+    assert client.get(f"/api/applications/{app['id']}", headers=student).json()["status"] == "hoca_incelemesinde"
+
+    before = set(OUTBOX.glob("*.eml"))
+    r = client.post(url, headers=hoca, json={"note": "Kaşe okunmuyor", "document_ids": [ids["ek1"]]})
+    assert r.status_code == 200, r.text
+    mail = BytesParser(policy=policy.default).parsebytes((set(OUTBOX.glob("*.eml")) - before).pop().read_bytes())
+    texts = [mail.get_body(("plain",)).get_content(),
+             client.get("/api/notifications", headers=student).json()[0]["message"],
+             client.get(f"/api/applications/{app['id']}", headers=student).json()["commission_note"]]
+    for text in texts:
+        assert "Kaşe okunmuyor" in text and "Düzeltilecek belgeler: EK-1 (imzalı)" in text and "EK-2" not in text

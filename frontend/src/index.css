@@ -33,7 +33,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-main { max-width: 1080px; margin: 0 auto; padding: 32px 40px 56px; width: 100%; }
+main { max-width: 1160px; margin: 0 auto; padding: 32px 40px 56px; width: 100%; }
 h1 { font-size: 1.7rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 20px; }
 h2 { font-size: 1.1rem; font-weight: 650; margin: 28px 0 10px; }
 h3 { font-size: 1rem; font-weight: 650; margin: 0 0 8px; }
@@ -295,6 +295,10 @@ th { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
 .doc-frame img { max-width: 100%; display: block; margin: 0 auto; }
 .doc-frame .pdf-frame { height: 80vh; border: 0; }
 .doc-meta { padding: 2px 4px 8px; }
+.student-line { margin: 16px 0 4px; overflow-wrap: anywhere; }
+.signed-file { margin: 4px 0 14px; }
+.fix-doc { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.fix-doc input { margin: 0; }
 .end-uploads { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0 16px; }
 .end-upload { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px dashed var(--line-2); border-radius: var(--radius-sm); }
 .end-upload label, .end-upload input { margin: 0; }
@@ -365,7 +369,7 @@ button.secondary:hover, .button.secondary:hover { background: var(--accent-soft)
 .icon-btn:hover, .icon-btn.on { background: var(--accent-soft); color: var(--accent); }
 .icon-btn .count { border-color: var(--card); }
 .dropdown, .profile-menu { box-shadow: 0 8px 26px #173b651a; }
-.dropdown.notif { width: min(380px, calc(100vw - 32px)); left: -150px; }
+.dropdown.notif { position: fixed; top: 80px; left: 240px; width: min(320px, calc(100vw - 256px)); max-height: calc(100vh - 100px); }
 
 /* Keep form controls, steps and document tabs in the same family. */
 .gform, .preview { padding: 6px 22px 22px; }
@@ -400,7 +404,7 @@ button.secondary:hover, .button.secondary:hover { background: var(--accent-soft)
   .sidebar nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
   .sidebar nav a { min-height: 42px; padding: 7px 8px; gap: 7px; font-size: .84rem; }
   .sidebar-foot { margin-top: 8px; padding-top: 5px; }
-  .dropdown.notif { left: auto; right: 0; }
+  .dropdown.notif { position: absolute; top: calc(100% + 8px); left: auto; right: 0; width: min(380px, calc(100vw - 32px)); }
 }
 @media (max-width: 540px) {
   main { padding: 20px 14px 40px; }
@@ -426,3 +430,89 @@ button.secondary:hover, .button.secondary:hover { background: var(--accent-soft)
 
 .defter-summary { background: var(--bg); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 14px; font-size: 14px; }
 .defter-summary p { margin: 6px 0 0; white-space: pre-wrap; }
+
+/* Tamamlanan stajlar: geniş ekranda rapor, telefonda okunaklı kayıt kartları. */
+.completed-count { margin: 4px 0 0; }
+.completed-internships > .muted { max-width: 72ch; }
+.completed-cards { display: none; list-style: none; padding: 0; }
+.completed-cards dl { display: grid; gap: 4px; margin: 12px 0 0; }
+.completed-cards dl > div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 6px; }
+.completed-cards dt { color: var(--muted); }
+.completed-cards dd { margin: 0; overflow-wrap: anywhere; }
+.completed-cards a { font-weight: 650; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .completed-table { display: none; }
+  .completed-cards { display: grid; gap: 10px; }
+  .completed-cards .row-between { gap: 8px; flex-wrap: wrap; }
+}
+
+.pf-input.pf-preview-header { background: #fff; color: #18345a; padding: 0 2px; }
+
+/* Staj Bürosu */
+.bureau-panel { margin-block: 18px; }
+.bureau-panel h2, .bureau-confirm h3 { margin: 0; }
+.bureau-students { list-style: none; padding: 0; margin-block: 10px 18px; }
+.bureau-students li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding: 10px 0; }
+.bureau-students li:last-child { border-bottom: 0; }
+.bureau-students li a { font-weight: 650; }
+.bureau-students li > div { overflow-wrap: anywhere; }
+.bureau-students input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
+.bureau-send { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; max-width: 630px; }
+.bureau-send label > input { margin: 5px 0 0; }
+.bureau-confirm { padding: 14px; background: #edf3fb; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.bureau-confirm .row { margin-top: 12px; }
+.bureau-confirm details ul { max-height: 170px; overflow: auto; }
+.bureau-history .bureau-students { padding: 3px 16px; }
+.bureau-history li { grid-template-columns: minmax(0, 1fr) auto; }
+@media (max-width: 580px) {
+  .bureau-send, .bureau-history li { grid-template-columns: minmax(0, 1fr); }
+  .bureau-panel .row-between { flex-wrap: wrap; gap: 8px; }
+  .bureau-students li { grid-template-columns: auto minmax(0, 1fr); }
+  .bureau-students li > div:nth-child(3) { grid-column: 2; }
+}
+@media (max-width: 580px) {
+  .bureau-history .bureau-students li { grid-template-columns: minmax(0, 1fr); }
+}
+
+.list-tools { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 14px; }
+.bureau-history .bureau-students li { display: block; padding: 4px 0; }
+.mail-toggle { width: 100%; height: auto; justify-content: space-between; padding: 8px 4px; border: 0; background: transparent; color: var(--ink); text-align: left; font-weight: 400; }
+.mail-toggle:hover { background: transparent; border: 0; color: var(--accent); }
+.mail-toggle > span:first-child { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.mail-view { padding: 6px 4px 14px; }
+.mail-body { margin: 14px 0; padding: 14px 16px; background: var(--bg); border-radius: var(--radius-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.commission-switcher { margin-inline-end: auto; max-width: 100%; }
+.application-list .list-tools { justify-content: flex-end; }
+.application-list .list-tools .report-filters { width: min(100%, 490px); }
+.list-actions { display: flex; gap: 8px; }
+.application-list .select-col { width: 42px; padding-right: 0; }
+.application-list .select-col input { display: block; margin: 0; }
+.application-list .list-empty { text-align: center; padding: 22px 14px; }
+.app-card .next-action { margin: 13px 0 0; }
+@media (max-width: 700px) {
+  .application-list .report-list table.list { min-width: 670px; }
+}
+
+/* Ortak liste ve görünüm dili: rol değişince yerleşim değil, işlemler değişir. */
+:root { --list-heading-bg: #edf3fb; --list-cell-padding: 11px 12px; }
+.view-switch { max-width: 100%; }
+.view-switch button { min-width: 0; white-space: normal; line-height: 1.2; height: auto; min-height: 36px; padding-block: 7px; }
+.report-list th { background: var(--list-heading-bg); font-size: .84rem; }
+.report-list td, .report-list th { padding: var(--list-cell-padding); }
+.report-list tbody tr:hover, .student-table tbody tr:hover { background: #f4f7fc; }
+@media (max-width: 460px) {
+  .view-switch button { padding-inline: 10px; }
+}
+
+/* Sayı alanlarında yukarı/aşağı okları gizle: sayı elle yazılır */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Belgeler: EK-3 satırını tablo olarak göster */
+.ek3-view { margin-top: 12px; display: grid; gap: 8px; }
+.ek3-head { display: flex; justify-content: flex-end; }
+.ek3-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.ek3-table th, .ek3-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ek3-table th { width: 40%; color: var(--muted); font-weight: 500; }

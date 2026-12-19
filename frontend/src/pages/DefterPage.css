@@ -1,0 +1,31 @@
+
+.defter-page-head { margin-bottom: 16px; }
+.defter-page-head .seg { max-width: 100%; }
+.defter-entry { padding: 16px 20px; margin-bottom: 12px; }
+.defter-entry-head, .defter-file-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; }
+.defter-entry-head h2 { margin: 0 0 3px; font-size: 1.08rem; }
+.defter-entry-head p, .defter-file-row p { margin: 0; }
+.defter-file-row { padding-block: 12px; margin-top: 12px; border-top: 1px solid var(--line); }
+.defter-file-row > div:first-child { min-width: 0; }
+.defter-file-name { overflow-wrap: anywhere; }
+.defter-file-row > a { font-size: .86rem; }
+.defter-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.defter-file-picker { position: relative; }
+.defter-file-picker input { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; clip-path: inset(50%); overflow: hidden; }
+.defter-file-picker:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.defter-file-picker:has(input:disabled) { opacity: .65; cursor: wait; }
+.defter-receipt { margin: 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.defter-help { display: flex; align-items: flex-start; gap: 10px; flex-direction: column; margin-top: 12px; }
+.defter-help > p { margin: 0; }
+.defter-templates { padding: 14px 16px; margin: 0; }
+.defter-templates h2 { margin: 0 0 8px; font-size: 1rem; }
+.defter-templates .row { gap: 8px; }
+.defter-download { min-width: 0; }
+.defter-file-link, .defter-file-link:hover { display: inline; height: auto; min-height: 0; padding: 0; border: 0; color: var(--accent); background: transparent; text-decoration: underline; text-underline-offset: 3px; text-align: left; overflow-wrap: anywhere; white-space: normal; }
+.defter-file-link span { display: inline-block; margin-left: 6px; text-decoration: none; }
+.defter-empty h2 { font-size: 1.05rem; }
+@media (max-width: 560px) {
+  .defter-page-head .seg { width: 100%; }
+  .defter-page-head .seg button { flex: 1; }
+  .defter-entry { padding: 13px 14px; }
+}

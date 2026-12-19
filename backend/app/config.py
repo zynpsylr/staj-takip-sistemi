@@ -39,12 +39,16 @@ class Settings(BaseSettings):
 
     # Yapay zeka: "mock" (varsayılan, API anahtarı gerekmez) veya "openai".
     ai_provider: str = "mock"
+    openai_pdf_enabled: bool = False
     openai_api_key: str = ""
     openai_model: str = "gpt-4.1-mini"
+    # OpenAI uyumlu uç; okulun kendi sunucusundaki model (Ollama, vLLM) için değiştirilir.
+    ai_base_url: str = "https://api.openai.com/v1"
 
     # Bölüm kuralları (fakülteye yayılınca bölüm bazlı tabloya taşınacak).
     required_days_per_internship: int = 20
     total_required_days: int = 40
+    max_internships: int = 2
 
     @property
     def commission_email_set(self) -> set[str]:

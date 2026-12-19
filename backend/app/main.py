@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .db import Base, SessionLocal, add_missing_columns, engine
+from .db import Base, SessionLocal, add_missing_columns, allow_null, engine
 from .routers import applications, auth, commission, forms
 from .seed import seed_calendar, seed_demo_users
 
@@ -17,6 +17,7 @@ async def lifespan(_: FastAPI):
         Path("./data").mkdir(exist_ok=True)
     Base.metadata.create_all(engine)
     add_missing_columns(engine)
+    allow_null(engine, "applications", ("birth_date", "start_date", "end_date"))
     with SessionLocal() as db:
         seed_calendar(db)
         if s.demo_mode:

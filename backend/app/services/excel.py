@@ -5,6 +5,7 @@ Sütunlar Mühendislik Fakültesi'nin "MF_Staj ve Staj Ücretlerine İşsizlik F
 """
 
 import io
+from datetime import timedelta, timezone
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -23,9 +24,9 @@ EK3_COLUMNS = [
 def ek3_row(i: int, a) -> list:
     staj_adi = "Dönem İçi Zorunlu Staj" if a.kind.value == "donem_ici" else "Zorunlu Yaz Stajı"
     return [
-        i, a.full_name, a.tc_no, a.department, a.student_no, a.phone, a.birth_date.strftime("%d-%m-%Y"),
-        "Dahil" if a.saturday_included else "Değil", a.start_date.strftime("%d.%m.%Y"),
-        a.end_date.strftime("%d.%m.%Y"), a.work_days, a.email, f"{staj_adi} ({a.internship_no}. staj)",
+        i, a.full_name, a.tc_no, a.department, a.student_no, a.phone, a.birth_date.strftime("%d-%m-%Y") if a.birth_date else "",
+        "Dahil" if a.saturday_included else "Değil", a.start_date.strftime("%d.%m.%Y") if a.start_date else "",
+        a.end_date.strftime("%d.%m.%Y") if a.end_date else "", a.work_days, a.email, f"{staj_adi} ({a.internship_no}. staj)",
         a.company_name, a.company_address, a.company_staff_count, a.company_contact_phone,
         a.tax_no if a.paid else "", a.tax_office if a.paid else "", a.bank_name if a.paid else "",
         a.iban if a.paid else "",
@@ -48,6 +49,9 @@ def ek3_bytes(applications: list) -> bytes:
         cell.alignment = Alignment(wrap_text=True, vertical="top")
     for i, a in enumerate(applications, start=1):
         ws.append(ek3_row(i, a))
+        for cell in ws[ws.max_row]:
+            if isinstance(cell.value, str):
+                cell.data_type = "s"
     for col in ws.columns:
         ws.column_dimensions[col[0].column_letter].width = 18
     buf = io.BytesIO()
@@ -74,6 +78,39 @@ def transfer_bytes(rows: list[tuple]) -> bytes:
                    when.strftime("%d.%m.%Y") if when else ""])
     for col in ws.columns:
         ws.column_dimensions[col[0].column_letter].width = 20
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+COMPLETED_COLUMNS = ["Adı Soyadı", "Öğrenci Numarası", "Staj No", "İşletme",
+                     "Başlangıç Tarihi", "Bitiş Tarihi", "İş Günü", "Sicil Teslim Tarihi", "Durum"]
+
+
+def completed_bytes(applications: list) -> bytes:
+    """Komisyonun tamamlanan staj listesi: kimlik, iletişim veya banka verisi yok."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Tamamlanan stajlar"
+    ws.append(COMPLETED_COLUMNS)
+    ws.freeze_panes = "A2"
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+    for a in applications:
+        received = a.sicil_received_at
+        if received.tzinfo is None:
+            received = received.replace(tzinfo=timezone.utc)
+        ws.append([a.full_name, a.student_no, a.internship_no, a.company_name, a.start_date, a.end_date,
+                   a.work_days, received.astimezone(timezone(timedelta(hours=3))).date(),
+                   "Danışmana aktarıldı" if a.status.value == "aktarildi" else "Komisyon onayladı"])
+        for cell in ws[ws.max_row]:
+            if isinstance(cell.value, str):
+                cell.data_type = "s"
+        for col in (5, 6, 8):
+            ws.cell(row=ws.max_row, column=col).number_format = "dd.mm.yyyy"
+    ws.auto_filter.ref = ws.dimensions
+    for column, width in zip("ABCDEFGHI", (27, 22, 12, 30, 19, 19, 12, 22, 26)):
+        ws.column_dimensions[column].width = width
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

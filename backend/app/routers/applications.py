@@ -5,19 +5,27 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..db import get_db
 from ..models import Application, DocKind, Document, InternshipKind, Notification, Role, Status, User
 from ..schemas import ApplicationIn, ApplicationOut, NotificationOut
 from ..security import current_user, student_only
-from ..services import workflow
+from ..services import submission_policy, workflow
 from ..services.review import active_doc, fill_dates, run_checks, save_upload
 
 router = APIRouter(prefix="/api", tags=["öğrenci"])
 
 
-def to_out(app: Application) -> ApplicationOut:
+def to_out(app: Application, *, show_sicil: bool = True) -> ApplicationOut:
     out = ApplicationOut.model_validate(app)
     out.status_label = workflow.LABELS[app.status]
+    if out.sicil_received_at and out.sicil_received_at.tzinfo is None:
+        out.sicil_received_at = out.sicil_received_at.replace(tzinfo=timezone.utc)
+    # Başvuru zamanı maddesi (13) listeden çıkarıldı; eski kayıtlarda da gösterilmez.
+    if out.checks:
+        out.checks = [c for c in out.checks if c.get("no") != 13]
+    if not show_sicil:
+        out.documents = [d for d in out.documents if d.kind != DocKind.SICIL]
     return out
 
 
@@ -40,6 +48,15 @@ def own_app(db: Session, app_id: int, user: User, editable: bool = False) -> App
     return app
 
 
+def check_internship_limit(db: Session, user: User, exclude_id: int | None = None) -> None:
+    """Öğrenci zorunlu staj sayısını ya da gününü doldurduysa yeni başvuru göndertmez. Taslaklar sayılmaz."""
+    s = get_settings()
+    sent = [a for a in db.scalars(select(Application).where(Application.student_id == user.id)).all()
+            if a.id != exclude_id and a.status != Status.TASLAK]
+    if len(sent) >= s.max_internships or sum(a.work_days for a in sent) >= s.total_required_days:
+        raise HTTPException(409, "İki staj hakkını doldurdun, yeni başvuru gönderilemez.")
+
+
 @router.post("/applications", response_model=ApplicationOut, status_code=201)
 def create_draft(body: ApplicationIn, user: User = Depends(student_only), db: Session = Depends(get_db)):
     """1. adım: EK-1 bilgileriyle taslak oluşturur. Öğrenci ardından formu yazdırıp imzalatır."""
@@ -51,7 +68,7 @@ def create_draft(body: ApplicationIn, user: User = Depends(student_only), db: Se
     workflow.record(db, app, Status.TASLAK, user, "Taslak oluşturuldu")
     db.commit()
     db.refresh(app)
-    return to_out(app)
+    return to_out(app, show_sicil=False)
 
 
 @router.put("/applications/{app_id}", response_model=ApplicationOut)
@@ -63,45 +80,54 @@ def update_draft(app_id: int, body: ApplicationIn, user: User = Depends(student_
     fill_dates(db, app)
     db.commit()
     db.refresh(app)
-    return to_out(app)
+    return to_out(app, show_sicil=False)
 
 
 REQUIRED_ON_SUBMIT = [
     ("ad soyad", "full_name"), ("T.C. kimlik no", "tc_no"), ("öğrenci numarası", "student_no"),
-    ("telefon", "phone"), ("işyeri adı", "company_name"), ("işyeri telefonu", "company_contact_phone"),
+    ("telefon", "phone"), ("e-posta", "email"), ("doğum tarihi", "birth_date"),
+    ("staj başlama tarihi", "start_date"), ("işyeri adı", "company_name"), ("işyeri telefonu", "company_contact_phone"),
     ("işyeri adresi", "company_address"), ("işveren/yetkili adı", "supervisor_name"),
 ]
 STUDENT_UPLOADS = {"ek1": DocKind.EK1, "ek2": DocKind.EK2, "transkript": DocKind.TRANSKRIPT}
-# Staj bittikten sonra: staj defteri (PDF) ve işyerinin doldurduğu sicil fişinin taraması
-END_UPLOADS = {"defter": DocKind.DEFTER, "sicil": DocKind.SICIL}
-END_STATUSES = (Status.IMZALI_BELGE_YUKLENDI, Status.DEFTER_BEKLENIYOR, Status.DEFTER_DUZELTME_ISTENDI)
+# Kapalı zarfla gelen sicil fişini yalnızca komisyon tarayıp saklayabilir.
+END_UPLOADS = {"defter": DocKind.DEFTER}
+END_STATUSES = (Status.BUROYA_GONDERILDI, Status.IMZALI_BELGE_YUKLENDI, Status.DEFTER_BEKLENIYOR,
+                Status.DEFTER_DUZELTME_ISTENDI)
 
 
 @router.post("/applications/{app_id}/documents/{kind}", response_model=ApplicationOut)
 def upload_document(app_id: int, kind: str, file: UploadFile = File(..., description="İmzalı belgenin taraması"),
                     user: User = Depends(student_only), db: Session = Depends(get_db)):
     """Öğrencinin yüklediği taramalar: imzalı EK-1/EK-1A, imzalı EK-2 (ücretliyse), transkript (dönem içi)."""
+    if kind == "sicil":
+        own_app(db, app_id, user)
+        raise HTTPException(403, "Sicil fişi kapalı zarfla komisyona elden teslim edilir.")
     if kind in END_UPLOADS:
         app = own_app(db, app_id, user)
         if app.status not in END_STATUSES:
-            raise HTTPException(409, "Staj defteri ve sicil fişi, komisyon imzalı belgeyi yükledikten sonra yüklenir")
+            raise HTTPException(409, "Staj defteri, başvuru staj bürosuna gönderildikten sonra yüklenir")
+        if file.content_type != "application/pdf":
+            raise HTTPException(400, "Staj defteri tek bir PDF olmalıdır.")
         save_upload(db, app, END_UPLOADS[kind], file, user)
         db.commit()
         db.refresh(app)
-        return to_out(app)
+        return to_out(app, show_sicil=False)
     if kind not in STUDENT_UPLOADS:
         raise HTTPException(404, "Bilinmeyen belge türü")
     app = own_app(db, app_id, user, editable=True)
     save_upload(db, app, STUDENT_UPLOADS[kind], file, user)
     db.commit()
     db.refresh(app)
-    return to_out(app)
+    return to_out(app, show_sicil=False)
 
 
 @router.post("/applications/{app_id}/submit", response_model=ApplicationOut)
 def submit(app_id: int, user: User = Depends(student_only), db: Session = Depends(get_db)):
     """Son adım: imzalı EK-1 yüklendiyse ön kontrolü çalıştırır ve komisyona gönderir."""
     app = own_app(db, app_id, user, editable=True)
+    if app.status == Status.TASLAK:
+        check_internship_limit(db, user, exclude_id=app.id)
     if not any(d.kind == DocKind.EK1 and d.active for d in app.documents):
         raise HTTPException(400, "Önce imzalı ve kaşeli EK-1 formunu yükleyin")
     if app.paid and not all([app.tax_no, app.tax_office, app.bank_name, app.iban]):
@@ -113,29 +139,44 @@ def submit(app_id: int, user: User = Depends(student_only), db: Session = Depend
         raise HTTPException(400, "Ücretli stajda öğrenci ve firma tarafından imzalanmış EK-2 formunu yükleyin")
     if app.kind == InternshipKind.DONEM_ICI and not active_doc(app, DocKind.TRANSKRIPT):
         raise HTTPException(400, "Dönem içi stajda OBS'den alınan e-imzalı ya da ıslak imzalı transkripti yükleyin")
-    run_checks(db, app)
+    applied_on = submission_policy.today()
+    timing = submission_policy.delivery_timing(app.start_date, applied_on)
+    if timing.state == "kapali":
+        raise HTTPException(400, "Başvuru gönderilemez: staj başlangıcına en az 10 takvim günü kalmalı.")
+    if app.kind == InternshipKind.YAZ and app.work_days != submission_policy.SUMMER_WORK_DAYS:
+        raise HTTPException(400, "Yaz stajı tam 20 iş günü olmalıdır.")
+    run_checks(db, app, applied_on)
     note = "Öğrenci düzeltip yeniden gönderdi" if app.status == Status.DUZELTME_ISTENDI else None
     workflow.transition(db, app, Status.HOCA_INCELEMESINDE, user, note)
     app.submitted_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(app)
-    return to_out(app)
+    return to_out(app, show_sicil=False)
 
 
 @router.post("/applications/{app_id}/defter/submit", response_model=ApplicationOut)
 def submit_defter(app_id: int, user: User = Depends(student_only), db: Session = Depends(get_db)):
-    """Staj bitince: yüklenen defteri (ve varsa sicil fişini) komisyonun incelemesine gönderir."""
+    """Staj bitince: yüklenen defteri komisyonun incelemesine gönderir."""
     app = own_app(db, app_id, user)
     if app.status not in END_STATUSES:
         raise HTTPException(409, "Bu başvuru için şu an defter gönderilemez")
     # Sicil fişi kapalı zarfla elden de getirilebilir; hoca tarayıp kendisi yükler. Zorunlu olan defter.
-    if not active_doc(app, DocKind.DEFTER):
+    doc = active_doc(app, DocKind.DEFTER)
+    if not doc:
         raise HTTPException(400, "Önce staj defterini yükleyin")
+    if app.status == Status.DEFTER_DUZELTME_ISTENDI:
+        event = next((e for e in reversed(app.events) if e.to_status == Status.DEFTER_DUZELTME_ISTENDI), None)
+        if event:
+            # SQLite zaman dilimi bilgisini saklamaz; iki tarih de UTC olarak yazılır.
+            uploaded = doc.uploaded_at if doc.uploaded_at.tzinfo else doc.uploaded_at.replace(tzinfo=timezone.utc)
+            requested = event.created_at if event.created_at.tzinfo else event.created_at.replace(tzinfo=timezone.utc)
+            if uploaded <= requested:
+                raise HTTPException(400, "Düzeltme isteğinden sonra yeni defter PDF’si yükleyin.")
     note = "Öğrenci defteri düzeltip yeniden gönderdi" if app.status == Status.DEFTER_DUZELTME_ISTENDI else None
     workflow.transition(db, app, Status.DEFTER_INCELEMEDE, user, note)
     db.commit()
     db.refresh(app)
-    return to_out(app)
+    return to_out(app, show_sicil=False)
 
 
 @router.delete("/applications/{app_id}", status_code=204)
@@ -151,7 +192,7 @@ def delete_draft(app_id: int, user: User = Depends(student_only), db: Session = 
 def my_applications(user: User = Depends(student_only), db: Session = Depends(get_db)):
     apps = db.scalars(select(Application).where(Application.student_id == user.id)
                       .order_by(Application.created_at.desc())).all()
-    return [to_out(a) for a in apps]
+    return [to_out(a, show_sicil=False) for a in apps]
 
 
 @router.get("/applications/{app_id}", response_model=ApplicationOut)
@@ -159,13 +200,14 @@ def get_application(app_id: int, user: User = Depends(current_user), db: Session
     app = db.get(Application, app_id)
     if app is None or (user.role == Role.STUDENT and app.student_id != user.id):
         raise HTTPException(404, "Başvuru bulunamadı")
-    return to_out(app)
+    return to_out(app, show_sicil=user.role == Role.COMMISSION)
 
 
 @router.get("/documents/{doc_id}")
 def download_document(doc_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     doc = db.get(Document, doc_id)
-    if doc is None or (user.role == Role.STUDENT and doc.application.student_id != user.id):
+    if doc is None or (user.role == Role.STUDENT
+                       and (doc.application.student_id != user.id or doc.kind == DocKind.SICIL)):
         raise HTTPException(404, "Belge bulunamadı")
     return FileResponse(doc.stored_path, media_type=doc.content_type, filename=doc.original_name)
 

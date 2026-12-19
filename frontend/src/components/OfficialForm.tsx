@@ -23,5 +23,5 @@ export function PdfFrame({ src, version = 0, title }: { src: string; version?: n
 
   if (err) return <p className="error">{err}</p>
   if (!url) return <p className="muted">Form hazırlanıyor…</p>
-  return <iframe className="pdf-frame" src={`${url}#view=FitH`} title={title} />
+  return <iframe className="pdf-frame" src={`${url}#view=FitH&navpanes=0`} title={title} />
 }

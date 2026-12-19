@@ -86,8 +86,9 @@ Gerçek kullanımda `DEMO_MODE` kapalı olmalıdır.
 Öğrenci başvurur (form + EK-1, ücretliyse EK-2)
   → ön kontrol (kurallar + YZ) → Hoca incelemesinde
   → Düzeltme istendi (not ile) ↔ öğrenci düzeltip yeniden gönderir
-  → Onaylandı → seçilenler tek e-postayla staj bürosuna (EK-3 Excel ekli)
-  → İmzalı belge yüklendi (öğrenciye SGK hatırlatması)
+  → Onaylandı: hoca kendi imzaladığı belgeyi ekler (zorunlu), belge öğrenciye e-postayla gider
+  → seçilenler tek e-postayla staj bürosuna (EK-3 Excel ekli)
+  → staj bitince öğrenci defterini yükler
 ```
 
 Her durum değişikliği işlem geçmişine yazılır, öğrenciye uygulama içi bildirim ve e-posta gider.
@@ -111,11 +112,54 @@ gönderim anında Excel'i üretir.
 `backend/app/services/checks.py` (kurallar) ve `backend/app/services/ai.py` (belge görüntüsü).
 Kural maddeleri: T.C. kimlik algoritması, telefon, e-posta, pazartesi başlangıcı, sınav çakışması, bitiş
 tarihi, gün sayısı, cumartesi tutarlılığı, dönem içi gün sayısı, başvuru zamanı, EK-2, ücretli staj
-alanları, IBAN. Görüntü maddeleri (imza, kaşe, form şablonu, okunabilirlik vb.) `AI_PROVIDER=mock`
-iken "bakılmalı" olarak işaretlenir; `AI_PROVIDER=openai` ve `OPENAI_API_KEY` ile OpenAI'ye gönderilir.
+alanları, IBAN. Görüntü maddeleri varsayılan `AI_PROVIDER=mock` ayarıyla elle incelemeye bırakılır.
+Demo ortamında **yalnızca kurgusal belgelerle** PDF ön kontrolünü denemek için:
 
-KVKK notu: gerçek öğrenci belgeleri yurt dışındaki bir API'ye gönderilmemelidir. Model katmanı
-değiştirilebilir; gerçek kullanımda okul sunucusunda çalışan yerel bir model takılır.
+1. `AI_PROVIDER=openai` ve `OPENAI_PDF_ENABLED=true` ayarla; `OPENAI_MODEL` görüntü okuyabilen bir
+   model olsun. Okulun kendi sunucusundaki model (Ollama, vLLM) için `AI_BASE_URL` yaz, ör.
+   `http://sunucu:11434/v1`; sunucu anahtar istemese de `OPENAI_API_KEY` boş kalmasın. Değeri güvenli
+   şekilde gir ve backend'i yeniden başlat. Docker Compose ile proje kökündeki `.env` kullanılır.
+   `baslat.ps1` veya doğrudan Uvicorn ile `backend` klasöründen çalışırken `backend/.env` ya da
+   işlemin ortam değişkenleri kullanılır. `.env` dosyasını Git'e ekleme.
+2. Öğrenci rolünde en fazla 10 MB ve 1–8 sayfalık, şifresiz örnek EK-1/EK-1A PDF'si yükleyip
+   başvuruyu gönder. PDF'nin metin katmanı olması gerekmez.
+3. Komisyon rolünde başvuru detayını aç. Açıkça boş veya uyumsuz alanlar uyarı verir; okunamayan
+   alanlar doğrulanmadı görünür. API hatası başvuruyu engellemez. İmza/kaşe yalnızca görsel
+   olarak değerlendirilir; geçerliliğini ve başvuruyu komisyon değerlendirir.
+
+PDF desteği açıkken EK-1/EK-1A'nın ilk 2 sayfası ve taranmış staj defteri görüntü olarak `AI_BASE_URL` adresine aktarılır. Bu ayarı gerçek öğrenci
+belgeleriyle açma; önce üniversitenin veri işleme koşullarını netleştir. `OPENAI_PDF_ENABLED=false`
+PDF gönderimini kapatır; OpenAI'yi tümüyle kapatmak için `AI_PROVIDER=mock` kullan. Sicil, transkript
+ve EK-2 gönderilmez. Metni okunabilen staj defteri, PDF ayarından bağımsız olarak metin halinde özetlenir.
+
+## Yaz stajı ve başvuru gönderim süresi
+
+Yaz stajında 20 iş günü girilir. Başvurunun normal teslim süresi staj başlangıcından 15
+takvim günü öncedir. 10–14 gün kala sistem uyarıyla gönderime izin verir. 10 günden az
+kaldığında taslak düzenlenebilir ancak başvuru komisyona gönderilemez. Gün farkı
+Türkiye saatine göre hesaplanır; diğer başvuru takvimi uyarıları aynen kalır.
+
+EK-1'in PDF editöründeki KDYS kutusu yalnızca ekran önizlemesi için boş ve yazılabilir.
+Bu geçici girişler başvuruya kaydedilmez ve indirilen resmî şablonu değiştirmez.
+
+## Staj Bürosu
+
+**Komisyon → Staj Bürosu** ekranında yalnızca onaylanmış ve gönderilmemiş başvurular
+listelenir. Kayıtları seç, yapılandırmadan gelen büro alıcısını kontrol et ve hazırlanmış
+gönderimdeki alıcı ile öğrenci sayısını onayla. Tek bir EK-3 dosyası gönderilir ve daha sonra
+**Gönderim geçmişi** üzerinden indirilebilir. SMTP ayarı yoksa işlem yalnızca yerel test
+kutusu (`.eml`) oluşturur; gerçek e-posta gönderilmez. Gönderim bilgisi sigorta onayı değildir.
+
+## Tamamlananlar ve Excel
+
+Komisyonun ana sayfasındaki **Tamamlananlar** sekmesi, son staj onayı verilmiş, aktif defteri ve kapalı zarf
+teslim kaydı bulunan stajları gösterir. Sicil fişinin taranması isteğe bağlıdır; “Elden teslim
+alındı” kaydının yerine geçmez. Eski onaylar için teslim kaydı boşsa, komisyon fiziksel teslimi
+doğrulayıp başvuru detayından kaydetmeden satır listeye girmez.
+
+**Excel’i indir** listede görülen kayıtları dışarı verir; stajın durumunu değiştirmez, posta
+göndermez ve OBS’ye not girmez. Excel yalnızca komisyon hesabıyla indirilebilir. Danışmana
+aktarım ve EK-3 gönderimi ayrı işlemlerdir.
 
 ## Testler
 

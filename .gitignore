@@ -7,3 +7,6 @@ dist/
 data/
 *.db
 .env
+
+# Vite önizleme önbelleði
+.vite-local-preview/

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..models import Application, InternshipKind, Role, Status, User
 from ..security import current_user, student_only
-from ..services.excel import EK3_COLUMNS, ek3_bytes
+from ..services.excel import EK3_COLUMNS, ek3_bytes, ek3_row
 from ..services.forms import LAYOUT_KINDS, fill_ek1, fill_ek2, layout, template_path
 from ..services.mail import send_mail
 
@@ -76,6 +76,13 @@ def _render(db: Session, app: Application, form: str) -> tuple[str, bytes]:
     raise HTTPException(404, "Bilinmeyen form")
 
 
+@router.get("/applications/{app_id}/ek3")
+def ek3_preview(app_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Öğrencinin doldurduğu EK-3 satırı; sayfada tablo olarak göstermek için."""
+    row = ek3_row(1, _app(db, app_id, user))
+    return [{"label": c, "value": "" if v is None else str(v)} for c, v in zip(EK3_COLUMNS, row) if c != "Sıra No"]
+
+
 @router.get("/applications/{app_id}/forms/{form}")
 def filled_form(app_id: int, form: str, download: bool = False, user: User = Depends(current_user),
                 db: Session = Depends(get_db)):
@@ -92,6 +99,8 @@ def send_form(app_id: int, form: str, body: SendIn, user: User = Depends(student
               db: Session = Depends(get_db)):
     """Doldurulmuş formu staj yapılacak yere e-postayla gönderir (imzalatmak için)."""
     app = _app(db, app_id, user)
+    if app.start_date is None:
+        raise HTTPException(400, "Önce staj başlama tarihini girin")
     name, data = _render(db, app, form)
     title = "Zorunlu Staj Kabul Formu" if form == "ek1" else "Staj Ücretlerine İşsizlik Fonu Katkısı Bilgi Formu"
     text = (f"Merhaba,\n\nBalıkesir Üniversitesi Bilgisayar Mühendisliği öğrencisi {app.full_name}, "

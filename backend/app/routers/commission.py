@@ -1,26 +1,31 @@
-from datetime import date, datetime
+import logging
+import smtplib
+import threading
+from uuid import uuid4
+from datetime import date, datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import get_db
-from ..models import Application, CalendarEntry, DocKind, Dispatch, Status, StatusEvent, User
-from ..schemas import (ApplicationOut, CalendarIn, CalendarOut, DefterSummaryOut, DispatchIn, DispatchOut,
-                       EndDateOut, ReviewIn, TransferIn)
+from ..models import Application, CalendarEntry, DocKind, Dispatch, InternshipKind, Status, StatusEvent, User
+from ..schemas import (ApplicationOut, CalendarIn, CalendarOut, DefterSummaryOut, DispatchConfigOut, DispatchIn, DispatchMailOut, DispatchOut,
+                       CompletedInternshipOut, EndDateOut, ReviewIn, RevisionIn, TransferIn)
 from ..security import commission_only, current_user
 from ..services import calendar as cal
-from ..services import workflow
-from ..services.ai import get_provider
-from ..services.excel import transfer_bytes, write_ek3
-from ..services.mail import send_mail
+from ..services import submission_policy, workflow
+from ..services.ai import MockProvider, get_provider, read_defter
+from ..services.excel import completed_bytes, transfer_bytes, write_ek3
+from ..services.mail import find_outbox_mail, send_mail
 from ..services.review import active_doc, load_periods, save_upload
 from .applications import to_out
 
 router = APIRouter(prefix="/api", tags=["komisyon"])
+log = logging.getLogger(__name__)
 
 
 def get_app(db: Session, app_id: int) -> Application:
@@ -35,6 +40,9 @@ def do_transition(db: Session, app: Application, target: Status, user: User, not
         workflow.transition(db, app, target, user, note)
     except workflow.TransitionError as e:
         raise HTTPException(409, str(e))
+    except (smtplib.SMTPException, OSError):
+        db.rollback()
+        raise HTTPException(502, "E-posta gönderilemediği için işlem kaydedilmedi. Tekrar dene.")
 
 
 @router.get("/review/applications", response_model=list[ApplicationOut])
@@ -53,56 +61,136 @@ def list_applications(status: Status | None = None, q: str | None = None,
 
 
 @router.post("/review/applications/{app_id}/approve", response_model=ApplicationOut)
-def approve(app_id: int, body: ReviewIn, user: User = Depends(commission_only), db: Session = Depends(get_db)):
+def approve(app_id: int, note: str | None = Form(None), file: UploadFile | None = File(None),
+            user: User = Depends(commission_only), db: Session = Depends(get_db)):
+    """Komisyonun imzaladığı belgeyle onaylar; belge öğrenciye e-postayla gider ve başvurusunda görünür.
+
+    Belge zorunludur. E-posta gönderilemezse onay da kaydedilmez.
+    """
     app = get_app(db, app_id)
-    do_transition(db, app, Status.ONAYLANDI, user, body.note)
+    if not workflow.can_transition(app.status, Status.ONAYLANDI, user.role):
+        raise HTTPException(409, f"{workflow.LABELS[app.status]} durumundaki başvuru onaylanamaz.")
+    if file is None:
+        raise HTTPException(400, "Onaylamak için imzaladığın belgeyi ekle.")
+    doc = save_upload(db, app, DocKind.IMZALI_KABUL, file, user)
+    path = Path(doc.stored_path)
+    try:
+        workflow.transition(db, app, Status.ONAYLANDI, user, note or None,
+                            attachments=[(doc.original_name, path.read_bytes(), doc.content_type)])
+    except (smtplib.SMTPException, OSError):
+        db.rollback()
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            log.warning("Kaydedilmeyen imzalı belge kaldırılamadı.")
+        raise HTTPException(502, "E-posta gönderilemediği için onay kaydedilmedi. Tekrar dene.")
     db.commit()
+    db.refresh(app)
     return to_out(app)
 
 
+def revision_documents(app: Application, ids: list[int]) -> list[str]:
+    names = {DocKind.EK1: "EK-1 (imzalı)" if app.kind == InternshipKind.YAZ else "EK-1A (imzalı)",
+             DocKind.EK2: "EK-2 (imzalı)", DocKind.TRANSKRIPT: "Transkript"}
+    docs = {d.id: names[d.kind] for d in app.documents if d.active and d.kind in names}
+    if any(i not in docs for i in ids):
+        raise HTTPException(400, "Seçilen belge bu başvuruda yok")
+    return [name for i, name in docs.items() if i in ids]
+
+
 @router.post("/review/applications/{app_id}/request-revision", response_model=ApplicationOut)
-def request_revision(app_id: int, body: ReviewIn, user: User = Depends(commission_only),
+def request_revision(app_id: int, body: RevisionIn, user: User = Depends(commission_only),
                      db: Session = Depends(get_db)):
     if not (body.note or "").strip():
         raise HTTPException(400, "Öğrenciye ne düzeltmesi gerektiğini yazın")
     app = get_app(db, app_id)
-    do_transition(db, app, Status.DUZELTME_ISTENDI, user, body.note)
+    note = body.note.strip()
+    documents = revision_documents(app, body.document_ids)
+    if documents:  # notla birlikte bildirimde, e-postada ve öğrencinin ekranında görünür
+        note += "\nDüzeltilecek belgeler: " + ", ".join(documents)
+    do_transition(db, app, Status.DUZELTME_ISTENDI, user, note)
+    signed = active_doc(app, DocKind.IMZALI_KABUL)
+    if signed:  # geri alınan onayın imzalı belgesi geçerliliğini yitirir
+        signed.active = False
     db.commit()
     return to_out(app)
 
 
+@router.get("/review/dispatch/config", response_model=DispatchConfigOut)
+def dispatch_config(_: User = Depends(commission_only)):
+    s = get_settings()
+    return DispatchConfigOut(recipient=s.staj_burosu_email, mode="smtp" if s.smtp_host else "outbox")
+
+
 @router.post("/review/dispatch", response_model=DispatchOut, status_code=201)
 def dispatch(body: DispatchIn, user: User = Depends(commission_only), db: Session = Depends(get_db)):
-    """Seçilen onaylı başvuruları tek EK-3 Excel ile tek e-postada staj bürosuna gönderir."""
+    """Seçilen onaylı başvuruları tek EK-3 dosyasıyla tek e-postada staj bürosuna gönderir."""
     s = get_settings()
-    apps = db.scalars(select(Application).where(Application.id.in_(body.application_ids))
-                      .order_by(Application.full_name)).all()
-    if len(apps) != len(set(body.application_ids)):
+    ids = set(body.application_ids)
+    apps = db.scalars(select(Application).where(Application.id.in_(ids)).order_by(Application.full_name)).all()
+    if len(apps) != len(ids):
         raise HTTPException(404, "Bazı başvurular bulunamadı")
-    not_ready = [a.full_name for a in apps if a.status != Status.ONAYLANDI]
-    if not_ready:
-        raise HTTPException(409, "Yalnızca onaylanmış başvurular gönderilebilir: " + ", ".join(not_ready))
+    if any(a.status != Status.ONAYLANDI or a.dispatch_id is not None for a in apps):
+        raise HTTPException(409, "Yalnızca komisyon onaylı ve daha önce gönderilmemiş başvurular seçilebilir.")
     recipient = body.recipient or s.staj_burosu_email
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    excel = write_ek3(apps, s.upload_dir / "gonderimler" / f"EK-3_{stamp}.xlsx")
+    excel = s.upload_dir / "gonderimler" / f"EK-3_{stamp}_{uuid4().hex[:12]}.xlsx"
     d = Dispatch(sent_by=user.id, recipient=recipient, excel_path=str(excel), application_ids=[a.id for a in apps])
     db.add(d)
     db.flush()
-    for a in apps:
-        a.dispatch_id = d.id
-        workflow.transition(db, a, Status.BUROYA_GONDERILDI, user, f"Toplu gönderim #{d.id}")
+    # Aynı başvuru eşzamanlı ikinci bir toplu gönderime giremesin.
+    claimed = db.execute(update(Application).where(
+        Application.id.in_(ids), Application.status == Status.ONAYLANDI, Application.dispatch_id.is_(None),
+    ).values(dispatch_id=d.id).execution_options(synchronize_session=False))
+    if claimed.rowcount != len(ids):
+        db.rollback()
+        raise HTTPException(409, "Seçilen kayıtlardan biri değişti. Listeyi yenileyip tekrar kontrol edin.")
     names = "\n".join(f"- {a.full_name} ({a.student_no}), {a.start_date:%d.%m.%Y}-{a.end_date:%d.%m.%Y}"
                       for a in apps)
-    send_mail(recipient, f"Staj sigorta girişi - {len(apps)} öğrenci (Bilgisayar Mühendisliği)",
-              f"Sayın yetkili,\n\nAşağıdaki öğrencilerin staj sigorta girişlerinin yapılmasını rica ederiz. "
-              f"Bilgiler ekteki EK-3 listesindedir.\n\n{names}\n\nStaj Komisyonu", [Path(excel)])
+    d.subject = f"Staj sigorta girişi - {len(apps)} öğrenci (Bilgisayar Mühendisliği)"
+    d.body = ("Sayın yetkili,\n\nAşağıdaki öğrencilerin staj sigorta girişlerinin yapılmasını rica ederiz. "
+              f"Bilgiler ekteki EK-3 listesindedir.\n\n{names}\n\nStaj Komisyonu")
+    for a in apps:
+        workflow.transition(db, a, Status.BUROYA_GONDERILDI, user, f"Toplu gönderim #{d.id}", email=False)
+    db.flush()
+    try:
+        write_ek3(apps, excel)
+        send_mail(recipient, d.subject, d.body, [excel])
+    except (smtplib.SMTPException, OSError):
+        db.rollback()
+        try:
+            excel.unlink(missing_ok=True)
+        except OSError:
+            log.warning("Başarısız gönderim dosyası kaldırılamadı.")
+        raise HTTPException(502, "Gönderim tamamlanamadı. Geçmişi ve posta durumunu kontrol edin.")
     db.commit()
+    # Uygulama içi bildirim kaydedildi. Ek öğrenci e-postası, büro gönderimini geri alamaz.
+    for a in apps:
+        try:
+            send_mail(a.email, "Staj başvurusu: Staj bürosuna gönderildi",
+                      workflow.MESSAGES[Status.BUROYA_GONDERILDI])
+        except (smtplib.SMTPException, OSError):
+            log.warning("Bir öğrenciye staj durum e-postası gönderilemedi.")
     return d
 
 
 @router.get("/review/dispatches", response_model=list[DispatchOut])
 def dispatches(_: User = Depends(commission_only), db: Session = Depends(get_db)):
     return db.scalars(select(Dispatch).order_by(Dispatch.created_at.desc())).all()
+
+
+@router.get("/review/dispatches/{dispatch_id}/mail", response_model=DispatchMailOut)
+def dispatch_mail(dispatch_id: int, _: User = Depends(commission_only), db: Session = Depends(get_db)):
+    """Gönderimde büroya giden e-posta. Metni saklanmamış eski gönderimlerde outbox'a bakılır."""
+    d = db.get(Dispatch, dispatch_id)
+    if d is None:
+        raise HTTPException(404, "Gönderim bulunamadı")
+    attachment = Path(d.excel_path).name
+    subject, body = (d.subject, d.body) if d.body else (find_outbox_mail(attachment) or (None, None))
+    students = db.scalars(select(Application.full_name).where(Application.id.in_(d.application_ids))
+                          .order_by(Application.full_name)).all()
+    return DispatchMailOut(recipient=d.recipient, created_at=d.created_at, subject=subject, body=body,
+                           attachment=attachment, students=students)
 
 
 @router.get("/review/dispatches/{dispatch_id}/excel")
@@ -113,24 +201,12 @@ def dispatch_excel(dispatch_id: int, _: User = Depends(commission_only), db: Ses
     return FileResponse(d.excel_path, filename=Path(d.excel_path).name)
 
 
-@router.post("/review/applications/{app_id}/signed-document", response_model=ApplicationOut)
-def upload_signed(app_id: int, file: UploadFile = File(...), user: User = Depends(commission_only),
-                  db: Session = Depends(get_db)):
-    """Komisyonun imzaladığı kabul formunu yükler; öğrenci görür ve SGK hatırlatması alır."""
-    app = get_app(db, app_id)
-    if app.status != Status.BUROYA_GONDERILDI:
-        raise HTTPException(409, "İmzalı belge staj bürosuna gönderimden sonra yüklenir")
-    save_upload(db, app, DocKind.IMZALI_KABUL, file, user)
-    do_transition(db, app, Status.IMZALI_BELGE_YUKLENDI, user, None)
-    db.commit()
-    db.refresh(app)
-    return to_out(app)
-
-
 @router.post("/review/applications/{app_id}/defter/approve", response_model=ApplicationOut)
 def approve_defter(app_id: int, body: ReviewIn, user: User = Depends(commission_only), db: Session = Depends(get_db)):
     """Defter ve sicil fişi uygun: staj onaylanır."""
     app = get_app(db, app_id)
+    if not app.sicil_received_at or active_doc(app, DocKind.DEFTER) is None:
+        raise HTTPException(409, "Stajı onaylamak için defter ve sicil fişinin elden teslim kaydı gerekir.")
     do_transition(db, app, Status.STAJ_ONAYLANDI, user, body.note)
     db.commit()
     return to_out(app)
@@ -146,8 +222,30 @@ def defter_revision(app_id: int, body: ReviewIn, user: User = Depends(commission
     return to_out(app)
 
 
-SICIL_STATUSES = (Status.IMZALI_BELGE_YUKLENDI, Status.DEFTER_BEKLENIYOR, Status.DEFTER_INCELEMEDE,
-                  Status.DEFTER_DUZELTME_ISTENDI, Status.STAJ_ONAYLANDI)
+SICIL_STATUSES = (Status.BUROYA_GONDERILDI, Status.IMZALI_BELGE_YUKLENDI, Status.DEFTER_BEKLENIYOR,
+                  Status.DEFTER_INCELEMEDE, Status.DEFTER_DUZELTME_ISTENDI, Status.STAJ_ONAYLANDI, Status.AKTARILDI)
+
+
+@router.post("/review/applications/{app_id}/sicil-received", response_model=ApplicationOut)
+def record_sicil_receipt(app_id: int, user: User = Depends(commission_only), db: Session = Depends(get_db)):
+    """Kapalı zarfın fiziksel teslimini kaydet. Tarama bu kaydın yerine geçmez."""
+    app = get_app(db, app_id)
+    if app.status not in SICIL_STATUSES:
+        raise HTTPException(409, "Sicil fişi bu aşamada teslim alınamaz.")
+    if app.sicil_received_at is None:
+        now = datetime.now(timezone.utc)
+        changed = db.execute(update(Application).where(
+            Application.id == app_id, Application.sicil_received_at.is_(None),
+            Application.status.in_(SICIL_STATUSES),
+        ).values(sicil_received_at=now).execution_options(synchronize_session=False))
+        if changed.rowcount == 1:
+            db.add(StatusEvent(application=app, from_status=app.status, to_status=app.status,
+                               actor_id=user.id, note="Kapalı zarfla gelen sicil fişi teslim alındı."))
+        db.commit()
+        db.refresh(app)
+        if app.sicil_received_at is None:
+            raise HTTPException(409, "Başvurunun durumu değişti; tekrar kontrol edin.")
+    return to_out(app)
 
 
 @router.post("/review/applications/{app_id}/sicil", response_model=ApplicationOut)
@@ -156,39 +254,80 @@ def upload_sicil(app_id: int, file: UploadFile = File(...), user: User = Depends
     """Kapalı zarfla elden gelen sicil fişini hoca tarayıp yükler."""
     app = get_app(db, app_id)
     if app.status not in SICIL_STATUSES:
-        raise HTTPException(409, "Sicil fişi imzalı belge yüklendikten sonra eklenir")
+        raise HTTPException(409, "Sicil fişi staj bürosuna gönderimden sonra eklenir")
     save_upload(db, app, DocKind.SICIL, file, user)
     db.commit()
     db.refresh(app)
     return to_out(app)
 
 
+SUMMARY_LOCK = threading.Lock()  # aynı defter için iki kez YZ çağrısı yapılmasın
+
+
+def make_summary(db: Session, app_id: int, *, refresh: bool) -> DefterSummaryOut:
+    with SUMMARY_LOCK:
+        doc = active_doc(get_app(db, app_id), DocKind.DEFTER)
+        if doc is None:
+            raise HTTPException(404, "Defter yüklenmemiş")
+        db.refresh(doc)
+        provider = get_provider()
+        ai_on = provider.source == "yz"
+        if refresh and not ai_on:
+            raise HTTPException(409, "YZ bağlı değil")
+        if doc.summary and not refresh and (doc.summary_source == "yz" or ai_on):
+            return DefterSummaryOut(pages=doc.summary_pages or 0, summary=doc.summary,
+                                    source=doc.summary_source or "basit", can_refresh=ai_on)
+        path = Path(doc.stored_path)
+        text, pages = read_defter(path)
+        try:
+            summary, source = provider.summarize_defter(text, path, pages), provider.source
+        except Exception as e:  # YZ hatası hocanın işini durdurmaz; ayrıntı gösterilmez.
+            log.warning("Defter özeti YZ ile üretilemedi: %s", type(e).__name__)
+            if doc.summary_source == "yz":
+                raise HTTPException(502, "Özet yenilenemedi; önceki özet duruyor.")
+            summary, source = MockProvider().summarize_defter(text), "basit"
+        if ai_on:  # basit özet de saklanır ki hata sürerken her açılışta yeniden çağrılmasın
+            doc.summary, doc.summary_source, doc.summary_pages = summary, source, pages
+            db.commit()
+        return DefterSummaryOut(pages=pages, summary=summary, source=source, can_refresh=ai_on)
+
+
 @router.get("/review/applications/{app_id}/defter-summary", response_model=DefterSummaryOut)
 def defter_summary(app_id: int, _: User = Depends(commission_only), db: Session = Depends(get_db)):
-    """Defterin metnini çıkarıp hoca için kısa özet üretir. Karar vermez."""
-    app = get_app(db, app_id)
-    doc = active_doc(app, DocKind.DEFTER)
-    if doc is None:
-        raise HTTPException(404, "Defter yüklenmemiş")
-    text, pages = "", 0
-    if doc.stored_path.lower().endswith(".pdf"):
-        from pypdf import PdfReader
+    """Hoca için defter özeti. Karar vermez; YZ özeti defterle birlikte saklanır."""
+    return make_summary(db, app_id, refresh=False)
 
-        try:
-            reader = PdfReader(doc.stored_path)
-            pages = len(reader.pages)
-            text = "\n".join((p.extract_text() or "") for p in reader.pages)
-        except Exception:
-            text = ""
-    provider = get_provider()
-    try:
-        summary = provider.summarize_defter(text)
-        source = provider.source
-    except Exception:
-        from ..services.ai import MockProvider
 
-        summary, source = MockProvider().summarize_defter(text), "basit"
-    return DefterSummaryOut(pages=pages, summary=summary, source=source)
+@router.post("/review/applications/{app_id}/defter-summary", response_model=DefterSummaryOut)
+def refresh_defter_summary(app_id: int, _: User = Depends(commission_only), db: Session = Depends(get_db)):
+    return make_summary(db, app_id, refresh=True)
+
+
+def completed_applications(db: Session) -> list[Application]:
+    """Excel ve liste birebir aynı uygunluk koşulunu kullanır."""
+    stmt = select(Application).where(
+        Application.status.in_((Status.STAJ_ONAYLANDI, Status.AKTARILDI)),
+        Application.sicil_received_at.is_not(None),
+        Application.documents.any(kind=DocKind.DEFTER, active=True),
+    ).order_by(Application.end_date.desc(), Application.full_name, Application.id)
+    return list(db.scalars(stmt))
+
+
+@router.get("/review/completed", response_model=list[CompletedInternshipOut])
+def list_completed(_: User = Depends(commission_only), db: Session = Depends(get_db)):
+    result = [CompletedInternshipOut.model_validate(app) for app in completed_applications(db)]
+    for row in result:
+        if row.sicil_received_at.tzinfo is None:
+            row.sicil_received_at = row.sicil_received_at.replace(tzinfo=timezone.utc)
+    return result
+
+
+@router.get("/review/completed/excel")
+def download_completed(_: User = Depends(commission_only), db: Session = Depends(get_db)):
+    return Response(completed_bytes(completed_applications(db)),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="tamamlanan_stajlar.xlsx"',
+                             "Cache-Control": "no-store"})
 
 
 @router.post("/review/transfer", response_model=list[ApplicationOut])
@@ -263,4 +402,5 @@ def end_date(start: date, days: float, saturday: bool = False, weekdays: str | N
         end = cal.compute_end_date(start, days, periods, saturday, wd)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    return EndDateOut(end_date=end, earliest_summer_start=cal.earliest_summer_start(start.year, periods))
+    return EndDateOut(end_date=end, earliest_summer_start=cal.earliest_summer_start(start.year, periods),
+                      delivery=submission_policy.delivery_timing(start))

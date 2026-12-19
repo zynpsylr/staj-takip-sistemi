@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../App'
-import { api, getToken, type Application } from '../api'
-import { AiNotice, DocumentViewer, History, StatusBadge, Stepper, Summary } from '../components/common'
-import { PdfFrame } from '../components/OfficialForm'
+import { api, fmtDateTime, type Application } from '../api'
+import { AiNotice, appTitle, docLabel, DocumentViewer, History, StatusBadge, Stepper } from '../components/common'
+import { DEFTER_OPEN, DefterUpload } from '../components/DefterUpload'
+import './ApplicationDetail.css'
 
-const END: Application['status'][] = ['imzali_belge_yuklendi', 'defter_bekleniyor', 'defter_duzeltme_istendi']
-const SICIL: Application['status'][] = [...END, 'defter_incelemede', 'staj_onaylandi']
+const SICIL: Application['status'][] = [...DEFTER_OPEN, 'defter_incelemede', 'staj_onaylandi', 'aktarildi']
 
-interface DefterSummary { pages: number; summary: string; source: string }
+interface DefterSummary { pages: number; summary: string; source: string; can_refresh: boolean }
 
 export default function ApplicationDetail() {
   const { id } = useParams()
@@ -16,14 +16,35 @@ export default function ApplicationDetail() {
   const [app, setApp] = useState<Application | null>(null)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
+  const [signed, setSigned] = useState<File | null>(null)
+  const [approving, setApproving] = useState(false)
+  const [decision, setDecision] = useState<'approve' | 'revise' | null>(null)
+  const [fixDocs, setFixDocs] = useState<number[]>([])
   const commission = user?.role === 'commission'
   const [summary, setSummary] = useState<DefterSummary | null>(null)
+  const [summarizing, setSummarizing] = useState(false)
 
   useEffect(() => {
     setSummary(null)
-    if (commission && app?.status === 'defter_incelemede')
-      api<DefterSummary>(`/api/review/applications/${app.id}/defter-summary`).then(setSummary).catch(() => {})
+    if (!commission || app?.status !== 'defter_incelemede') return
+    let current = true
+    setSummarizing(true)
+    api<DefterSummary>(`/api/review/applications/${app.id}/defter-summary`)
+      .then((s) => { if (current) setSummary(s) })
+      .catch(() => {})
+      .finally(() => { if (current) setSummarizing(false) })
+    return () => { current = false }
   }, [commission, app?.id, app?.status])
+
+  async function resummarize() {
+    setError('')
+    setSummarizing(true)
+    try {
+      setSummary(await api<DefterSummary>(`/api/review/applications/${id}/defter-summary`, { method: 'POST' }))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally { setSummarizing(false) }
+  }
 
   useEffect(() => {
     if (app && window.location.hash === '#defter') document.getElementById('defter')?.scrollIntoView({ behavior: 'smooth' })
@@ -43,27 +64,6 @@ export default function ApplicationDetail() {
     }
   }
 
-  async function uploadEnd(kind: 'defter' | 'sicil', file: File) {
-    setError('')
-    const body = new FormData()
-    body.set('file', file)
-    const res = await fetch(`/api/applications/${id}/documents/${kind}`, {
-      method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body,
-    })
-    const data = await res.json()
-    if (res.ok) setApp(data)
-    else setError(typeof data.detail === 'string' ? data.detail : 'Dosya yüklenemedi')
-  }
-
-  async function submitDefter() {
-    setError('')
-    try {
-      setApp(await api<Application>(`/api/applications/${id}/defter/submit`, { method: 'POST' }))
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-
   async function transfer() {
     setError('')
     try {
@@ -74,28 +74,76 @@ export default function ApplicationDetail() {
     }
   }
 
-  async function uploadSigned(file: File, path = 'signed-document') {
+  function closeDecision() {
+    setDecision(null)
+    setNote('')
+    setSigned(null)
+    setFixDocs([])
     setError('')
-    const body = new FormData()
-    body.set('file', file)
-    const res = await fetch(`/api/review/applications/${id}/${path}`, {
-      method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body,
-    })
-    const data = await res.json()
-    if (res.ok) setApp(data)
-    else setError(typeof data.detail === 'string' ? data.detail : 'Dosya yüklenemedi')
+  }
+
+  async function requestRevision() {
+    if (!note.trim() || approving) return
+    setError('')
+    setApproving(true)
+    try {
+      setApp(await api<Application>(`/api/review/applications/${id}/request-revision`, {
+        method: 'POST', body: JSON.stringify({ note: note.trim(), document_ids: fixDocs }),
+      }))
+      closeDecision()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally { setApproving(false) }
+  }
+
+  async function decideDefter() {
+    if (approving) return
+    setError('')
+    setApproving(true)
+    try {
+      const path = decision === 'approve' ? 'defter/approve' : 'defter/request-revision'
+      setApp(await api<Application>(`/api/review/applications/${id}/${path}`, {
+        method: 'POST', body: JSON.stringify({ note: note.trim() || null }),
+      }))
+      closeDecision()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally { setApproving(false) }
+  }
+
+  /** Komisyonun imzaladığı belgeyle onaylar; belge öğrenciye e-postayla gider. */
+  async function approve() {
+    if (!signed || approving) return
+    setError('')
+    setApproving(true)
+    try {
+      const body = new FormData()
+      body.set('file', signed)
+      if (note.trim()) body.set('note', note.trim())
+      setApp(await api<Application>(`/api/review/applications/${id}/approve`, { method: 'POST', body }))
+      closeDecision()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally { setApproving(false) }
   }
 
   if (!app) return <p>{error || 'Yükleniyor…'}</p>
 
+  const studentDocs = app.documents.filter((d) => d.active && ['ek1', 'ek2', 'transkript'].includes(d.kind))
+  const activeDefter = app.documents.find((d) => d.kind === 'defter' && d.active)
   return (
-    <div className="grid">
-      <section>
-        <div className="row-between">
-          <h1>{app.full_name}: {app.company_name}</h1>
-          <StatusBadge status={app.status} />
+    <div className={'grid application-detail ' + (commission ? 'commission-detail' : 'student-detail')}>
+      <header className="review-overview">
+        <Link className="small" to="/">{commission ? "← Staj başvuruları" : "← Stajlarım"}</Link>
+        <div className="review-title">
+          <div><h1>{appTitle(app)}</h1><p className="muted small">{[app.student_no && 'No: ' + app.student_no, app.email].filter(Boolean).join(' · ')}</p></div>
+          <div className="review-status"><StatusBadge status={app.status} student={!commission} />
+            {app.submitted_at && <span className="muted small">Gönderim: {fmtDateTime(app.submitted_at)}</span>}
+          </div>
         </div>
-        <Stepper status={app.status} />
+        <Stepper status={app.status} student={!commission} />
+      </header>
+      <section className="review-main">
         {commission && app.checks && <AiNotice checks={app.checks} />}
         {app.status === 'duzeltme_istendi' && (
           <div className="note">
@@ -107,108 +155,137 @@ export default function ApplicationDetail() {
           <p className="info">Bu başvuru henüz gönderilmedi. <Link to={`/basvuru/${app.id}/adim`}>Tamamla ve gönder</Link></p>
         )}
 
-        {!commission && END.includes(app.status) && (
-          <section className="card defter-card" id="defter">
-            <h2 style={{ marginTop: 0 }}>Staj defteri ekle</h2>
-            {app.status === 'defter_duzeltme_istendi' && <p className="note">Hocanın notu: {app.commission_note}</p>}
-            <div className="end-uploads">
-              {([['defter', 'Staj defteri', '.pdf'], ['sicil', 'Staj sicil fişi', '.pdf,.png,.jpg,.jpeg']] as const).map(([k, label, accept]) => {
-                const doc = app.documents.find((d) => d.kind === k && d.active)
-                return (
-                  <div key={k} className={`end-upload ${doc ? 'ok' : ''}`}>
-                    <strong>{label}</strong>
-                    {doc && <span className="file-name">{doc.original_name}</span>}
-                    <div className="add-file">
-                      <label className={`button ${doc ? 'secondary' : ''}`}>
-                        {doc ? 'Değiştir' : 'Yükle'}
-                        <input type="file" accept={accept} hidden onChange={(e) => e.target.files?.[0] && uploadEnd(k, e.target.files[0])} />
-                      </label>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-            <button onClick={submitDefter} disabled={!app.documents.some((d) => d.kind === 'defter' && d.active)}>
-              {app.status === 'defter_duzeltme_istendi' ? 'Düzeltilmiş defteri gönder' : 'Hocaya gönder'}
-            </button>
-            {error && <p className="error">{error}</p>}
-          </section>
-        )}
+        {!commission && DEFTER_OPEN.includes(app.status) && <DefterUpload app={app} onChange={setApp} samples />}
 
-        <h2>Bilgiler</h2>
-        <Summary app={app} />
-        <h2>Belgeler</h2>
+        {!commission && SICIL.includes(app.status) && (
+          <p className="info">{app.sicil_received_at
+            ? 'Sicil fişinin elden teslimi komisyon tarafından kaydedildi.'
+            : 'Sicil fişini kapalı zarfla komisyona elden teslim et.'}</p>
+        )}
+        <div className="card review-documents">
+          <h2>Belgeler</h2>
         <DocumentViewer
           docs={app.documents}
-          extra={[
-            { key: 'ek1-form', label: `${app.kind === 'yaz' ? 'EK-1' : 'EK-1A'} (sistemde doldurulan)`, render: () => <PdfFrame src={`/api/applications/${app.id}/forms/ek1`} title="EK-1" /> },
-            ...(app.paid ? [{ key: 'ek2-form', label: 'EK-2 (sistemde doldurulan)', render: () => <PdfFrame src={`/api/applications/${app.id}/forms/ek2`} title="EK-2" /> }] : []),
-          ]}
+          kind={app.kind}
+          appId={app.id}
+          studentNo={app.student_no}
         />
+        </div>
       </section>
 
-      <aside>
+      <aside className="review-sidebar">
         {commission && app.status === 'hoca_incelemesinde' && (
           <div className="card">
-            <h2>Karar</h2>
-            <label>
-              Öğrenciye not (düzeltme isterken zorunlu)
-              <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={4} />
-            </label>
-            <div className="row">
-              <button onClick={() => act('approve', { note: note || null })}>Onayla</button>
-              <button className="secondary" onClick={() => act('request-revision', { note })}>Düzeltme iste</button>
-            </div>
+            {!decision && (
+              <div className="row">
+                <button onClick={() => setDecision('approve')}>Onayla</button>
+                <button className="secondary" onClick={() => setDecision('revise')}>Düzeltme iste</button>
+              </div>
+            )}
+            {decision === 'approve' && (
+              <>
+                <div className="add-file signed-file">
+                  <label className="button secondary">
+                    {signed ? 'İmzalı belgeyi değiştir' : 'İmzalı belgeyi ekle'}
+                    <input type="file" accept=".pdf,.png,.jpg,.jpeg" hidden disabled={approving} onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ''
+                      if (file) setSigned(file)
+                    }} />
+                  </label>
+                  {signed && <span className="file-name">{signed.name}</span>}
+                </div>
+                <label>
+                  Not (isteğe bağlı)
+                  <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+                </label>
+                <p className="muted small">Belge ve not öğrenciye hem uygulamadan hem e-postayla gidecek.</p>
+                <div className="row">
+                  <button disabled={!signed || approving} title={signed ? undefined : 'Önce imzalı belgeyi ekle'} onClick={approve}>{approving ? 'Gönderiliyor…' : 'Onayla'}</button>
+                  <button className="secondary" disabled={approving} onClick={closeDecision}>Vazgeç</button>
+                </div>
+              </>
+            )}
+            {decision === 'revise' && (
+              <>
+                <label>
+                  Düzeltilecekler
+                  <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={4} autoFocus />
+                </label>
+                {studentDocs.map((d) => (
+                  <label key={d.id} className="fix-doc">
+                    <input type="checkbox" checked={fixDocs.includes(d.id)}
+                      onChange={(e) => setFixDocs(e.target.checked ? [...fixDocs, d.id] : fixDocs.filter((i) => i !== d.id))} />
+                    {docLabel(d.kind, app.kind)}
+                  </label>
+                ))}
+                <p className="muted small">Mesaj öğrenciye hem uygulamadan hem e-postayla gidecek.</p>
+                <div className="row">
+                  <button disabled={!note.trim() || approving} onClick={requestRevision}>{approving ? 'Gönderiliyor…' : 'Gönder'}</button>
+                  <button className="secondary" disabled={approving} onClick={closeDecision}>Vazgeç</button>
+                </div>
+              </>
+            )}
           </div>
         )}
         {commission && app.status === 'onaylandi' && (
           <div className="card">
-            <p>Onaylandı. Ana sayfadan diğer onaylılarla birlikte staj bürosuna gönderebilirsin.</p>
+            <p>Onaylandı. <Link to="/staj-burosu">Staj Bürosu</Link> ekranından diğer onaylılarla birlikte gönderebilirsin.</p>
             <button className="secondary" onClick={() => {
               const n = prompt('Onayı geri alıp düzeltme iste. Öğrenciye not:')
               if (n) act('request-revision', { note: n })
             }}>Onayı geri al</button>
           </div>
         )}
-        {commission && app.status === 'buroya_gonderildi' && (
-          <div className="card">
-            <h2>İmzalı belge</h2>
-            <p className="muted">İmzaladığın kabul formunu tarayıp yükle; öğrenci görür ve SGK hatırlatması alır.</p>
-            <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => e.target.files?.[0] && uploadSigned(e.target.files[0])} />
-          </div>
-        )}
         {commission && app.status === 'defter_incelemede' && (
           <div className="card">
-            <h2>Defter</h2>
-            {summary && (
+            {!app.sicil_received_at && <p className="muted small">Onaydan önce sicil fişinin elden teslimini kaydet.</p>}
+            {(summary || summarizing) && (
               <div className="defter-summary">
-                <strong>{summary.source === 'yz' ? 'YZ özeti' : 'Özet'}{summary.pages ? `, ${summary.pages} sayfa` : ''}</strong>
-                <p>{summary.summary}</p>
+                <div className="row-between">
+                  <strong>{summary?.source === 'yz' ? 'YZ özeti' : 'Özet'}{summary?.pages ? `, ${summary.pages} sayfa` : ''}</strong>
+                  {summary?.can_refresh && <button type="button" className="link" disabled={summarizing} onClick={resummarize}>Yeniden özetle</button>}
+                </div>
+                <p>{summarizing ? 'Hazırlanıyor…' : summary?.summary}</p>
               </div>
             )}
-            <label>
-              Öğrenciye not (düzeltme isterken zorunlu)
-              <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={4} />
-            </label>
-            <div className="row">
-              <button onClick={() => act('defter/approve', { note: note || null })}>Stajı onayla</button>
-              <button className="secondary" onClick={() => act('defter/request-revision', { note })}>Düzeltme iste</button>
-            </div>
+            {!decision && (
+              <div className="row">
+                <button disabled={!app.sicil_received_at || !activeDefter} onClick={() => setDecision('approve')}>Stajı onayla</button>
+                <button className="secondary" onClick={() => setDecision('revise')}>Düzeltme iste</button>
+              </div>
+            )}
+            {decision && (
+              <>
+                <label>
+                  {decision === 'approve' ? 'Not (isteğe bağlı)' : 'Düzeltilecekler'}
+                  <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={decision === 'approve' ? 2 : 4} autoFocus />
+                </label>
+                <p className="muted small">Mesaj öğrenciye hem uygulamadan hem e-postayla gidecek.</p>
+                <div className="row">
+                  <button disabled={approving || (decision === 'revise' && !note.trim())} onClick={decideDefter}>
+                    {approving ? 'Gönderiliyor…' : decision === 'approve' ? 'Stajı onayla' : 'Gönder'}
+                  </button>
+                  <button className="secondary" disabled={approving} onClick={closeDecision}>Vazgeç</button>
+                </div>
+              </>
+            )}
           </div>
         )}
         {commission && SICIL.includes(app.status) && (() => {
-          const sicil = app.documents.find((d) => d.kind === 'sicil' && d.active)
           return (
             <div className="card">
               <h2>Sicil fişi</h2>
-              {sicil && <p className="file-name">{sicil.original_name}</p>}
-              <div className="add-file">
-                <label className={`button ${sicil ? 'secondary' : ''}`}>
-                  {sicil ? 'Değiştir' : 'Sicil fişini yükle'}
-                  <input type="file" accept=".pdf,.png,.jpg,.jpeg" hidden
-                    onChange={(e) => e.target.files?.[0] && uploadSigned(e.target.files[0], 'sicil')} />
-                </label>
-              </div>
+              {app.sicil_received_at ? (
+                <p className="muted small">Elden teslim kaydı: {fmtDateTime(app.sicil_received_at)}</p>
+              ) : (
+                <>
+                  <p className="muted small">Kapalı zarf eline ulaştığında teslimi kaydet.</p>
+                  <button type="button" className="secondary" onClick={() => act('sicil-received', {})}>
+                    Elden teslim alındı
+                  </button>
+                </>
+              )}
             </div>
           )
         })()}
@@ -219,8 +296,12 @@ export default function ApplicationDetail() {
           </div>
         )}
         {error && <p className="error">{error}</p>}
-        <h2>İşlem geçmişi</h2>
-        <History app={app} />
+        {app.events.some((e) => e.to_status !== 'taslak') && (
+          <div className="card review-history">
+            <h2>İşlem geçmişi</h2>
+            <History app={app} student={!commission} newestFirst />
+          </div>
+        )}
       </aside>
     </div>
   )

@@ -36,6 +36,14 @@ def test_donem_ici_weekdays():
     assert cal.compute_end_date(date(2026, 3, 2), 9, P, weekdays=[0, 2, 4]) == date(2026, 3, 20)
 
 
+def test_donem_ici_selected_weekend_still_respects_saturday_and_sunday():
+    saturday, sunday = date(2026, 3, 7), date(2026, 3, 8)
+    assert cal.day_value(saturday, P, False, [5, 6]) == 0
+    assert cal.day_value(saturday, P, True, [5, 6]) == 1
+    assert cal.day_value(saturday, P, True, [0, 2, 4]) == 0
+    assert cal.day_value(sunday, P, True, [5, 6]) == 0
+
+
 def test_earliest_summer_start_after_makeup_exams():
     assert cal.earliest_summer_start(2026, P) == date(2026, 7, 13)
 

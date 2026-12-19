@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..models import Application, CalendarEntry, DocKind, Document, Status, User
 from . import calendar as cal
-from .ai import get_provider
+from .ai import get_provider, unknown_checks
 from .checks import run_rule_checks
 
 ALLOWED_TYPES = {"application/pdf": ".pdf", "image/png": ".png", "image/jpeg": ".jpg"}
@@ -62,15 +62,15 @@ def run_checks(db: Session, app: Application, applied_on: date | None = None) ->
     ek1 = active_doc(app, DocKind.EK1)
     try:
         visual = get_provider().check_application(app, Path(ek1.stored_path) if ek1 else None)
-    except Exception as e:  # YZ hatası başvuruyu engellemez
-        from .ai import MockProvider
-        visual = MockProvider().check_application(app, None)
-        for v in visual:
-            v.message = f"YZ servisine ulaşılamadı: {e}"
+    except Exception:  # YZ hatası başvuruyu engellemez; hata ayrıntıları öğrenciye gösterilmez.
+        visual = unknown_checks("YZ ön kontrolü tamamlanamadı; belgeyi hoca incelemeli.")
     app.checks = [c.dict() for c in sorted(rules + visual, key=lambda c: c.no)]
 
 
 def fill_dates(db: Session, app: Application) -> None:
+    if app.start_date is None:
+        app.end_date = None
+        return
     weekdays = app.weekdays if app.kind.value == "donem_ici" else None
     app.end_date = cal.compute_end_date(app.start_date, app.work_days, load_periods(db),
                                         app.saturday_included, weekdays)

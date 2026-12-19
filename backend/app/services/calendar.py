@@ -44,10 +44,9 @@ def fixed_holidays(year: int) -> list[Period]:
 def day_value(d: date, periods: list[Period], saturday: bool, weekdays: list[int] | None = None) -> float:
     """Bir günün kaç iş günü sayıldığı: 0, 0.5 veya 1."""
     wd = d.weekday()
-    if weekdays is not None:
-        if wd not in weekdays:
-            return 0.0
-    elif wd == 6 or (wd == 5 and not saturday):
+    if wd == 6 or (wd == 5 and not saturday):
+        return 0.0
+    if weekdays is not None and wd not in weekdays:
         return 0.0
     all_periods = periods + fixed_holidays(d.year)
     if any(p.kind == CalendarKind.TATIL and p.contains(d) for p in all_periods):
