@@ -4,15 +4,13 @@ import { Link } from 'react-router-dom'
 import { api, download, fmtDate, fmtDateTime, type Application, type Dispatch, type DispatchMail } from '../api'
 
 type DispatchConfig = { recipient: string; mode: 'smtp' | 'outbox' }
-type Prepared = { recipient: string; ids: number[]; names: string[] }
 
 export default function InternshipBureau() {
   const [rows, setRows] = useState<Application[]>([])
   const [history, setHistory] = useState<Dispatch[]>([])
   const [config, setConfig] = useState<DispatchConfig | null>(null)
-  const [recipient, setRecipient] = useState('')
+  const [recipient, setRecipient] = useState("")
   const [selected, setSelected] = useState<number[]>([])
-  const [prepared, setPrepared] = useState<Prepared | null>(null)
   const [showHistory, setShowHistory] = useState(false)
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
@@ -41,16 +39,15 @@ export default function InternshipBureau() {
   }
 
   async function send() {
-    if (!prepared || sending) return
+    if (!selected.length || sending) return
     setSending(true)
     setError('')
     setNotice('')
     try {
       const result = await api<Dispatch>('/api/review/dispatch', {
         method: 'POST',
-        body: JSON.stringify({ application_ids: prepared.ids, recipient: prepared.recipient }),
+        body: JSON.stringify({ application_ids: selected, recipient }),
       })
-      setPrepared(null)
       setSelected([])
       setRows((old) => old.filter((app) => !result.application_ids.includes(app.id)))
       setHistory((old) => [result, ...old.filter((dispatch) => dispatch.id !== result.id)])
@@ -59,7 +56,6 @@ export default function InternshipBureau() {
         : `${result.application_ids.length} öğrenci için EK-3 test kutusuna kaydedildi. Gerçek e-posta gönderilmedi.`)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gönderim tamamlanmadı.')
-      setPrepared(null)
       await refresh().catch(() => undefined)
     } finally {
       setSending(false)
@@ -89,45 +85,29 @@ export default function InternshipBureau() {
         <div className="card bureau-panel">
           <div className="row-between">
             <h2>Gönderilecek öğrenciler</h2>
-            <button type="button" className="secondary" disabled={!!prepared || loading}
-              onClick={() => setSelected(selected.length === rows.length ? [] : rows.map((row) => row.id))}>
-              {selected.length === rows.length ? 'Seçimi temizle' : 'Tümünü seç'}
-            </button>
+            <div className="bureau-actions">
+              {selected.length > 0 && <span className="muted small">{selected.length} öğrenci seçildi</span>}
+              <button type="button" className="secondary" disabled={sending || loading}
+                onClick={() => setSelected(selected.length === rows.length ? [] : rows.map((row) => row.id))}>
+                {selected.length === rows.length ? 'Seçimi temizle' : 'Tümünü seç'}
+              </button>
+              {selected.length > 0 && (
+                <button type="button" disabled={sending || !config || !recipient} title={recipient} onClick={send}>
+                  {sending ? 'Gönderiliyor…' : 'Gönder'}
+                </button>
+              )}
+            </div>
           </div>
           <ul className="bureau-students" aria-label="Onaylanmış öğrenciler">
             {rows.map((row) => (
               <li key={row.id}>
                 <input type="checkbox" aria-label={`${row.full_name} seç`} checked={selected.includes(row.id)}
-                  disabled={!!prepared || loading} onChange={() => toggle(row.id)} />
+                  disabled={sending || loading} onChange={() => toggle(row.id)} />
                 <div><Link to={`/basvuru/${row.id}`}>{row.full_name}</Link><div className="muted small">{row.student_no} · {row.company_name}</div></div>
                 <div className="muted small">{fmtDate(row.start_date)} – {fmtDate(row.end_date)}</div>
               </li>
             ))}
           </ul>
-          {prepared ? (
-            <div className="bureau-confirm">
-              <h3>Gönderimi kontrol et</h3>
-              <p><strong>Alıcı:</strong> {prepared.recipient}<br /><strong>Ek:</strong> Tek EK-3 Excel · {prepared.ids.length} öğrenci</p>
-              <details><summary>Seçilen öğrenciler</summary><ul>{prepared.names.map((name, i) => <li key={prepared.ids[i]}>{name}</li>)}</ul></details>
-              <div className="row">
-                <button type="button" disabled={sending} onClick={send}>
-                  {sending ? 'İşleniyor…' : config?.mode === 'outbox' ? 'Test gönderimini kaydet' : 'E-postayı gönder'}
-                </button>
-                <button type="button" className="secondary" disabled={sending} onClick={() => setPrepared(null)}>Geri</button>
-              </div>
-            </div>
-          ) : (
-            <form className="bureau-send" onSubmit={(e) => {
-              e.preventDefault()
-              const group = rows.filter((row) => selected.includes(row.id))
-              if (group.length && config) setPrepared({ recipient: recipient.trim(), ids: group.map((row) => row.id), names: group.map((row) => row.full_name) })
-            }}>
-              <label>Büro e-posta adresi
-                <input type="email" required value={recipient} onChange={(e) => setRecipient(e.target.value)} />
-              </label>
-              <button type="submit" disabled={!selected.length || !config || !recipient.trim()}>{selected.length} öğrenci için hazırla</button>
-            </form>
-          )}
         </div>
       )}
       {showHistory && (
