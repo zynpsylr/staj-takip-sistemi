@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .db import Base, SessionLocal, add_missing_columns, allow_null, engine
-from .routers import applications, auth, commission, forms
+from .routers import applications, auth, chat, commission, forms
 from .seed import seed_calendar, seed_demo_users
 
 
@@ -32,6 +32,7 @@ app.include_router(auth.router)
 app.include_router(applications.router)
 app.include_router(commission.router)
 app.include_router(forms.router)
+app.include_router(chat.router)
 
 
 @app.get("/api/health")

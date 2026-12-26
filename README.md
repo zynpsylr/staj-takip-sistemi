@@ -11,13 +11,29 @@ Yapay zeka yalnızca ön kontrol yapar ve uyarı üretir; her kararı staj komis
 | --- | --- | --- |
 | 2 | Giriş, başvuru ve belge yükleme, 24 maddelik ön kontrol, komisyon onay/düzeltme, staj bürosuna toplu gönderim (EK-3 Excel), imzalı belge, bildirimler, akademik takvim | Tamam |
 | 3 | YZ ile belge kontrolü (OpenAI), staj defteri yükleme ve özeti, sayfa bazlı red, sicil fişi, "Aktar" Excel'i | Sırada |
-| 4 | Staj asistanı (chatbot), staj bilgi sayfası | Sonra |
+| 4 | Staj asistanı (RAG chatbot), staj bilgi sayfası | Asistan eklendi |
 
 ## Teknoloji
 
 - **Arka uç:** Python 3.13, FastAPI, SQLAlchemy, PostgreSQL (testlerde SQLite)
 - **Ön yüz:** React + TypeScript (Vite)
 - **Kurulum:** Docker Compose
+- **Staj asistanı:** LangChain (text splitter, OpenAI sohbet ve embedding), bellek içi vektör dizini
+
+## Staj asistanı (RAG chatbot)
+
+Kenar çubuğundaki **Staj asistanı** sayfası, `backend/app/assets/kaynaklar/` klasöründeki belgelere (staj
+yönergesi, el kitabı, akademik takvim, EK formları, defter ve sicil şablonları) göre soru cevaplar.
+
+1. Belgeler sayfa sayfa okunur (pypdf, python-docx, openpyxl) ve 1000 karakterlik parçalara bölünür.
+2. Soruya en yakın parçalar anahtar kelime araması (BM25) ile, `AI_PROVIDER=openai` iken ayrıca embedding
+   vektör araması ile bulunur; iki sıralama birleştirilir. Vektör dizini `data/rag_index.json` dosyasına
+   yazılır ve belgeler değişmedikçe yeniden hesaplanmaz.
+3. Model yalnızca bu parçalardan, `[1]` gibi kaynak göstererek Türkçe cevap yazar. Cevabın altında
+   kaynak belge ve sayfa bağlantısı görünür.
+
+`AI_PROVIDER=mock` iken (anahtar yok) asistan cevap yazmaz, en ilgili belge bölümlerini gösterir. Yeni
+belge eklemek için dosyayı `kaynaklar` klasörüne koyup arka ucu yeniden başlatmak yeter.
 
 ## Hızlı başlangıç (Docker)
 
