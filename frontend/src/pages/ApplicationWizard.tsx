@@ -623,7 +623,7 @@ export default function ApplicationWizard() {
             )}
             {donem && <p className="muted small">Bölüm sayfasındaki dönem içi başvuru penceresi ayın 10’u dahil.</p>}
           </fieldset>
-          {/* Bölümün Google Form'undaki sorular, aynı sırayla; işyeri vb. bilgiler belgelerin üzerine yazılır */}
+          {/* Başvurunun temel soruları; işyeri vb. bilgiler belgelerin üzerine yazılır */}
           <fieldset>
             <legend>Başvuru bilgileri</legend>
             <div className="cols">
@@ -712,7 +712,7 @@ export default function ApplicationWizard() {
           {panel === 'ek3' && (
             <section>
               <div className="template-row">
-                <span className="muted small">Staj bürosu listesindeki satırın. Resmî Google Form için Excel olarak indir.</span>
+                <span className="muted small">Staj bürosu listesindeki satırın.</span>
                 <button type="button" className="secondary" onClick={() => downloadForm('ek3')}>Excel olarak indir</button>
               </div>
               <Ek3Edit form={form} endDate={endDate} set={set} />

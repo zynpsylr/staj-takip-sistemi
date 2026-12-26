@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 const LINKS = [
   { label: 'Fakülte staj evrakları (EK-1, EK-1A, EK-2, EK-3)', href: 'https://mf.balikesir.edu.tr/staj-evraklari' },
   { label: 'Bölümün resmî staj sayfası', href: 'https://ceng.balikesir.edu.tr/staj' },
-  { label: 'Bölümün resmî başvuru formu', href: 'https://forms.gle/Yjq1EcGeLhYUyuzT7' },
   { label: 'Staj Yönergesi', href: 'https://baunwebapi.balikesir.edu.tr/uploads/1737451478850.pdf' },
   { label: 'Staj El Kitabı / staj işlemleri sunumu', href: 'https://baunwebapi.balikesir.edu.tr/uploads/1777569601865.pdf' },
   { label: 'Kalite formları: EK-1, EK-1A ve EK-2', href: 'https://kalite.balikesir.edu.tr/formlar' },
@@ -28,11 +27,11 @@ export default function InfoPage() {
       </p>
 
       <section className="card">
-        <h2>Resmî başvuru ve teslim kanalları</h2>
+        <h2>Başvuru ve teslim</h2>
         <ul>
-          <li><strong>Başvuru:</strong> Bölümün <a href="https://forms.gle/Yjq1EcGeLhYUyuzT7" target="_blank" rel="noreferrer">resmî Google Formu</a> kullanılır. E-posta ile başvuru kabul edilmez. Bu uygulamadaki başvuru akışı resmî kanalın yerine geçmez.</li>
-          <li><strong>Staj defteri:</strong> Bölümün ilgili dönem duyurusunu izle. 2026 yaz duyurusunda defterin okunaklı, tek PDF olarak Teams'e yüklenmesi istendi (duyurudaki ekip kodu: z8cz6cg). Gerekirse aslı istenebilir.</li>
-          <li><strong>Sicil fişi:</strong> Defter tesliminden sonra kapalı zarfı elden ver. Zarfın üzerine ad soyad, öğrenci numarası, bölüm, işyeri ve staj tarihlerini yaz.</li>
+          <li><strong>Başvuru:</strong> Bu sistemden yapılır. <Link to="/basvuru/yeni">Yeni başvuru</Link> ile formları doldur, imzalı halini ekle ve gönder. E-posta ile başvuru kabul edilmez.</li>
+          <li><strong>Staj defteri:</strong> Staj bitince okunaklı, tek PDF olarak bu sistemden yükle. Gerekirse aslı istenebilir.</li>
+          <li><strong>Sicil fişi:</strong> Kapalı zarfı elden ver. Zarfın üzerine ad soyad, öğrenci numarası, bölüm, işyeri ve staj tarihlerini yaz.</li>
           <li><strong>SGK ve OBS:</strong> İşe giriş bildirgesini e-Devlet'ten kontrol et. Sigorta soruları için <a href="mailto:mfstaj@balikesir.edu.tr">fakülte staj bürosuna</a> yaz. OBS'deki staj kaydını ayrıca oluştur.</li>
         </ul>
       </section>
@@ -68,14 +67,14 @@ export default function InfoPage() {
           <li>Başvuru bilgilerini doldur; resmi formlar bu bilgilerle hazırlanır, yazdıkların taslak olarak kendiliğinden kaydedilir. Formu indir ya da Paylaş ile işyerine gönder.</li>
           <li>İşyeri kendi bölümünü <strong>ıslak imza ve ıslak kaşe</strong> ile onaylar, sen öğrenci onayını imzalarsın. Fotoğraftan yapıştırılmış imza ya da kaşe kabul edilmez.</li>
           <li>İmzalı EK-1/EK-1A'yı (ücretliysen EK-2'yi de) taratıp ekle. Dönem içi stajda transkripti ekle. Önizlemede her şeyi kontrol edip başvuruyu gönder; başvuru doğrudan hocaya gider.</li>
-          <li>Bu uygulamada normal teslim süresi başlangıçtan 15 takvim günü öncesidir. 10–14 gün kala uyarıyla gönderilebilir. Resmî başvuru için bölümün duyurusunu kontrol et.</li>
+          <li>Normal teslim süresi başlangıçtan 15 takvim günü öncesidir. 10–14 gün kala uyarıyla gönderilebilir.</li>
           <li>Komisyon başvuruyu inceler: onaylar ya da düzeltme ister. Durumu bu sistemden ve e-postadan takip et.</li>
           <li>Onaylanan başvurular staj bürosuna toplu iletilir; komisyonun imzaladığı form sisteme yüklenir.</li>
           <li>Başlangıca 10 gün kala onay gelmediyse komisyonla iletişime geç.</li>
           <li>Başlangıca 3 gün kala e-Devlet'te <strong>4A İşe Giriş Çıkış Bildirimi</strong>ni kontrol et. SGK girişi yoksa staja başlama.</li>
           <li>Sigorta belgesi oluştuktan sonra OBS'deki staj bölümüne bilgileri gir.</li>
           <li>Staj boyunca defteri düzenli doldur; sicil fişini işyerine ver.</li>
-          <li>Staj defterini PDF olarak bölümün Teams ekibine yükle (ekip kodu bölüm staj sayfasında). Sicil fişini kaşeli, kapalı zarfla elden teslim et.</li>
+          <li>Staj defterini PDF olarak bu sistemden yükle. Sicil fişini kaşeli, kapalı zarfla elden teslim et.</li>
           <li>Teslim süresi: yaz stajında okulların açılmasından sonraki <strong>1 ay</strong> içinde (2026 yaz stajı evrakları için son gün <strong>30 Ekim 2026</strong>), dönem içi stajda stajın bitişinden sonraki 1 ay içinde.</li>
         </ol>
       </section>
@@ -91,7 +90,7 @@ export default function InfoPage() {
             <tr><td>EK-2 İşsizlik Fonu Katkısı Öğrenci ve İşveren Bilgi Formu</td><td>Başvuruda, yalnızca ücretli stajda (kamu kurumlarında gerekmez)</td><td>Sistem bilgilerinden doldurur; indir, öğrenci ve firma imzalasın (kaşeli), taratıp ekle. Staj bitince ücret dekontu mfstaj@balikesir.edu.tr'ye gönderilir</td></tr>
             <tr><td>EK-3 Staj ve İşsizlik Fonu Katkı Listesi</td><td>Başvuruda, herkes için</td><td>Sistem senin bilgilerinden Excel satırını oluşturur; kontrol edip düzeltebilirsin</td></tr>
             <tr><td>Transkript</td><td>Başvuruda, yalnızca dönem içi stajda</td><td>OBS'den e-imzalı ya da ıslak imzalı al, yükle</td></tr>
-            <tr><td>Staj defteri</td><td>Staj bitince</td><td>Her gün için en az 1 sayfa, her sayfa işyerince imzalı ve kaşeli, 12 punto</td></tr>
+            <tr><td>Staj defteri</td><td>Staj bitince</td><td>Her gün için en az 1 sayfa, her sayfa işyerince imzalı ve kaşeli, 12 punto; tek PDF olarak bu sistemden yükle</td></tr>
             <tr><td>Staj sicil fişi</td><td>Staj bitince</td><td>İşyeri doldurur, kaşeli/mühürlü kapalı zarfla teslim edilir</td></tr>
           </tbody>
         </table>

@@ -203,6 +203,15 @@ class CalendarEntry(Base):
     label: Mapped[str] = mapped_column(String(200))
 
 
+class AppSetting(Base):
+    """Hocanın siteden değiştirebildiği ayarlar (anahtar/değer). Yoksa .env'deki değer kullanılır."""
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+
+
 class Notification(Base):
     __tablename__ = "notifications"
 

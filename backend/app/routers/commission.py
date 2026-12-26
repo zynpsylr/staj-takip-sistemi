@@ -14,11 +14,12 @@ from ..config import get_settings
 from ..db import get_db
 from ..models import Application, CalendarEntry, DocKind, Dispatch, InternshipKind, Status, StatusEvent, User
 from ..schemas import (ApplicationOut, CalendarIn, CalendarOut, DefterSummaryOut, DispatchConfigOut, DispatchIn, DispatchMailOut, DispatchOut,
-                       CompletedInternshipOut, EndDateOut, ReviewIn, RevisionIn)
+                       CompletedInternshipOut, EndDateOut, ReviewIn, RevisionIn, SettingsIO)
 from ..security import commission_only, current_user
 from ..services import calendar as cal
 from ..services import submission_policy, workflow
 from ..services.ai import MockProvider, get_provider, read_defter
+from ..services.app_settings import bureau_email, set_bureau_email
 from ..services.excel import completed_bytes, write_ek3
 from ..services.mail import find_outbox_mail, send_mail
 from ..services.review import active_doc, load_periods, save_upload
@@ -132,9 +133,21 @@ def request_revision(app_id: int, body: RevisionIn, user: User = Depends(commiss
 
 
 @router.get("/review/dispatch/config", response_model=DispatchConfigOut)
-def dispatch_config(_: User = Depends(commission_only)):
+def dispatch_config(_: User = Depends(commission_only), db: Session = Depends(get_db)):
     s = get_settings()
-    return DispatchConfigOut(recipient=s.staj_burosu_email, mode="smtp" if s.smtp_host else "outbox")
+    return DispatchConfigOut(recipient=bureau_email(db), mode="smtp" if s.smtp_host else "outbox")
+
+
+@router.get("/review/settings", response_model=SettingsIO)
+def read_settings(_: User = Depends(commission_only), db: Session = Depends(get_db)):
+    return SettingsIO(staj_burosu_email=bureau_email(db))
+
+
+@router.put("/review/settings", response_model=SettingsIO)
+def write_settings(body: SettingsIO, _: User = Depends(commission_only), db: Session = Depends(get_db)):
+    set_bureau_email(db, str(body.staj_burosu_email))
+    db.commit()
+    return SettingsIO(staj_burosu_email=bureau_email(db))
 
 
 @router.post("/review/dispatch", response_model=DispatchOut, status_code=201)
@@ -147,7 +160,7 @@ def dispatch(body: DispatchIn, user: User = Depends(commission_only), db: Sessio
         raise HTTPException(404, "Bazı başvurular bulunamadı")
     if not all(awaiting_dispatch(a) for a in apps):
         raise HTTPException(409, "Yalnızca komisyon onaylı ve daha önce gönderilmemiş başvurular seçilebilir.")
-    recipient = body.recipient or s.staj_burosu_email
+    recipient = body.recipient or bureau_email(db)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     excel = s.upload_dir / "gonderimler" / f"EK-3_{stamp}_{uuid4().hex[:12]}.xlsx"
     d = Dispatch(sent_by=user.id, recipient=recipient, excel_path=str(excel), application_ids=[a.id for a in apps])

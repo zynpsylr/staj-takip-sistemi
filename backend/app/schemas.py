@@ -134,6 +134,10 @@ class DispatchIn(BaseModel):
     recipient: EmailStr | None = None
 
 
+class SettingsIO(BaseModel):
+    staj_burosu_email: EmailStr
+
+
 class DispatchConfigOut(BaseModel):
     recipient: EmailStr
     mode: Literal["smtp", "outbox"]
