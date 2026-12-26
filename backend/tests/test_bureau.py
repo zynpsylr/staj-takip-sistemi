@@ -101,3 +101,19 @@ def test_api_times_are_marked_utc(client):
         t = datetime.fromisoformat(value)
         assert t.utcoffset() == timedelta(0), value
         assert abs(datetime.now(timezone.utc) - t) < timedelta(minutes=5)
+
+
+def test_bureau_email_setting_is_saved_and_used(client):
+    hoca, student, first, _ = setup_apps(client)
+    assert client.get("/api/review/settings", headers=student).status_code == 403
+    assert client.put("/api/review/settings", headers=student, json={"staj_burosu_email": "x@example.org"}).status_code == 403
+    assert client.put("/api/review/settings", headers=hoca, json={"staj_burosu_email": "yanlis"}).status_code == 422
+    r = client.put("/api/review/settings", headers=hoca, json={"staj_burosu_email": "yeni.buro@example.org"})
+    assert r.status_code == 200 and r.json()["staj_burosu_email"] == "yeni.buro@example.org"
+    assert client.get("/api/review/settings", headers=hoca).json()["staj_burosu_email"] == "yeni.buro@example.org"
+    assert client.get("/api/review/dispatch/config", headers=hoca).json()["recipient"] == "yeni.buro@example.org"
+    before = set(OUTBOX.glob("*.eml"))
+    sent = client.post("/api/review/dispatch", headers=hoca, json={"application_ids": [first]})
+    assert sent.status_code == 201 and sent.json()["recipient"] == "yeni.buro@example.org"
+    new = [BytesParser(policy=policy.default).parsebytes(p.read_bytes()) for p in set(OUTBOX.glob("*.eml")) - before]
+    assert any(str(m["To"]) == "yeni.buro@example.org" for m in new)

@@ -8,6 +8,7 @@ import AssistantPage from './pages/AssistantPage'
 import CalendarPage from './pages/CalendarPage'
 import CommissionHome from './pages/CommissionHome'
 import InternshipBureau from './pages/InternshipBureau'
+import SettingsPage from './pages/SettingsPage'
 import { Login, Register, Verify } from './pages/Auth'
 import StudentHome from './pages/StudentHome'
 import { NotificationBell, UserFoot } from './components/Topbar'
@@ -26,6 +27,7 @@ const ICONS = {
   calendar: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
   book: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6',
   list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM8.5 12h.01M12 12h.01M15.5 12h.01',
 }
 const Icon = ({ d }: { d: string }) => (
@@ -84,6 +86,7 @@ export default function App() {
                         <NavLink to="/staj-burosu"><Icon d={ICONS.mail} />Staj Bürosu</NavLink>
                         <NavLink to="/takvim"><Icon d={ICONS.calendar} />Akademik takvim</NavLink>
                         <NavLink to="/asistan"><Icon d={ICONS.chat} />Staj asistanı</NavLink>
+                        <NavLink to="/ayarlar"><Icon d={ICONS.settings} />Ayarlar</NavLink>
                       </>
                     ) : (
                       <>
@@ -120,6 +123,7 @@ export default function App() {
                     <>
                       <Route path="/" element={<CommissionHome />} />
                       <Route path="/staj-burosu" element={<InternshipBureau />} />
+                      <Route path="/ayarlar" element={<SettingsPage />} />
                       <Route path="/tamamlananlar" element={<Navigate to="/?sekme=tamamlananlar" replace />} />
                       <Route path="/basvuru/:id" element={<ApplicationDetail />} />
                       <Route path="/takvim" element={<CalendarPage />} />
