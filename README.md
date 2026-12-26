@@ -35,6 +35,20 @@ yönergesi, el kitabı, akademik takvim, EK formları, defter ve sicil şablonla
 `AI_PROVIDER=mock` iken (anahtar yok) asistan cevap yazmaz, en ilgili belge bölümlerini gösterir. Yeni
 belge eklemek için dosyayı `kaynaklar` klasörüne koyup arka ucu yeniden başlatmak yeter.
 
+Ücretsiz kullanım için Google Gemini'nin OpenAI uyumlu ucu kullanılabilir (anahtar: aistudio.google.com).
+`backend/.env` içine:
+
+```
+AI_PROVIDER=openai
+OPENAI_API_KEY=...
+AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+OPENAI_MODEL=gemini-3.5-flash-lite
+RAG_EMBEDDING_MODEL=gemini-embedding-001
+```
+
+Ücretsiz katmanda gönderilen veriler Google tarafından ürün geliştirmek için kullanılabilir; öğrenci
+asistanına kimlik, iletişim ve banka bilgileri gönderilmez.
+
 ## Hızlı başlangıç (Docker)
 
 ```bash

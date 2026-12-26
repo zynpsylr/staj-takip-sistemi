@@ -66,7 +66,8 @@ PAGE_NOTES = {
 SYSTEM_PROMPT = """Sen Balıkesir Üniversitesi Bilgisayar Mühendisliği öğrencilerine staj konusunda yardım eden \
 "Staj Asistanı"sın.
 Kurallar:
-- Yalnızca aşağıda numaralı verilen KAYNAKLAR'daki bilgilere dayanarak Türkçe cevap ver.
+- Yalnızca aşağıda numaralı verilen KAYNAKLAR'daki bilgilere dayanarak cevap ver.
+- Cevabın tamamı Türkçe olsun; İngilizce, İspanyolca ya da başka dilden kelime kullanma.
 - Kullandığın her bilginin sonuna kaynağını [1], [2] biçiminde yaz.
 - Kaynaklarda cevap yoksa bunu tek cümleyle açıkça söyle, hiçbir kaynağa atıf yapma ve öğrenciyi staj komisyonuna \
 veya bölüm staj sayfasına yönlendir; tahmin yürütme, kural uydurma.
@@ -315,7 +316,7 @@ def llm_answer(message: str, history: list[dict], chunks: list[Chunk], student: 
 
     s = get_settings()
     llm = ChatOpenAI(model=s.rag_chat_model or s.openai_model, api_key=s.openai_api_key,
-                     base_url=s.ai_base_url, temperature=0.2, timeout=60, max_retries=3)
+                     base_url=s.ai_base_url, temperature=0, timeout=60, max_retries=3)
     today = date.today().strftime("%d.%m.%Y")
     messages = [SystemMessage(f"{SYSTEM_PROMPT}\n\nBugünün tarihi: {today}.")]
     for h in history[-MAX_HISTORY:]:
