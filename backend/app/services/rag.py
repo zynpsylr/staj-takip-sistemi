@@ -413,8 +413,31 @@ def llm_answer(message: str, history: list[dict], chunks: list[Chunk], student: 
         messages.append((HumanMessage if h["role"] == "user" else AIMessage)(h["content"]))
     context = build_context(chunks) if chunks else "(Bu soru için ilgili kaynak bulunamadı.)"
     personal = f"ÖĞRENCİNİN KAYITLARI (sistemden, {date.today():%d.%m.%Y}):\n{student}\n\n" if student else ""
-    messages.append(HumanMessage(f"{personal}KAYNAKLAR:\n{context}\n\nSORU: {message}"))
+    notes = calendar_note(chunks, date.today())
+    messages.append(HumanMessage(f"{personal}KAYNAKLAR:\n{context}\n\n{notes}SORU: {message}\n\n{STYLE_REMINDER}"))
     return str(llm.invoke(messages).content).strip()
+
+
+# Küçük modeller uzun sistem talimatındaki üslup kurallarını unutabiliyor; sorunun hemen ardından kısaca hatırlatılır.
+STYLE_REMINDER = (
+    "Cevabı yazarken: ilk satır DURUM etiketi. Öğrenciye 'sen' diye, arkadaşça ve sade konuş; ilk cümle doğrudan "
+    "cevap olsun, toplam 2-4 kısa cümleyi geçme. Kaynak cümlelerini kopyalama, kendi sözlerinle anlat. "
+    "'-mektedir', '-maktadır', '-acaktır', 'zorunludur', 'yasaktır', 'ısrar etme' gibi resmî kalıplar kullanma; "
+    "'gerekiyor', 'olmuyor', 'yapılıyor' de. Öğrencinin kayıtlarında HAZIR CÜMLE varsa gün sorularında onu aynen kullan."
+)
+
+# Kaynaklardaki akademik takvimin bittiği gün; bundan sonra takvim tarihleri geçmişte kalmıştır.
+CALENDAR_END = date(2026, 9, 1)
+CALENDAR_FILE_HINT = "akademik_takvim"
+
+
+def calendar_note(chunks: list[Chunk], today: date) -> str:
+    """Takvim kaynağı geldiyse ve takvim yılı bittiyse modele açıkça söyler (kural tek başına yetmiyor)."""
+    if today < CALENDAR_END or not any(CALENDAR_FILE_HINT in c.file for c in chunks):
+        return ""
+    return (f"NOT: Kaynaklardaki 2025-2026 akademik takviminin bütün tarihleri geçti (bugün {today:%d.%m.%Y}). "
+            "Bu tarihleri geçmiş zamanla anlat (ör. '10-23 Haziran 2026'da yapıldı') ve yeni yılın takviminin "
+            "henüz sistemde olmadığını, güncel tarihler için bölüm sayfasına bakması gerektiğini söyle.\n\n")
 
 
 STATUS_RE = re.compile(r"^\s*\**\s*DURUM\s*:\s*\**\s*(CEVAP|BILINMIYOR|BİLİNMİYOR|KONU_DISI|KONU_DIŞI|KONU DIŞI|KONU DISI)\**\s*\n?",

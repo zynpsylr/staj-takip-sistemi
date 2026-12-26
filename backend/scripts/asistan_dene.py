@@ -12,6 +12,7 @@ import time
 
 from app.config import get_settings
 from app.services import rag
+from app.services.student_context import days_sentence
 
 SORULAR = [
     "kaç gun staj yapmalıyım",
@@ -38,8 +39,8 @@ OGRENCI = """1. staj başvurusu
 - Tarihler: 07.09.2026 - 02.10.2026, 20 iş günü
 
 Gün özeti: zorunlu toplam 40 iş günü. Komisyonca kabul edilip TAMAMLANAN: 20 gün. Şu an eksik: 20 gün. \
-Onaylı ama henüz tamamlanmamış (devam eden ya da incelemede): 20 gün; bunlar da kabul edilirse eksik 0 gün kalır. \
-Devam eden stajları tamamlanmış gibi anlatma."""
+Onaylı ama henüz tamamlanmamış (devam eden ya da incelemede): 20 gün; bunlar da kabul edilirse eksik 0 gün kalır.
+HAZIR CÜMLE (gün sorularında aynen kullan): """ + days_sentence(40, 20, 20)
 
 
 def main() -> None:
