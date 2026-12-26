@@ -169,3 +169,76 @@ def test_vektor_dizini_onbellege_yazilir(monkeypatch, tmp_path):
     again = rag.KnowledgeBase()  # aynı belgeler: önbellekten yüklenir
     assert len(again.vectors.store) == len(kb.chunks)
     assert built == ["text-embedding-3-small"] * 2
+
+
+# ---------------------------------------------------------------- öğrencinin kendi kayıtları
+
+from test_flow import FORM, apply  # noqa: E402
+
+
+def test_ogrenci_ozeti_kisisel_bilgi_icermez(client):
+    from app.db import SessionLocal
+    from app.models import User
+    from app.services.student_context import student_summary
+
+    h = login(client, "ayse@ogr.balikesir.edu.tr")
+    assert apply(client, h, uploads=("ek1",), iban="TR330006100519786457841326", tax_no="1234567890").status_code == 200
+    with SessionLocal() as db:
+        user = db.query(User).filter_by(email="ayse@ogr.balikesir.edu.tr").one()
+        text = student_summary(db, user)
+    assert "Hoca incelemesinde" in text and "Örnek Yazılım A.Ş." in text and "20.07.2026" in text
+    assert "20 iş günü" in text and "komisyonun incelemesini bekle" in text
+    for secret in (FORM["tc_no"], FORM["phone"], FORM["email"], "05.04.2003", "TR33", "1234567890",
+                   FORM["company_contact_phone"], FORM["supervisor_name"], FORM["full_name"]):
+        assert secret not in text
+
+
+def test_basvurusu_olmayan_ogrenci():
+    from types import SimpleNamespace
+    from app.services.student_context import student_summary
+
+    class NoApps:
+        def scalars(self, _):
+            return SimpleNamespace(all=lambda: [])
+
+    assert "başvurun yok" in student_summary(NoApps(), SimpleNamespace(id=1))
+
+
+def test_ogrencinin_kayitlari_modele_gider(client, openai_on):
+    h = login(client, "ayse@ogr.balikesir.edu.tr")
+    apply(client, h, uploads=("ek1",))
+    client.post("/api/chat", json={"message": "Başvurum ne durumda?"}, headers=h)
+    last = openai_on[1][-1].content
+    assert "ÖĞRENCİNİN KAYITLARI" in last and "Hoca incelemesinde" in last
+    assert FORM["tc_no"] not in last
+
+
+def test_komisyona_ogrenci_kaydi_gitmez(client, openai_on):
+    h = login(client, "hoca@balikesir.edu.tr")
+    client.post("/api/chat", json={"message": "Başvurum ne durumda?"}, headers=h)
+    assert "ÖĞRENCİNİN KAYITLARI" not in openai_on[1][-1].content
+
+
+def test_yz_kapaliyken_kisisel_soruya_ozet(client):
+    h = login(client, "ayse@ogr.balikesir.edu.tr")
+    client.post("/api/applications", headers=h, json=FORM)
+    r = client.post("/api/chat", json={"message": "Başvurum ne durumda?"}, headers=h).json()
+    assert "Taslak" in r["answer"] and "Sıradaki adım" in r["answer"] and r["sources"] == []
+    r = client.post("/api/chat", json={"message": "Staj defteri ne zaman teslim edilir?"}, headers=h).json()
+    assert "Sistemdeki staj kayıtların" not in r["answer"]
+
+
+def test_ay_ekleme_ve_defter_son_tarihi():
+    from datetime import date
+    from types import SimpleNamespace
+    from app.models import InternshipKind, Status
+    from app.services.student_context import add_months, describe
+
+    assert add_months(date(2026, 8, 3), 2) == date(2026, 10, 3)
+    assert add_months(date(2026, 12, 31), 2) == date(2027, 2, 28)
+    app = SimpleNamespace(kind=InternshipKind.YAZ, internship_no=1, status=Status.BUROYA_GONDERILDI,
+                          company_name="X", start_date=date(2026, 7, 6), end_date=date(2026, 8, 3), work_days=20,
+                          saturday_included=False, paid=False, submitted_at=None, documents=[], checks=[],
+                          commission_note=None)
+    text = describe(app, 1, today=date(2026, 12, 26))
+    assert "03.10.2026 (bu tarih geçti)" in text and "bitti, 145 gün önce" in text

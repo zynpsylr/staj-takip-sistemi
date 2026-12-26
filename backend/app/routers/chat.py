@@ -6,9 +6,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from ..models import User
+from sqlalchemy.orm import Session
+
+from ..db import get_db
+from ..models import Role, User
 from ..security import current_user
 from ..services import rag
+from ..services.student_context import student_summary
 
 router = APIRouter(prefix="/api", tags=["asistan"])
 log = logging.getLogger(__name__)
@@ -46,12 +50,14 @@ class KaynakOut(BaseModel):
 
 
 @router.post("/chat", response_model=ChatOut)
-def chat(body: ChatIn, _: User = Depends(current_user)):
+def chat(body: ChatIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     message = body.message.strip()
     if not message:
         raise HTTPException(422, "Soru boş olamaz")
     try:
-        return rag.answer(message, [t.model_dump() for t in body.history])
+        # Öğrenci kendi stajlarını sorabilsin diye kayıt özeti eklenir (kişisel kimlik/banka bilgisi içermez).
+        student = student_summary(db, user) if user.role == Role.STUDENT else None
+        return rag.answer(message, [t.model_dump() for t in body.history], student)
     except Exception:
         log.exception("Staj asistanı cevap üretemedi")
         raise HTTPException(503, "Asistan şu an cevap veremiyor. Biraz sonra tekrar dene.")

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, type ChatSource } from '../api'
+import { useAuth } from '../App'
 import './AssistantPage.css'
 
 interface Msg {
@@ -11,6 +12,10 @@ interface Msg {
 }
 
 const STORE = 'staj-asistani'
+const MY_SUGGESTIONS = [
+  'Başvurum ne durumda, sıradaki adımım ne?',
+  'Toplam kaç staj günüm eksik?',
+]
 const SUGGESTIONS = [
   'Toplam kaç gün staj yapmam gerekiyor?',
   'Cumartesi günleri staj gününe sayılır mı?',
@@ -72,6 +77,9 @@ function Sources({ sources, open }: { sources: ChatSource[]; open: boolean }) {
 
 /** Staj asistanı: staj belgeleri üzerinde soru-cevap (RAG). */
 export default function AssistantPage() {
+  const { user } = useAuth()
+  const student = user?.role === 'student'
+  const suggestions = student ? [...MY_SUGGESTIONS, ...SUGGESTIONS.slice(0, 4)] : SUGGESTIONS
   const [messages, setMessages] = useState<Msg[]>(() => {
     try { return JSON.parse(sessionStorage.getItem(STORE) ?? '[]') } catch { return [] }
   })
@@ -124,6 +132,12 @@ export default function AssistantPage() {
             Staj yönergesi, el kitabı, akademik takvim ve staj formlarına göre cevap verir. Her cevabın altında kaynağı
             görünür; kesin karar için staj komisyonuna danış.
           </p>
+          {student && (
+            <p className="muted small">
+              Kendi stajlarınla ilgili sorular için başvurularının durumunu, tarihlerini, gün sayısını ve işyeri adını
+              kullanır. T.C. kimlik no, telefon, adres, banka ve IBAN bilgilerin yapay zekâya gönderilmez.
+            </p>
+          )}
         </div>
         {messages.length > 0 && <button type="button" className="secondary" onClick={clear}>Yeni sohbet</button>}
       </div>
@@ -134,7 +148,7 @@ export default function AssistantPage() {
             <div className="chat-empty">
               <p className="muted">Örnek sorular:</p>
               <div className="suggestions">
-                {SUGGESTIONS.map((q) => (
+                {suggestions.map((q) => (
                   <button type="button" key={q} className="secondary" onClick={() => send(q)}>{q}</button>
                 ))}
               </div>
