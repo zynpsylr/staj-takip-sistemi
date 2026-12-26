@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..models import Application, DocKind, InternshipKind, Status, User
 from .submission_policy import MIN_LEAD_DAYS, NORMAL_LEAD_DAYS
-from .workflow import LABELS
 
 S = Status
 
@@ -24,20 +23,48 @@ IN_PROGRESS = {S.ONAYLANDI, S.BUROYA_GONDERILDI, S.IMZALI_BELGE_YUKLENDI, S.DEFT
                S.DEFTER_INCELEMEDE, S.DEFTER_DUZELTME_ISTENDI}
 DONE = {S.STAJ_ONAYLANDI, S.AKTARILDI}
 
+# Öğrencinin sitede gördüğü beş aşama (frontend/src/components/common.tsx STUDENT_PHASES ile aynı).
+# Büroya gönderim ve danışmana aktarım komisyonun iç işleridir; öğrenciye "Staj" ve "Tamamlandı" görünür.
+PHASES = [
+    ("Başvuru formları", {S.TASLAK, S.DUZELTME_ISTENDI}),
+    ("Hoca onayı", {S.HOCA_INCELEMESINDE}),
+    ("Staj", {S.ONAYLANDI, S.BUROYA_GONDERILDI, S.IMZALI_BELGE_YUKLENDI, S.DEFTER_BEKLENIYOR}),
+    ("Hoca incelemesi", {S.DEFTER_INCELEMEDE, S.DEFTER_DUZELTME_ISTENDI}),
+    ("Tamamlandı", {S.STAJ_ONAYLANDI, S.AKTARILDI}),
+]
+
+
+def phase(status: Status) -> tuple[int, str]:
+    return next((i, title) for i, (title, statuses) in enumerate(PHASES, 1) if status in statuses)
+
+
+def status_label(status: Status) -> str:
+    """Sitedeki rozet: taslak ve düzeltme durumları kendi adıyla, diğerleri aşama adıyla."""
+    if status == S.TASLAK:
+        return "Taslak"
+    if status == S.DUZELTME_ISTENDI:
+        return "Düzeltme istendi"
+    if status == S.DEFTER_DUZELTME_ISTENDI:
+        return "Defter düzeltme istendi"
+    return phase(status)[1]
+
+
+SGK = "Staja başlamadan önce e-Devlet'ten SGK girişini kontrol et; giriş yoksa staja başlama."
+DEFTER = ("Staj bitince staj defterini yükleyip hocaya gönder; sicil fişini firma doldurup kapalı zarfla verir, "
+          "zarfı elden teslim et.")
+# Sitedeki "sıradaki adım" ipuçlarıyla aynı anlam, biraz daha ayrıntılı.
 NEXT_STEP = {
-    S.TASLAK: "Başvuru formunu tamamla, EK-1'i işyerine imzalat ve kaşelet, imzalı formu yükleyip başvuruyu gönder.",
-    S.HOCA_INCELEMESINDE: "Bir şey yapman gerekmiyor; komisyonun incelemesini bekle.",
-    S.DUZELTME_ISTENDI: "Komisyon notundaki eksikleri düzeltip başvuruyu yeniden gönder.",
-    S.ONAYLANDI: "Staj başlangıcından 3 gün önce e-Devlet'ten 4A işe giriş bildirgeni kontrol et; SGK girişi "
-                 "yoksa staja başlama. Staj bitince defteri ve sicil fişini yükle.",
-    S.BUROYA_GONDERILDI: "Staj başlangıcından 3 gün önce e-Devlet'ten SGK girişini kontrol et. Staj bitince defteri "
-                         "ve sicil fişini yükle.",
-    S.IMZALI_BELGE_YUKLENDI: "Staj bitince staj defterini ve sicil fişini yükle.",
-    S.DEFTER_BEKLENIYOR: "Staj defterini ve sicil fişini yükle.",
-    S.DEFTER_INCELEMEDE: "Bir şey yapman gerekmiyor; komisyonun defter incelemesini bekle.",
-    S.DEFTER_DUZELTME_ISTENDI: "Komisyon notundaki defter eksiklerini düzeltip defteri yeniden yükle.",
-    S.STAJ_ONAYLANDI: "Bu staj tamamlandı.",
-    S.AKTARILDI: "Bu staj tamamlandı.",
+    S.TASLAK: "Formları doldur, EK-1'i işyerine imzalatıp kaşelet, yükle ve başvuruyu gönder.",
+    S.DUZELTME_ISTENDI: "Hoca düzeltme istedi: notu oku, düzeltip yeniden gönder.",
+    S.HOCA_INCELEMESINDE: "Başvurun hocanın incelemesinde; bir şey yapman gerekmiyor. Sonuç e-postayla da gelir.",
+    S.ONAYLANDI: f"{SGK} {DEFTER}",
+    S.BUROYA_GONDERILDI: f"{SGK} {DEFTER}",
+    S.IMZALI_BELGE_YUKLENDI: f"{SGK} {DEFTER}",
+    S.DEFTER_BEKLENIYOR: "Staj defterini yükleyip hocaya gönder; sicil fişini kapalı zarfla elden teslim et.",
+    S.DEFTER_INCELEMEDE: "Defterin hocanın incelemesinde; bir şey yapman gerekmiyor.",
+    S.DEFTER_DUZELTME_ISTENDI: "Hoca defterde düzeltme istedi: notu oku, defteri yeniden yükle.",
+    S.STAJ_ONAYLANDI: "Staj süreci tamamlandı.",
+    S.AKTARILDI: "Staj süreci tamamlandı.",
 }
 
 DOC_NAMES = {DocKind.EK1: "imzalı EK-1/EK-1A", DocKind.EK2: "imzalı EK-2", DocKind.DEFTER: "staj defteri",
@@ -88,7 +115,7 @@ def describe(app: Application, n: int, today: date | None = None) -> str:
     kind = "yaz stajı (EK-1)" if app.kind == InternshipKind.YAZ else "dönem içi staj (EK-1A)"
     lines = [
         f"Staj kaydı {n}: {app.internship_no}. staj, {kind}",
-        f"- Durum: {LABELS[app.status]}",
+        f"- Durum: {status_label(app.status)} (aşama {phase(app.status)[0]}/5: {phase(app.status)[1]})",
         f"- İşyeri: {app.company_name or 'girilmemiş'}",
         f"- Tarihler: {_d(app.start_date)} - {_d(app.end_date)}, {app.work_days:g} iş günü"
         + (", cumartesi dahil" if app.saturday_included else "") + timing(app, today or date.today()),

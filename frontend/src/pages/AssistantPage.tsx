@@ -28,7 +28,8 @@ const SUGGESTIONS = [
 /** "[1]" gibi atıfları küçük rozete çevirir; satır başındaki "-" ve "•" madde olur. */
 function renderAnswer(text: string): ReactNode {
   const inline = (line: string) =>
-    line.split(/(\[\d+(?:\s*,\s*\d+)*\]|\*\*[^*]+\*\*)/g).map((part, i) => {
+    line.split(/(\[\d+(?:\s*,\s*\d+)*\]|[[(]Stajlarım[\])]|\*\*[^*]+\*\*)/g).map((part, i) => {
+      if (/^[[(]Stajlarım[\])]$/.test(part)) return <sup key={i} className="cite mine" title="Sistemdeki kendi staj kayıtların">Stajlarım</sup>
       const cite = part.match(/^\[(\d+(?:\s*,\s*\d+)*)\]$/)
       if (cite) return cite[1].split(',').map((n) => <sup key={`${i}-${n}`} className="cite">{n.trim()}</sup>)
       if (part.startsWith('**') && part.endsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>

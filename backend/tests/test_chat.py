@@ -186,8 +186,8 @@ def test_ogrenci_ozeti_kisisel_bilgi_icermez(client):
     with SessionLocal() as db:
         user = db.query(User).filter_by(email="ayse@ogr.balikesir.edu.tr").one()
         text = student_summary(db, user)
-    assert "Hoca incelemesinde" in text and "Örnek Yazılım A.Ş." in text and "20.07.2026" in text
-    assert "20 iş günü" in text and "komisyonun incelemesini bekle" in text
+    assert "Hoca onayı (aşama 2/5" in text and "Örnek Yazılım A.Ş." in text and "20.07.2026" in text
+    assert "20 iş günü" in text and "hocanın incelemesinde" in text
     for secret in (FORM["tc_no"], FORM["phone"], FORM["email"], "05.04.2003", "TR33", "1234567890",
                    FORM["company_contact_phone"], FORM["supervisor_name"], FORM["full_name"]):
         assert secret not in text
@@ -209,7 +209,7 @@ def test_ogrencinin_kayitlari_modele_gider(client, openai_on):
     apply(client, h, uploads=("ek1",))
     client.post("/api/chat", json={"message": "Başvurum ne durumda?"}, headers=h)
     last = openai_on[1][-1].content
-    assert "ÖĞRENCİNİN KAYITLARI" in last and "Hoca incelemesinde" in last
+    assert "ÖĞRENCİNİN KAYITLARI" in last and "Hoca onayı" in last
     assert FORM["tc_no"] not in last
 
 
@@ -242,3 +242,15 @@ def test_ay_ekleme_ve_defter_son_tarihi():
                           commission_note=None)
     text = describe(app, 1, today=date(2026, 12, 26))
     assert "03.10.2026 (bu tarih geçti)" in text and "bitti, 145 gün önce" in text
+
+
+def test_ogrenci_sitedeki_asama_adlarini_gorur():
+    from app.models import Status
+    from app.services.student_context import status_label
+
+    assert status_label(Status.BUROYA_GONDERILDI) == "Staj"
+    assert status_label(Status.IMZALI_BELGE_YUKLENDI) == "Staj"
+    assert status_label(Status.AKTARILDI) == "Tamamlandı"
+    assert status_label(Status.STAJ_ONAYLANDI) == "Tamamlandı"
+    assert status_label(Status.DEFTER_DUZELTME_ISTENDI) == "Defter düzeltme istendi"
+    assert all(status_label(s) for s in Status)
