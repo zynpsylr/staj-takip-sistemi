@@ -123,11 +123,11 @@ export default function App() {
                     <>
                       <Route path="/" element={<CommissionHome />} />
                       <Route path="/staj-burosu" element={<InternshipBureau />} />
-                      <Route path="/sorular" element={<QuestionsPage />} />
                       <Route path="/tamamlananlar" element={<Navigate to="/?sekme=tamamlananlar" replace />} />
                       <Route path="/basvuru/:id" element={<ApplicationDetail />} />
                       <Route path="/takvim" element={<CalendarPage />} />
                       <Route path="/asistan" element={<AssistantPage />} />
+                      <Route path="/sorular" element={<QuestionsPage />} />
                     </>
                   )}
                   {user && <Route path="*" element={<Navigate to="/" replace />} />}
