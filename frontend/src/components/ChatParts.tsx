@@ -28,8 +28,16 @@ function renderAnswer(text: string): ReactNode {
   return blocks
 }
 
-export function RichText({ text }: { text: string }) {
-  return <>{renderAnswer(text)}</>
+/** Öğrenciye gösterirken kaynak numaralarını ve (Stajlarım) işaretini metinden çıkarır. */
+function stripCitations(text: string): string {
+  return text
+    .replace(/(?:\s*,?\s*(?:\[\d+(?:\s*,\s*\d+)*\]|[[(]Stajlarım[\])]))+/g, '')
+    .replace(/[ \t]+([.,;:!?])/g, '$1')
+}
+
+/** plain: atıf rozetleri olmadan, düz metin gibi göster (sohbet). Komisyon incelemesinde atıflar görünür. */
+export function RichText({ text, plain = false }: { text: string; plain?: boolean }) {
+  return <>{renderAnswer(plain ? stripCitations(text) : text)}</>
 }
 
 const sourceHref = (s: ChatSource) => `/api/kaynaklar/${encodeURIComponent(s.file)}${s.page ? `#page=${s.page}` : ''}`

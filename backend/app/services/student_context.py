@@ -152,8 +152,12 @@ def student_summary(db: Session, user: User) -> str:
     done = sum(a.work_days for a in apps if a.status in DONE)
     planned = sum(a.work_days for a in apps if a.status in IN_PROGRESS)
     parts = [describe(a, i) for i, a in enumerate(apps, 1)]
-    parts.append(
-        f"Gün özeti: zorunlu toplam {total} iş günü; komisyonca onaylanıp tamamlanan {done:g} gün; "
-        f"onaylı ve devam eden {planned:g} gün; tamamlanınca eksik kalacak {max(total - done - planned, 0):g} gün."
-    )
+    left_now = max(total - done, 0)
+    summary = (f"Gün özeti: zorunlu toplam {total} iş günü. Komisyonca kabul edilip TAMAMLANAN: {done:g} gün. "
+               f"Şu an eksik: {left_now:g} gün.")
+    if planned:
+        summary += (f" Onaylı ama henüz tamamlanmamış (devam eden ya da incelemede): {planned:g} gün; bunlar da "
+                    f"kabul edilirse eksik {max(total - done - planned, 0):g} gün kalır. Devam eden stajları "
+                    f"tamamlanmış gibi anlatma.")
+    parts.append(summary)
     return "\n\n".join(parts)

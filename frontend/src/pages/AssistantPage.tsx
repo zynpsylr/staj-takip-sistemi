@@ -91,14 +91,14 @@ function MyQuestions({ highlight }: { highlight: number | null }) {
           {q.teacher_answer && (
             <div className="teacher-answer">
               <span className="small">Komisyonun cevabı</span>
-              <RichText text={q.teacher_answer} />
+              <RichText text={q.teacher_answer} plain />
             </div>
           )}
           {q.status === 'dogrulandi' && <p className="ok small">Komisyon asistanın cevabını doğru buldu.</p>}
           {q.status === 'hocaya_iletildi' && <p className="small muted">Komisyon cevapladığında bildirim alacaksın.</p>}
           <details className="assistant-answer" open={!q.teacher_answer}>
             <summary>Asistanın cevabı</summary>
-            <RichText text={q.answer} />
+            <RichText text={q.answer} plain />
           </details>
         </div>
       ))}
@@ -167,7 +167,7 @@ export default function AssistantPage() {
           <h1>Staj asistanı</h1>
           <p className="muted small">
             Staj yönergesi, el kitabı, akademik takvim, staj formları ve komisyonun önceki cevaplarına göre cevap verir.
-            Her cevabın altında kaynağı görünür. Cevaplayamadığı soruyu staj komisyonuna iletir.
+            Cevaplayamadığı soruyu staj komisyonuna iletir.
           </p>
           {student && (
             <p className="muted small">
@@ -202,8 +202,8 @@ export default function AssistantPage() {
             )}
             {messages.map((m, i) => (
               <div key={i} ref={i === messages.length - 1 ? lastRef : undefined} className={`bubble ${m.role}${m.error ? ' err' : ''}`}>
-                {m.role === 'user' ? <p>{m.content}</p> : <RichText text={m.content} />}
-                {m.sources && <Sources sources={m.sources} open={m.ai === false} />}
+                {m.role === 'user' ? <p>{m.content}</p> : <RichText text={m.content} plain />}
+                {m.ai === false && m.sources && <Sources sources={m.sources} open />}
                 {m.status && m.status !== 'cevaplandi' && <div className="bubble-foot"><QuestionBadge status={m.status} /></div>}
                 {m.status === 'cevaplandi' && m.questionId && (
                   <div className="bubble-foot"><AskTeacher questionId={m.questionId} onDone={(s) => setStatus(i, s)} /></div>
