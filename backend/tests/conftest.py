@@ -12,7 +12,16 @@ os.environ.update({
     "UPLOAD_DIR": str(_tmp / "uploads"),
     "OUTBOX_DIR": str(_tmp / "outbox"),
     "COMMISSION_EMAILS": "hoca@balikesir.edu.tr",
+    # Geliştiricinin backend/.env dosyasındaki YZ ayarları (ör. Gemini) testleri etkilemesin:
+    # ortam değişkenleri .env'den önce gelir, bu yüzden varsayılanlar burada açıkça verilir.
     "AI_PROVIDER": "mock",
+    "OPENAI_API_KEY": "",
+    "OPENAI_MODEL": "gpt-4.1-mini",
+    "AI_BASE_URL": "https://api.openai.com/v1",
+    "OPENAI_PDF_ENABLED": "false",
+    "RAG_EMBEDDING_MODEL": "text-embedding-3-small",
+    "RAG_CHAT_MODEL": "",
+    "DEMO_MODE": "false",
     "SECRET_KEY": "test-anahtari-en-az-otuz-iki-karakter-uzunlugunda",
 })
 
