@@ -80,7 +80,8 @@ export function NotificationBell() {
             {notes.map((n) => (
               <li key={n.id} className={n.read ? '' : 'unread'}>
                 <button type="button" className="notif-body" onClick={() => {
-                  if (n.application_id) navigate(`/basvuru/${n.application_id}`)
+                  if (n.link) navigate(n.link)
+                  else if (n.application_id) navigate(`/basvuru/${n.application_id}`)
                   setOpen(false)
                 }}>
                   <span className="notif-msg">{n.message}</span>

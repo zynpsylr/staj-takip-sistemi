@@ -1,0 +1,13 @@
+Staj Takip Sistemi ile staj işlemleri (Bilgisayar Mühendisliği, güncel uygulama)
+
+Başvuru: Staj başvurusu bu sistemden yapılır. Öğrenci "Yeni başvuru" ile formları doldurur, EK-1 (yaz stajı) ya da EK-1A (dönem içi staj) formunu işyerine imzalatıp kaşeletir, imzalı halini sisteme yükleyip başvuruyu gönderir. Ücretli stajda öğrenci ve firma imzalı EK-2 de yüklenir. Dönem içi stajda OBS'den alınan transkript yüklenir. E-posta ile başvuru kabul edilmez. Google Form artık kullanılmaz.
+
+Başvuru süresi: Başvuru staj başlangıcından en az 15 gün önce gönderilmelidir; başlangıca 10 günden az kaldıysa sistem başvuruyu kabul etmez.
+
+Aşamalar: Başvuru formları > Hoca onayı > Staj > Hoca incelemesi > Tamamlandı. Hoca düzeltme isterse öğrenci notu okuyup düzeltir ve yeniden gönderir. Onaylanan başvurunun sigorta girişi için bilgiler komisyon tarafından staj bürosuna gönderilir; öğrenci staja başlamadan önce e-Devlet'ten 4A işe giriş bildirgesini kontrol eder, SGK girişi yoksa staja başlamaz.
+
+Staj defteri: Staj bitince staj defteri okunaklı, tek PDF olarak bu sistemden yüklenir ve hocaya gönderilir. Teams artık kullanılmaz. Gerekirse defterin aslı istenebilir. Hoca defterde düzeltme isterse öğrenci defteri yeniden yükler.
+
+Sicil fişi: Staj sicil fişini işyeri doldurur, kaşeler ve kapalı zarfa koyar. Öğrenci zarfı elden staj komisyonuna teslim eder; zarfın üzerine ad soyad, öğrenci numarası, bölüm, işyeri ve staj tarihleri yazılır.
+
+Sorular: Staj asistanı belgelerde cevabı olmayan soruları staj komisyonuna iletir; hoca cevapladığında öğrenciye bildirim gelir. Öğrenci asistanın cevabını yetersiz bulursa "Hocaya sor" ile soruyu komisyona iletebilir. Stajla ilgisi olmayan sorular (ör. e-posta şifresi, yemekhane) cevaplanmaz.

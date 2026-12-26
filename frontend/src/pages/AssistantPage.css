@@ -41,3 +41,29 @@
 
 .chat-input { display: flex; gap: 10px; align-items: flex-end; padding: 12px 16px; border-top: 1px solid var(--line); background: #fff; }
 .chat-input textarea { margin: 0; resize: none; min-height: var(--btn-h); max-height: 140px; field-sizing: content; }
+
+/* Soru durumu, hocaya sorma ve soru listeleri (öğrenci "Sorularım", hoca "Öğrenci soruları") */
+.badge.q-hocaya_iletildi { background: var(--warn-soft); color: var(--warn); }
+.badge.q-hoca_cevapladi, .badge.q-dogrulandi, .badge.q-duzeltildi { background: var(--ok-soft); color: var(--ok); }
+.badge.q-cevaplandi { background: var(--accent-soft); color: var(--accent); }
+.badge.q-konu_disi { background: #eef1f5; color: var(--muted); }
+.faq-src { font-weight: 600; }
+.bubble-foot { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.qcard button.link, .bubble-foot button.link { font-size: var(--fs-meta); }
+.ask-form { display: flex; flex-direction: column; gap: 8px; }
+.ask-form textarea { margin: 0; }
+.view-switch { margin-bottom: 14px; }
+.qlist { display: flex; flex-direction: column; gap: 12px; }
+.qcard { padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.qcard p { margin: 0; }
+.qcard.hl { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.teacher-answer { background: var(--ok-soft); border-radius: var(--radius-sm); padding: 10px 12px; }
+.teacher-answer > span { color: var(--ok); font-weight: 700; }
+.teacher-answer p, .assistant-answer p { margin: 4px 0 0; }
+.assistant-answer summary { cursor: pointer; color: var(--muted); font-weight: 600; font-size: var(--fs-meta); }
+.student-note { border-left: 3px solid var(--warn); padding-left: 10px; color: var(--ink); }
+.review-form { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.review-form textarea, .review-form input { margin: 0; }
+.faq-share { background: #f6f8fb; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.faq-share label { font-weight: 600; font-size: var(--fs-meta); display: flex; gap: 8px; align-items: center; }
+.faq-share input[type=checkbox] { width: auto; height: auto; }
