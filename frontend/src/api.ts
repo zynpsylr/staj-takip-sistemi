@@ -121,6 +121,7 @@ export interface Notification {
   application_id: number | null
   read: boolean
   created_at: string
+  link: string | null
 }
 
 export interface CalendarEntry {
@@ -155,6 +156,40 @@ export interface ChatSource {
   page: number | null
   excerpt: string
   cited: boolean
+}
+
+export type QuestionStatus = 'cevaplandi' | 'hocaya_iletildi' | 'hoca_cevapladi' | 'dogrulandi' | 'duzeltildi' | 'konu_disi'
+
+export const QUESTION_LABELS: Record<QuestionStatus, string> = {
+  cevaplandi: 'Asistan cevapladı',
+  hocaya_iletildi: 'Komisyona iletildi',
+  hoca_cevapladi: 'Komisyon cevapladı',
+  dogrulandi: 'Komisyon doğruladı',
+  duzeltildi: 'Komisyon düzeltti',
+  konu_disi: 'Konu dışı',
+}
+
+export interface ChatQuestion {
+  id: number
+  question: string
+  answer: string
+  sources: ChatSource[] | null
+  ai: boolean
+  status: QuestionStatus
+  student_note: string | null
+  teacher_answer: string | null
+  answered_at: string | null
+  faq_id: number | null
+  created_at: string
+  student_name?: string
+}
+
+export interface FaqEntry {
+  id: number
+  question: string
+  answer: string
+  origin: string
+  created_at: string
 }
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY)

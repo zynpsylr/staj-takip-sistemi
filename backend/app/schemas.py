@@ -192,3 +192,4 @@ class NotificationOut(BaseModel):
     application_id: int | None
     read: bool
     created_at: UtcDatetime
+    link: str | None = None

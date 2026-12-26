@@ -51,6 +51,7 @@ TITLES = {
     "staj_sicil_fisi.docx": "Staj Sicil Fişi",
     "staj_defteri_kapak.docx": "Staj Defteri Kapağı",
     "staj_defteri_sayfa.docx": "Staj Defteri Sayfası",
+    "staj_takip_sistemi.txt": "Staj Takip Sistemi kullanım kuralları",
 }
 
 # Sayfanın kime ait olduğu metinden anlaşılmıyorsa etikete eklenir (ör. akademik takvimin Tıp sayfası).
@@ -63,7 +64,14 @@ PAGE_NOTES = {
     },
 }
 
-SYSTEM_PROMPT = """Sen Balıkesir Üniversitesi Bilgisayar Mühendisliği öğrencilerine staj konusunda yardım eden \
+SYSTEM_PROMPT = """İlk satıra yalnızca şu üç etiketten birini yaz, sonra boş bir satır bırakıp cevabı yaz:
+DURUM: CEVAP  (kaynaklarla ya da öğrencinin kayıtlarıyla cevaplayabildin, kısmen de olsa)
+DURUM: BILINMIYOR  (soru stajla ilgili ama cevabı kaynaklarda yok; cevap olarak bunu tek cümleyle söyle)
+DURUM: KONU_DISI  (soru staj, staj belgeleri, staj tarihleri ya da bu sistemle ilgili değil; ör. e-posta şifresi, \
+yemekhane, ders notu. Cevap olarak yalnızca "Bu soru staj konusu dışında; yalnızca stajla ilgili soruları \
+cevaplayabilirim." yaz)
+
+Sen Balıkesir Üniversitesi Bilgisayar Mühendisliği öğrencilerine staj konusunda yardım eden \
 "Staj Asistanı"sın.
 Kurallar:
 - Yalnızca aşağıda numaralı verilen KAYNAKLAR'daki bilgilere dayanarak cevap ver.
@@ -72,6 +80,10 @@ Kurallar:
 - Kaynaklarda cevap yoksa bunu tek cümleyle açıkça söyle, hiçbir kaynağa atıf yapma ve öğrenciyi staj komisyonuna \
 veya bölüm staj sayfasına yönlendir; tahmin yürütme, kural uydurma.
 - Soru kısmen cevaplanabiliyorsa bildiğin kısmı kaynaklı yaz, eksik kalan kısmı belirt.
+- Başvuru, defter teslimi ve süreç adımlarında "Staj Takip Sistemi kullanım kuralları" günceldir; eski belgelerde \
+geçen Google Form, Teams ya da e-posta ile başvuru gibi kanalları önerme.
+- "Komisyonun önceki cevabı" kaynakları staj komisyonunun daha önce verdiği, onaylı cevaplardır; soruyla aynı \
+konudaysa önce onlara dayan.
 - Kaynaklar arasında çelişki varsa ikisini de belirt; bölüm kuralları ve yönerge önceliklidir.
 - ÖĞRENCİNİN KAYITLARI bölümü (varsa) öğrencinin bu sistemdeki kendi stajlarıdır. "Başvurum ne durumda", \
 "kaç gün eksiğim var", "ne yapmalıyım" gibi kişisel sorularda onu kullan ve bu bilgiler için [n] yerine (Stajlarım) yaz. \
@@ -121,6 +133,8 @@ def read_file(path: Path) -> list[tuple[int | None, str]]:
     if suffix == ".pdf":
         from pypdf import PdfReader
         return [(i + 1, _clean(p.extract_text() or "")) for i, p in enumerate(PdfReader(path).pages)]
+    if suffix in (".txt", ".md"):
+        return [(None, _clean(path.read_text(encoding="utf-8")))]
     if suffix == ".docx":
         import docx
         d = docx.Document(str(path))
@@ -219,7 +233,7 @@ class KnowledgeBase:
                 log.exception("Embedding dizini kurulamadı; yalnızca anahtar kelime araması kullanılacak")
 
     def fingerprint(self, model: str) -> str:
-        h = hashlib.sha256(f"v3|{model}|{CHUNK_SIZE}|{CHUNK_OVERLAP}".encode())
+        h = hashlib.sha256(f"v4|{model}|{CHUNK_SIZE}|{CHUNK_OVERLAP}".encode())
         for c in self.chunks:
             h.update(c.text.encode())
         return h.hexdigest()
@@ -244,11 +258,22 @@ class KnowledgeBase:
         meta.write_text(key)
         return store
 
-    def search(self, query: str, k: int = TOP_K) -> list[Chunk]:
+    def embed(self, query: str) -> list[float] | None:
+        """Sorunun vektörü (embedding ayarlı değilse ya da hata olursa None)."""
+        if self.vectors is None:
+            return None
+        try:
+            return self.vectors.embeddings.embed_query(query)
+        except Exception:
+            log.exception("Soru vektörü hesaplanamadı")
+            return None
+
+    def search(self, query: str, k: int = TOP_K, vector: list[float] | None = None) -> list[Chunk]:
         rankings = [[cid for cid, _ in bm25_rank(self.chunks, query)[: k * 4]]]
         if self.vectors is not None:
             try:
-                hits = self.vectors.similarity_search(query, k=k * 4)
+                hits = (self.vectors.similarity_search_by_vector(vector, k=k * 4) if vector is not None
+                        else self.vectors.similarity_search(query, k=k * 4))
                 rankings.append([d.metadata["chunk"] for d in hits])
             except Exception:
                 log.exception("Vektör araması başarısız; anahtar kelime sonucu kullanılıyor")
@@ -275,6 +300,55 @@ def reset_kb() -> None:
     global _kb
     with _kb_lock:
         _kb = None
+
+
+# ---------------------------------------------------------------- komisyonun önceki cevapları (SSS)
+
+FAQ_TITLE = "Komisyonun önceki cevabı"
+FAQ_K = 3
+FAQ_MIN_COSINE = 0.62
+FAQ_MIN_OVERLAP = 0.6  # vektör yokken: sorudaki kelimelerin en az %60'ı SSS sorusunda geçmeli
+
+
+@dataclass
+class Faq:
+    id: int
+    question: str
+    answer: str
+    embedding: list[float] | None = None
+
+
+def faq_chunk(f: Faq) -> Chunk:
+    text = f"Soru: {f.question}\nCevap: {f.answer}"
+    return Chunk(-f.id, "", FAQ_TITLE, None, text, Counter(tokenize(f.question + " " + f.answer)))
+
+
+def cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    return dot / (na * nb) if na and nb else 0.0
+
+
+def faq_matches(faqs: list[Faq], query: str, vector: list[float] | None = None, k: int = FAQ_K) -> list[Chunk]:
+    """Soruya yeterince benzeyen en fazla k SSS kaydı (vektör varsa kosinüs, yoksa BM25 eşiği)."""
+    if not faqs:
+        return []
+    chunks = [faq_chunk(f) for f in faqs]
+    scores: dict[int, float] = {}
+    for i, f in enumerate(faqs):
+        if vector is not None and f.embedding and len(f.embedding) == len(vector):
+            sim = cosine(vector, f.embedding)
+            if sim >= FAQ_MIN_COSINE:
+                scores[i] = sim
+    if not scores:
+        terms = set(tokenize(query))
+        for i, f in enumerate(faqs):
+            if terms:
+                overlap = len(terms & set(tokenize(f.question))) / len(terms)
+                if overlap >= FAQ_MIN_OVERLAP:
+                    scores[i] = overlap
+    return [chunks[i] for i, _ in sorted(scores.items(), key=lambda x: -x[1])[:k]]
 
 
 # ---------------------------------------------------------------- cevap
@@ -327,22 +401,47 @@ def llm_answer(message: str, history: list[dict], chunks: list[Chunk], student: 
     return str(llm.invoke(messages).content).strip()
 
 
+STATUS_RE = re.compile(r"^\s*\**\s*DURUM\s*:\s*\**\s*(CEVAP|BILINMIYOR|BİLİNMİYOR|KONU_DISI|KONU_DIŞI|KONU DIŞI|KONU DISI)\**\s*\n?",
+                       re.IGNORECASE)
+OFF_TOPIC_TEXT = "Bu soru staj konusu dışında; yalnızca stajla ilgili soruları cevaplayabilirim."
+
+
+def split_status(text: str) -> tuple[str, str]:
+    """Modelin ilk satırdaki etiketini ayırır: ("cevap" | "bilinmiyor" | "konu_disi", cevap metni)."""
+    m = STATUS_RE.match(text)
+    if not m:
+        return "cevap", text.strip()
+    tag = m.group(1).upper().replace("İ", "I").replace("Ş", "S").replace(" ", "_")
+    status = {"CEVAP": "cevap", "BILINMIYOR": "bilinmiyor", "KONU_DISI": "konu_disi"}.get(tag, "cevap")
+    rest = text[m.end():].strip()
+    if status == "konu_disi":
+        rest = OFF_TOPIC_TEXT
+    return status, rest
+
+
 def cited_numbers(answer: str) -> set[int]:
     """Atıf yapılan kaynak numaraları. Tek parantezde 5+ numara ("bulunamadı [1-8]" gibi) atıf sayılmaz."""
     groups = [g.split(",") for g in re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", answer)]
     return {int(n) for g in groups if len(g) < 5 for n in g}
 
 
-def answer(message: str, history: list[dict], student: str | None = None) -> dict:
-    """student: öğrencinin kendi kayıtlarının özeti (student_context.student_summary); komisyon için None."""
+def answer(message: str, history: list[dict], student: str | None = None, faqs: list[Faq] | None = None) -> dict:
+    """student: öğrencinin kendi kayıtlarının özeti (student_context.student_summary); komisyon için None.
+    faqs: komisyonun paylaşıma açtığı önceki soru-cevaplar.
+
+    Dönen "status": "cevap" | "bilinmiyor" (komisyona iletilmeli) | "konu_disi".
+    """
     kb = get_kb()
     s = get_settings()
     ai_on = s.ai_provider == "openai" and bool(s.openai_api_key)
-    chunks = kb.search(retrieval_query(message, history), TOP_K if ai_on else MOCK_K)
-    text = None
+    query = retrieval_query(message, history)
+    vector = kb.embed(query) if ai_on else None
+    faq_chunks = faq_matches(faqs or [], query, vector)
+    chunks = faq_chunks + kb.search(query, (TOP_K if ai_on else MOCK_K) - len(faq_chunks), vector)
+    text, status = None, "cevap"
     if ai_on:
         try:
-            text = llm_answer(message, history, chunks, student)
+            status, text = split_status(llm_answer(message, history, chunks, student))
         except Exception:
             # Kota (429), yoğunluk (503) ya da bağlantı hatası: soru boşa gitmesin, ilgili bölümler gösterilsin.
             log.exception("Model cevap veremedi; belge bölümleri gösteriliyor")
@@ -356,6 +455,10 @@ def answer(message: str, history: list[dict], student: str | None = None) -> dic
         chunks = []
     if text is None:
         text = mock_answer(chunks)
+        if not chunks:
+            status = "bilinmiyor"
+    if status == "konu_disi":
+        chunks = []
     cited = cited_numbers(text)
     sources = [{
         "n": i,
@@ -367,7 +470,7 @@ def answer(message: str, history: list[dict], student: str | None = None) -> dic
     } for i, c in enumerate(chunks, 1)]
     if ai_on:  # modelin atıf yaptığı kaynaklar gösterilir; hiç atıf yoksa (ör. "bulamadım") hiçbiri
         sources = [x for x in sources if x["cited"]]
-    return {"answer": text, "sources": sources, "ai": ai_on}
+    return {"answer": text, "sources": sources, "ai": ai_on, "status": status}
 
 
 def list_sources() -> list[dict]:

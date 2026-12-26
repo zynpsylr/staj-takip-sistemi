@@ -221,3 +221,54 @@ class Notification(Base):
     application_id: Mapped[int | None] = mapped_column(ForeignKey("applications.id"), nullable=True)
     read: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    link: Mapped[str | None] = mapped_column(String(200), nullable=True)  # ör. /asistan?soru=5
+
+
+class QuestionStatus(str, enum.Enum):
+    """Staj asistanına sorulan sorunun durumu."""
+
+    CEVAPLANDI = "cevaplandi"  # asistan cevapladı, hoca henüz bakmadı
+    HOCAYA_ILETILDI = "hocaya_iletildi"  # asistan cevaplayamadı ya da öğrenci hocaya sordu
+    HOCA_CEVAPLADI = "hoca_cevapladi"
+    DOGRULANDI = "dogrulandi"  # hoca asistanın cevabını doğru buldu
+    DUZELTILDI = "duzeltildi"  # hoca asistanın cevabını düzeltti
+    KONU_DISI = "konu_disi"
+
+
+class ChatQuestion(Base):
+    """Öğrencinin asistana sorduğu soru ve hocanın incelemesi."""
+
+    __tablename__ = "chat_questions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text, default="")  # asistanın cevabı
+    sources: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
+    ai: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[QuestionStatus] = mapped_column(Enum(QuestionStatus, native_enum=False), index=True)
+    student_note: Mapped[str | None] = mapped_column(Text, nullable=True)  # "hocaya sor" derken eklediği not
+    teacher_answer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    answered_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    faq_id: Mapped[int | None] = mapped_column(ForeignKey("faq_entries.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class FaqEntry(Base):
+    """Komisyonun paylaşılmasına izin verdiği soru-cevap; asistan kaynak olarak kullanır.
+
+    Öğrenci sorusundan otomatik oluşmaz: hoca kişisel bilgi içermeyen metni onaylayarak ekler.
+    """
+
+    __tablename__ = "faq_entries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    origin: Mapped[str] = mapped_column(String(20), default="hoca")  # hoca | excel
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    embedding: Mapped[list[float] | None] = mapped_column(JSON, nullable=True)
+    embedding_model: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
