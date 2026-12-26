@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     # OpenAI uyumlu uç; okulun kendi sunucusundaki model (Ollama, vLLM) için değiştirilir.
     ai_base_url: str = "https://api.openai.com/v1"
 
+    # Staj asistanı (RAG). Embedding modeli boşsa yalnızca anahtar kelime araması yapılır.
+    rag_embedding_model: str = "text-embedding-3-small"
+    # Boşsa openai_model kullanılır.
+    rag_chat_model: str = ""
+    rag_index_path: Path = Path("./data/rag_index.json")
+
     # Bölüm kuralları (fakülteye yayılınca bölüm bazlı tabloya taşınacak).
     required_days_per_internship: int = 20
     total_required_days: int = 40

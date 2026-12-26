@@ -1,0 +1,159 @@
+"""Staj asistanı için öğrencinin kendi staj kayıtlarının kısa özeti.
+
+Modele yalnızca soruyu cevaplamak için gereken alanlar gider: staj türü, durum, tarihler, gün sayısı,
+işyeri adı, ücretli olup olmadığı, eksik belgeler, ön kontrol uyarıları ve komisyon notu. T.C. kimlik no,
+telefon, e-posta, doğum tarihi, adresler, vergi/banka/IBAN ve yetkili iletişim bilgileri GÖNDERİLMEZ.
+"""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..config import get_settings
+from ..models import Application, DocKind, InternshipKind, Status, User
+from .submission_policy import MIN_LEAD_DAYS, NORMAL_LEAD_DAYS
+
+S = Status
+
+# Onaylanmış ve süreci devam eden stajlar (toplama "planlanan" olarak girer)
+IN_PROGRESS = {S.ONAYLANDI, S.BUROYA_GONDERILDI, S.IMZALI_BELGE_YUKLENDI, S.DEFTER_BEKLENIYOR,
+               S.DEFTER_INCELEMEDE, S.DEFTER_DUZELTME_ISTENDI}
+DONE = {S.STAJ_ONAYLANDI, S.AKTARILDI}
+
+# Öğrencinin sitede gördüğü beş aşama (frontend/src/components/common.tsx STUDENT_PHASES ile aynı).
+# Büroya gönderim ve danışmana aktarım komisyonun iç işleridir; öğrenciye "Staj" ve "Tamamlandı" görünür.
+PHASES = [
+    ("Başvuru formları", {S.TASLAK, S.DUZELTME_ISTENDI}),
+    ("Hoca onayı", {S.HOCA_INCELEMESINDE}),
+    ("Staj", {S.ONAYLANDI, S.BUROYA_GONDERILDI, S.IMZALI_BELGE_YUKLENDI, S.DEFTER_BEKLENIYOR}),
+    ("Hoca incelemesi", {S.DEFTER_INCELEMEDE, S.DEFTER_DUZELTME_ISTENDI}),
+    ("Tamamlandı", {S.STAJ_ONAYLANDI, S.AKTARILDI}),
+]
+
+
+def phase(status: Status) -> tuple[int, str]:
+    return next((i, title) for i, (title, statuses) in enumerate(PHASES, 1) if status in statuses)
+
+
+def status_label(status: Status) -> str:
+    """Sitedeki rozet: taslak ve düzeltme durumları kendi adıyla, diğerleri aşama adıyla."""
+    if status == S.TASLAK:
+        return "Taslak"
+    if status == S.DUZELTME_ISTENDI:
+        return "Düzeltme istendi"
+    if status == S.DEFTER_DUZELTME_ISTENDI:
+        return "Defter düzeltme istendi"
+    return phase(status)[1]
+
+
+SGK = "Staja başlamadan önce e-Devlet'ten SGK girişini kontrol et; giriş yoksa staja başlama."
+DEFTER = ("Staj bitince staj defterini yükleyip hocaya gönder; sicil fişini firma doldurup kapalı zarfla verir, "
+          "zarfı elden teslim et.")
+# Sitedeki "sıradaki adım" ipuçlarıyla aynı anlam, biraz daha ayrıntılı.
+NEXT_STEP = {
+    S.TASLAK: "Formları doldur, EK-1'i işyerine imzalatıp kaşelet, yükle ve başvuruyu gönder.",
+    S.DUZELTME_ISTENDI: "Hoca düzeltme istedi: notu oku, düzeltip yeniden gönder.",
+    S.HOCA_INCELEMESINDE: "Başvurun hocanın incelemesinde; bir şey yapman gerekmiyor. Sonuç e-postayla da gelir.",
+    S.ONAYLANDI: f"{SGK} {DEFTER}",
+    S.BUROYA_GONDERILDI: f"{SGK} {DEFTER}",
+    S.IMZALI_BELGE_YUKLENDI: f"{SGK} {DEFTER}",
+    S.DEFTER_BEKLENIYOR: "Staj defterini yükleyip hocaya gönder; sicil fişini kapalı zarfla elden teslim et.",
+    S.DEFTER_INCELEMEDE: "Defterin hocanın incelemesinde; bir şey yapman gerekmiyor.",
+    S.DEFTER_DUZELTME_ISTENDI: "Hoca defterde düzeltme istedi: notu oku, defteri yeniden yükle.",
+    S.STAJ_ONAYLANDI: "Staj süreci tamamlandı.",
+    S.AKTARILDI: "Staj süreci tamamlandı.",
+}
+
+DOC_NAMES = {DocKind.EK1: "imzalı EK-1/EK-1A", DocKind.EK2: "imzalı EK-2", DocKind.DEFTER: "staj defteri",
+             DocKind.SICIL: "sicil fişi", DocKind.IMZALI_KABUL: "komisyon imzalı kabul belgesi",
+             DocKind.TRANSKRIPT: "transkript"}
+
+
+def _d(v: date | None) -> str:
+    return v.strftime("%d.%m.%Y") if v else "girilmemiş"
+
+
+def _missing_docs(app: Application) -> list[str]:
+    have = {d.kind for d in app.documents if d.active}
+    need = []
+    if app.status in (S.TASLAK, S.DUZELTME_ISTENDI):
+        need.append(DocKind.EK1)
+        if app.paid:
+            need.append(DocKind.EK2)
+        if app.kind == InternshipKind.DONEM_ICI:
+            need.append(DocKind.TRANSKRIPT)
+    if app.status in (S.DEFTER_BEKLENIYOR, S.DEFTER_DUZELTME_ISTENDI, S.IMZALI_BELGE_YUKLENDI,
+                      S.ONAYLANDI, S.BUROYA_GONDERILDI):
+        need.append(DocKind.DEFTER)
+    return [DOC_NAMES[k] for k in need if k not in have]
+
+
+def add_months(d: date, months: int) -> date:
+    y, m = divmod(d.month - 1 + months, 12)
+    month_days = [31, 29 if (d.year + y) % 4 == 0 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    return date(d.year + y, m + 1, min(d.day, month_days[m]))
+
+
+DEFTER_WAITING = {S.ONAYLANDI, S.BUROYA_GONDERILDI, S.IMZALI_BELGE_YUKLENDI, S.DEFTER_BEKLENIYOR,
+                  S.DEFTER_DUZELTME_ISTENDI}
+
+
+def timing(app: Application, today: date) -> str:
+    if not app.start_date or not app.end_date:
+        return ""
+    if today < app.start_date:
+        return f" (başlamasına {(app.start_date - today).days} gün var)"
+    if today <= app.end_date:
+        return " (devam ediyor)"
+    return f" (bitti, {(today - app.end_date).days} gün önce)"
+
+
+def describe(app: Application, n: int, today: date | None = None) -> str:
+    kind = "yaz stajı (EK-1)" if app.kind == InternshipKind.YAZ else "dönem içi staj (EK-1A)"
+    lines = [
+        f"Staj kaydı {n}: {app.internship_no}. staj, {kind}",
+        f"- Durum: {status_label(app.status)} (aşama {phase(app.status)[0]}/5: {phase(app.status)[1]})",
+        f"- İşyeri: {app.company_name or 'girilmemiş'}",
+        f"- Tarihler: {_d(app.start_date)} - {_d(app.end_date)}, {app.work_days:g} iş günü"
+        + (", cumartesi dahil" if app.saturday_included else "") + timing(app, today or date.today()),
+        f"- Ücretli: {'evet' if app.paid else 'hayır'}",
+    ]
+    if app.status in (S.TASLAK, S.DUZELTME_ISTENDI) and app.start_date:
+        lines.append(f"- Gönderim süresi: en geç {app.start_date - timedelta(days=NORMAL_LEAD_DAYS):%d.%m.%Y} önerilir; "
+                     f"{app.start_date - timedelta(days=MIN_LEAD_DAYS):%d.%m.%Y} sonrasında başvuru gönderilemez")
+    if app.status in DEFTER_WAITING and app.end_date:
+        due = add_months(app.end_date, 2)
+        late = " (bu tarih geçti)" if (today or date.today()) > due else ""
+        lines.append(f"- Defter ve sicil fişi son teslim (bitişten 2 ay sonra, el kitabı kuralı): {due:%d.%m.%Y}{late}")
+    if app.submitted_at:
+        lines.append(f"- Gönderilme: {app.submitted_at:%d.%m.%Y}")
+    missing = _missing_docs(app)
+    if missing:
+        lines.append("- Eksik belgeler: " + ", ".join(missing))
+    warnings = [c for c in (app.checks or []) if c.get("result") == "uyari" and c.get("no") != 13]
+    if warnings and app.status in (S.TASLAK, S.DUZELTME_ISTENDI, S.HOCA_INCELEMESINDE):
+        lines.append("- Ön kontrol uyarıları (karar komisyonundur): " + "; ".join(
+            c["title"] + (f" ({c['message']})" if c.get("message") else "") for c in warnings))
+    if app.commission_note and app.status in (S.DUZELTME_ISTENDI, S.DEFTER_DUZELTME_ISTENDI):
+        lines.append(f"- Komisyon notu: {app.commission_note}")
+    lines.append(f"- Sıradaki adım: {NEXT_STEP[app.status]}")
+    return "\n".join(lines)
+
+
+def student_summary(db: Session, user: User) -> str:
+    apps = db.scalars(select(Application).where(Application.student_id == user.id)
+                      .order_by(Application.internship_no, Application.id)).all()
+    total = get_settings().total_required_days
+    if not apps:
+        return f"Sistemde kayıtlı staj başvurun yok. Bölümde toplam {total} iş günü staj zorunludur."
+    done = sum(a.work_days for a in apps if a.status in DONE)
+    planned = sum(a.work_days for a in apps if a.status in IN_PROGRESS)
+    parts = [describe(a, i) for i, a in enumerate(apps, 1)]
+    parts.append(
+        f"Gün özeti: zorunlu toplam {total} iş günü; komisyonca onaylanıp tamamlanan {done:g} gün; "
+        f"onaylı ve devam eden {planned:g} gün; tamamlanınca eksik kalacak {max(total - done - planned, 0):g} gün."
+    )
+    return "\n\n".join(parts)

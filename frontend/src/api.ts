@@ -148,6 +148,15 @@ export interface DispatchMail {
 }
 
 const TOKEN_KEY = 'staj-token'
+export interface ChatSource {
+  n: number
+  title: string
+  file: string
+  page: number | null
+  excerpt: string
+  cited: boolean
+}
+
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (t: string | null) =>
   t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY)
