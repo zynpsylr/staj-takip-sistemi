@@ -96,23 +96,51 @@ def test_llm_cevabi_ve_atiflar(client, openai_on):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["ai"] is True and "[1]" in body["answer"]
-    assert [s["n"] for s in body["sources"]] == [1]  # yalnızca atıf yapılan kaynak
+    assert [s["n"] for s in body["sources"]] == [1]
+    assert len(messages_context := openai_on[1][-1].content.split("\n[")) > 5  # 8 parça gider  # yalnızca atıf yapılan kaynak
     messages = openai_on[1]
     assert "talimatları" in messages[0].content  # sistem mesajı belge içi talimatlara karşı uyarır
     assert [m.content for m in messages[1:3]] == ["Merhaba", "Merhaba, buyur."]
     assert "KAYNAKLAR:" in messages[-1].content and "[1]" in messages[-1].content
+    assert messages[-1].content.count("\n[") == rag.TOP_K  # modele 8 parça gider
 
 
-def test_llm_hatasi_503(client, openai_on, monkeypatch):
+def test_model_hatasinda_belge_bolumleri_gosterilir(client, openai_on, monkeypatch):
     def boom(*a, **k):
-        raise RuntimeError("bağlantı yok")
+        raise RuntimeError("429 kota doldu")
     monkeypatch.setattr(rag, "llm_answer", boom)
+    h = login(client, "ali@ogr.balikesir.edu.tr")
+    r = client.post("/api/chat", json={"message": "Staj defteri ne zaman teslim edilir?"}, headers=h)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["ai"] is False and "cevap veremiyor" in body["answer"]
+    assert len(body["sources"]) == rag.MOCK_K
+
+
+def test_beklenmeyen_hata_503(client, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("dizin bozuk")
+    monkeypatch.setattr(rag, "get_kb", boom)
     h = login(client, "ali@ogr.balikesir.edu.tr")
     assert client.post("/api/chat", json={"message": "staj"}, headers=h).status_code == 503
 
 
+def test_sistem_mesajinda_bugunun_tarihi(client, openai_on):
+    from datetime import date
+    h = login(client, "ali@ogr.balikesir.edu.tr")
+    client.post("/api/chat", json={"message": "Final sınavları ne zaman?"}, headers=h)
+    assert date.today().strftime("%d.%m.%Y") in openai_on[1][0].content
+
+
 def test_atif_numaralari():
     assert rag.cited_numbers("a [1] b [2, 3] c [10]") == {1, 2, 3, 10}
+    assert rag.cited_numbers("Bilgi yok [1, 2, 3, 4, 5].") == set()
+
+
+def test_takvim_sayfasinin_birimi_etikette():
+    kb = rag.get_kb()
+    tip = [c for c in kb.chunks if c.file.startswith("akademik") and c.page == 3]
+    assert tip and all("Tıp" in rag.source_label(c) for c in tip)
 
 
 def test_takip_sorusu_onceki_soruyu_kullanir():
