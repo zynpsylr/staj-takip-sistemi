@@ -4,7 +4,8 @@ Kullanım (backend klasöründe, .env'de Gemini ayarları varken):
     python -m scripts.asistan_dene                    # .env'deki model
     python -m scripts.asistan_dene gemini-3.5-flash   # başka bir modeli dene
 
-Öğrenci kaydı olarak sabit bir örnek özet kullanılır; veritabanına dokunmaz.
+Öğrenci kaydı olarak sabit bir örnek özet kullanılır; veritabanına dokunmaz. Cevaplardaki [1] ve (Stajlarım)
+işaretleri kayıtta kalır, öğrencinin sohbet ekranında gösterilmez.
 """
 import sys
 import time
@@ -52,7 +53,8 @@ def main() -> None:
         r = rag.answer(q, [], student=OGRENCI)
         print(f"### {q}  [{r['status']}, {time.time() - t:.1f} sn, ai={r['ai']}]")
         print(r["answer"])
-        print("Kaynaklar:", "; ".join(f"{x['title']} s.{x['page']}" for x in r["sources"]) or "-")
+        print("Kaynaklar (yalnızca komisyon görür):",
+              "; ".join(f"[{x['n']}] {x['title']}" + (f" s.{x['page']}" if x["page"] else "") for x in r["sources"]) or "-")
         print()
 
 
