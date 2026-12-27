@@ -85,7 +85,7 @@ export default function InfoPage() {
           <Step title="Stajını yap, defterini günü gününe yaz" when="Staj boyunca">
             <p>Her iş günü için deftere en az bir sayfa yaz ve sayfaları işyeri sorumlusuna imzalatıp kaşelet. Sicil fişini işyerine ver, staj sonunda onlar dolduracak.</p>
           </Step>
-          <Step title="Defteri yükle, sicil fişini elden ver" when="Staj bittikten sonra en geç 2 ay içinde">
+          <Step title="Defteri yükle, sicil fişini elden ver" when="Defter yükleme stajın bitimine 1 gün kala açılır. İkisi için de son gün, bitişten 2 ay sonra">
             <ul>
               <li><strong>Staj defteri:</strong> tek PDF olarak bu siteye yükle ve hocaya gönder. Kâğıt halini yalnızca hoca isterse verirsin.</li>
               <li><strong>Sicil fişi:</strong> işyerinin kaşeleyip kapattığı zarfı elden teslim et. Zarfın üstüne adını, öğrenci numaranı, bölümünü, işyerini ve staj tarihlerini yaz.</li>
