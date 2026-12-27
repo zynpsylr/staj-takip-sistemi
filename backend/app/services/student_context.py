@@ -143,6 +143,15 @@ def describe(app: Application, n: int, today: date | None = None) -> str:
     return "\n".join(lines)
 
 
+def status_line(app: Application) -> str:
+    """Başvuru durumu sorusu için tek satır; model genel laf etmesin diye kodda kurulur."""
+    where = app.company_name or "işyeri girilmemiş"
+    when = f", {_d(app.start_date)} - {_d(app.end_date)}" if app.start_date else ""
+    if app.status in DONE:
+        return f"- {app.internship_no}. staj ({where}{when}): tamamlandı."
+    return f"- {app.internship_no}. staj ({where}{when}): {status_label(app.status)}. Sıradaki adım: {NEXT_STEP[app.status]}"
+
+
 def days_sentence(total: int, done: float, planned: float) -> str:
     """Gün sorularının cevabı kodda kurulur; model devam eden stajı tamamlanmış saymasın."""
     if done >= total:
@@ -164,7 +173,9 @@ def student_summary(db: Session, user: User) -> str:
                       .order_by(Application.internship_no, Application.id)).all()
     total = get_settings().total_required_days
     if not apps:
-        return f"Sistemde kayıtlı staj başvurun yok. Bölümde toplam {total} iş günü staj zorunludur."
+        return (f"Sistemde kayıtlı staj başvurun yok. Bölümde toplam {total} iş günü staj zorunludur.\n"
+                "HAZIR DURUM LİSTESİ (başvuru durumu sorularında aynen yaz): Henüz başvurun yok. Sıradaki adım: "
+                "menüdeki \"Yeni başvuru\" ile formları doldur, EK-1'i işyerine imzalatıp kaşelet, yükle ve gönder.")
     done = sum(a.work_days for a in apps if a.status in DONE)
     planned = sum(a.work_days for a in apps if a.status in IN_PROGRESS)
     parts = [describe(a, i) for i, a in enumerate(apps, 1)]
@@ -175,5 +186,8 @@ def student_summary(db: Session, user: User) -> str:
         summary += (f" Onaylı ama henüz tamamlanmamış (devam eden ya da incelemede): {planned:g} gün; bunlar da "
                     f"kabul edilirse eksik {max(total - done - planned, 0):g} gün kalır.")
     summary += f"\nHAZIR CÜMLE (gün sorularında aynen kullan): {days_sentence(total, done, planned)}"
+    summary += ("\nHAZIR DURUM LİSTESİ (\"başvurum ne durumda\", \"sıradaki adımım ne\" gibi sorularda bu maddeleri "
+                "aynen yaz, her başvuruyu işyeri adıyla an, genel tavsiye ekleme):\n"
+                + "\n".join(status_line(a) for a in apps))
     parts.append(summary)
     return "\n\n".join(parts)

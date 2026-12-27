@@ -16,8 +16,8 @@ from . import rag
 log = logging.getLogger(__name__)
 Q = QuestionStatus
 
-FORWARDED_NOTE = ("Bu soruyu belgelerde cevaplayamadım; staj komisyonuna ilettim. Hoca cevapladığında bildirim "
-                  "alacaksın.")
+FORWARDED_NOTE = ("Bu sorunun cevabı elimdeki staj belgelerinde yok, o yüzden sorunu yetkili birine, staj "
+                  "komisyonuna ilettim. Cevaplanınca bildirim olarak sana gelecek.")
 
 STUDENT_MESSAGES = {
     Q.HOCA_CEVAPLADI: "Staj asistanına sorduğun soru komisyon tarafından cevaplandı.",
@@ -38,8 +38,10 @@ def notify_commission(db: Session, q: ChatQuestion, intro: str = "Staj asistanı
 
 
 def notify_student(db: Session, q: ChatQuestion) -> None:
+    # Öğrenci cevabı bildirimin içinde okur; bağlantı asistanda soruyu ve cevabın tamamını açar.
+    reply = f" Cevap: {short(q.teacher_answer, 240)}" if q.teacher_answer else ""
     db.add(Notification(user_id=q.student_id, link=f"/asistan?soru={q.id}",
-                        message=f"{STUDENT_MESSAGES[q.status]} “{short(q.question)}”"))
+                        message=f"{STUDENT_MESSAGES[q.status]} “{short(q.question)}”{reply}"))
 
 
 def record(db: Session, student: User, message: str, result: dict) -> ChatQuestion:
