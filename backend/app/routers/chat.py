@@ -118,7 +118,8 @@ def chat(body: ChatIn, user: User = Depends(current_user), db: Session = Depends
         return result
     q = questions.record(db, user, message, result)
     if q.status == Q.HOCAYA_ILETILDI:
-        q.answer = f"{result['answer']}\n\n{questions.FORWARDED_NOTE}"
+        # Modelin "kaynaklarda yok" cümlesi iç not gibi okunuyordu; öğrenci yalnızca sabit metni görür.
+        q.answer = questions.FORWARDED_NOTE
     db.commit()
     return {**result, "answer": q.answer, "question_id": q.id, "question_status": q.status}
 

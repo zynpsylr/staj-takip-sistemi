@@ -143,6 +143,22 @@ def describe(app: Application, n: int, today: date | None = None) -> str:
     return "\n".join(lines)
 
 
+def days_sentence(total: int, done: float, planned: float) -> str:
+    """Gün sorularının cevabı kodda kurulur; model devam eden stajı tamamlanmış saymasın."""
+    if done >= total:
+        text = f"Toplam {total} iş günü staj gerekiyor ve hepsini tamamladın, eksik günün yok."
+        if planned:
+            text += f" Ayrıca devam eden {planned:g} günlük bir stajın da var."
+        return text
+    text = (f"Toplam {total} iş günü staj gerekiyor; {done:g} gününü tamamladın, {total - done:g} gün eksiğin var." if done
+            else f"Henüz tamamlanmış stajın yok; toplam {total} iş günü staj yapman gerekiyor.")
+    if planned:
+        rest = total - done - planned
+        text += (f" Devam eden {planned:g} günlük stajın kabul edilince "
+                 + ("eksiğin kalmayacak." if rest <= 0 else f"{rest:g} gün eksiğin kalacak."))
+    return text
+
+
 def student_summary(db: Session, user: User) -> str:
     apps = db.scalars(select(Application).where(Application.student_id == user.id)
                       .order_by(Application.internship_no, Application.id)).all()
@@ -152,8 +168,12 @@ def student_summary(db: Session, user: User) -> str:
     done = sum(a.work_days for a in apps if a.status in DONE)
     planned = sum(a.work_days for a in apps if a.status in IN_PROGRESS)
     parts = [describe(a, i) for i, a in enumerate(apps, 1)]
-    parts.append(
-        f"Gün özeti: zorunlu toplam {total} iş günü; komisyonca onaylanıp tamamlanan {done:g} gün; "
-        f"onaylı ve devam eden {planned:g} gün; tamamlanınca eksik kalacak {max(total - done - planned, 0):g} gün."
-    )
+    left_now = max(total - done, 0)
+    summary = (f"Gün özeti: zorunlu toplam {total} iş günü. Komisyonca kabul edilip TAMAMLANAN: {done:g} gün. "
+               f"Şu an eksik: {left_now:g} gün.")
+    if planned:
+        summary += (f" Onaylı ama henüz tamamlanmamış (devam eden ya da incelemede): {planned:g} gün; bunlar da "
+                    f"kabul edilirse eksik {max(total - done - planned, 0):g} gün kalır.")
+    summary += f"\nHAZIR CÜMLE (gün sorularında aynen kullan): {days_sentence(total, done, planned)}"
+    parts.append(summary)
     return "\n\n".join(parts)

@@ -18,8 +18,15 @@ def test_belgeler_okunur_ve_parcalanir():
     kb = rag.get_kb()
     files = {c.file for c in kb.chunks}
     assert {"staj_yonergesi.pdf", "staj_el_kitabi.pdf", "akademik_takvim_2025-2026.pdf",
-            "staj_sicil_fisi.docx", "EK-3_isssizlik_fonu_listesi.xlsx"} <= files
+            "staj_sicil_fisi.docx", "staj_takip_sistemi.txt"} <= files
     assert all(len(c.text) <= rag.CHUNK_SIZE for c in kb.chunks)
+    # EK-3 öğrencinin formu değil (komisyonun ürettiği liste); eski uzaktan eğitim notları alınmaz
+    assert "EK-3_isssizlik_fonu_listesi.xlsx" not in files
+    assert not any("uzaktan eğitim" in c.text.lower() for c in kb.chunks if c.file == "staj_el_kitabi.pdf")
+    p12 = " ".join(c.text for c in kb.chunks if c.file == "staj_el_kitabi.pdf" and c.page == 12)
+    assert "staj defterini Staj Takip Sistemine yükleyiniz" in p12 and "Staj Defterini Bölüm" not in p12
+    xlsx = rag.read_file(next(p for p in rag.KAYNAK_DIR.iterdir() if p.suffix == ".xlsx"))
+    assert "Öğrenci" in xlsx[0][1]
     assert kb.vectors is None  # mock modda embedding yok
 
 
@@ -137,10 +144,23 @@ def test_atif_numaralari():
     assert rag.cited_numbers("Bilgi yok [1, 2, 3, 4, 5].") == set()
 
 
-def test_takvim_sayfasinin_birimi_etikette():
+def test_takvimde_yalnizca_muhendisligin_sayfasi_var():
+    """Başka birimlerin (Tıp vb.) takvim sayfaları yanlış tarih getirdiği için dizine alınmaz."""
     kb = rag.get_kb()
-    tip = [c for c in kb.chunks if c.file.startswith("akademik") and c.page == 3]
-    assert tip and all("Tıp" in rag.source_label(c) for c in tip)
+    pages = {c.page for c in kb.chunks if c.file.startswith("akademik")}
+    assert pages == {1}
+    assert all("Mühendislik" in rag.source_label(c) for c in kb.chunks if c.file.startswith("akademik"))
+
+
+@pytest.mark.parametrize("q", ["finaller ne zaman", "bahar finalleri ne zaman", "butunleme ne zmn", "vizeler ne zaman"])
+def test_kisa_sinav_sorulari_takvimi_bulur(q):
+    top = rag.get_kb().search(rag.retrieval_query(q, []), 3)
+    assert top[0].file.startswith("akademik") and sum(c.file.startswith("akademik") for c in top) >= 2
+
+
+def test_es_anlamli_yalnizca_gerektiginde():
+    assert rag.expand_query("bütün belgeler nerede") == "bütün belgeler nerede"
+    assert "yarıyıl sonu" in rag.expand_query("finaller ne zmn")
 
 
 def test_takip_sorusu_onceki_soruyu_kullanir():

@@ -197,3 +197,19 @@ def test_sss_eslesme_vektor_ve_anahtar_kelime():
     assert [c.id for c in rag.faq_matches(faqs, "x", [0.9, 0.1])] == [-1]
     assert [c.id for c in rag.faq_matches(faqs, "staj notunu kim girer", None)] == [-1]
     assert rag.faq_matches(faqs, "tamamen alakasız bir cümle", None) == []
+
+
+def test_gun_cumlesi_kodda_kurulur():
+    from app.services.student_context import days_sentence
+    assert days_sentence(40, 20, 20) == ("Toplam 40 iş günü staj gerekiyor; 20 gününü tamamladın, 20 gün eksiğin var. "
+                                        "Devam eden 20 günlük stajın kabul edilince eksiğin kalmayacak.")
+    assert days_sentence(40, 40, 0) == "Toplam 40 iş günü staj gerekiyor ve hepsini tamamladın, eksik günün yok."
+
+
+def test_gecmis_takvim_notu():
+    from datetime import date
+    cal = rag.Chunk(1, "akademik_takvim_2025-2026.pdf", "Takvim", 1, "x")
+    doc = rag.Chunk(2, "staj_yonergesi.pdf", "Yönerge", 1, "x")
+    assert "geçti" in rag.calendar_note([cal], date(2026, 12, 27))
+    assert rag.calendar_note([cal], date(2026, 3, 1)) == ""
+    assert rag.calendar_note([doc], date(2026, 12, 27)) == ""

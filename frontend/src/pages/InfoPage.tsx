@@ -30,7 +30,7 @@ export default function InfoPage() {
         <h2>Başvuru ve teslim</h2>
         <ul>
           <li><strong>Başvuru:</strong> Bu sistemden yapılır. <Link to="/basvuru/yeni">Yeni başvuru</Link> ile formları doldur, imzalı halini ekle ve gönder. E-posta ile başvuru kabul edilmez.</li>
-          <li><strong>Staj defteri:</strong> Staj bitince okunaklı, tek PDF olarak bu sistemden yükle. Gerekirse aslı istenebilir.</li>
+          <li><strong>Staj defteri:</strong> Staj bitince okunaklı, tek PDF olarak bu sistemden yükle. Aslını yalnızca hoca isterse elden verirsin.</li>
           <li><strong>Sicil fişi:</strong> Kapalı zarfı elden ver. Zarfın üzerine ad soyad, öğrenci numarası, bölüm, işyeri ve staj tarihlerini yaz.</li>
           <li><strong>SGK ve OBS:</strong> İşe giriş bildirgesini e-Devlet'ten kontrol et. Sigorta soruları için <a href="mailto:mfstaj@balikesir.edu.tr">fakülte staj bürosuna</a> yaz. OBS'deki staj kaydını ayrıca oluştur.</li>
         </ul>
