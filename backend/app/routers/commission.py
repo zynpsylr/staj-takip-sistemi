@@ -22,7 +22,7 @@ from ..services.ai import MockProvider, get_provider, read_defter
 from ..services import calendar_import
 from ..services.app_settings import bureau_email, get_json, set_bureau_email
 from ..services.excel import completed_bytes, ek3_bytes, write_ek3
-from ..services.mail import find_outbox_mail, send_mail
+from ..services.mail import find_outbox_mail, mail_mode, send_mail
 from ..services.review import active_doc, load_periods, save_upload
 from .applications import to_out
 
@@ -154,7 +154,7 @@ def dispatch_preview(ids: list[int] = Query(min_length=1), _: User = Depends(com
     """Göndermeden önce hocaya gösterilen e-posta. Hiçbir şey göndermez, kaydetmez."""
     apps = dispatchable(db, set(ids))
     subject, body = bureau_mail(apps)
-    return DispatchPreviewOut(recipient=bureau_email(db), mode="smtp" if get_settings().smtp_host else "outbox",
+    return DispatchPreviewOut(recipient=bureau_email(db), mode="outbox" if mail_mode() == "demo" or not get_settings().smtp_host else "smtp",
                               subject=subject, body=body, student_list=student_lines(apps))
 
 

@@ -10,7 +10,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
-_font = Path(__file__).resolve().parents[1] / "app" / "assets" / "fonts" / "LiberationSans-Regular.ttf"
+_font = Path(__file__).resolve().parents[1] / "assets" / "fonts" / "LiberationSans-Regular.ttf"
 pdfmetrics.registerFont(TTFont("Ornek", str(_font)))
 
 BLUE, RED = (0.1, 0.2, 0.65), (0.7, 0.1, 0.1)

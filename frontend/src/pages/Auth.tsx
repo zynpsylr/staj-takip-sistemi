@@ -9,10 +9,11 @@ export function Login() {
   const [error, setError] = useState('')
   const [unverified, setUnverified] = useState('')
   const [devLogin, setDevLogin] = useState(false)
+  const [publicDemo, setPublicDemo] = useState(false)
 
   useEffect(() => {
-    api<{ enabled: boolean }>('/api/auth/demo')
-      .then((r) => setDevLogin(r.enabled))
+    api<{ enabled: boolean; public?: boolean }>('/api/auth/demo')
+      .then((r) => { setDevLogin(r.enabled); setPublicDemo(!!r.public) })
       .catch(() => setDevLogin(false))
   }, [])
 
@@ -52,7 +53,9 @@ export function Login() {
       </p>
       {devLogin && (
         <div className="demo">
-          <p className="muted small">Demo girişi: Kayıt ve e-posta doğrulaması çalışıyor. İncelemeyi kolaylaştırmak için hazır hesaplarla da girebilirsiniz.</p>
+          <p className="muted small">{publicDemo
+            ? 'Demo girişi: Hazır hesaplarla girebilir ya da kayıt olabilirsiniz. Demoda e-posta gönderilmez; doğrulama bağlantısı ekranda gösterilir. Yeni kayıtlar site uykuya geçince silinir.'
+            : 'Demo girişi: Kayıt ve e-posta doğrulaması çalışıyor. İncelemeyi kolaylaştırmak için hazır hesaplarla da girebilirsiniz.'}</p>
           <div className="row">
             {([['student', 'Öğrenci'], ['commission', 'Hoca']] as const).map(([role, label]) => (
               <button key={role} type="button" className="secondary"
@@ -69,6 +72,7 @@ export function Login() {
 
 export function Register() {
   const [message, setMessage] = useState('')
+  const [verifyUrl, setVerifyUrl] = useState('')
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
 
@@ -77,7 +81,7 @@ export function Register() {
     setError('')
     const f = new FormData(e.currentTarget)
     try {
-      const r = await api<{ message: string }>('/api/auth/register', {
+      const r = await api<{ message: string; verify_url?: string }>('/api/auth/register', {
         method: 'POST',
         body: JSON.stringify({
           email: f.get('email'),
@@ -86,6 +90,7 @@ export function Register() {
         }),
       })
       setEmail(String(f.get('email')))
+      setVerifyUrl(r.verify_url ?? '')
       setMessage(r.message)
     } catch (err) {
       setError((err as Error).message)
@@ -96,7 +101,7 @@ export function Register() {
     <div className="card narrow">
       <h1>Kayıt alındı</h1>
       <p>{message}</p>
-      <ResendVerification email={email} />
+      {verifyUrl ? <p><a href={verifyUrl}>Hesabımı doğrula</a></p> : <ResendVerification email={email} />}
       <Link to="/giris">Giriş sayfasına git</Link>
     </div>
   )
