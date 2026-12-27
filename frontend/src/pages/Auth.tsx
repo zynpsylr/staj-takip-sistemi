@@ -52,6 +52,7 @@ export function Login() {
       </p>
       {devLogin && (
         <div className="demo">
+          <p className="muted small">Demo girişi: Kayıt ve e-posta doğrulaması çalışıyor. İncelemeyi kolaylaştırmak için hazır hesaplarla da girebilirsiniz.</p>
           <div className="row">
             {([['student', 'Öğrenci'], ['commission', 'Hoca']] as const).map(([role, label]) => (
               <button key={role} type="button" className="secondary"
