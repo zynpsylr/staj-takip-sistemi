@@ -67,3 +67,11 @@
 .faq-share { background: #f6f8fb; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .faq-share label { font-weight: 600; font-size: var(--fs-meta); display: flex; gap: 8px; align-items: center; }
 .faq-share input[type=checkbox] { width: auto; height: auto; }
+
+/* Kalıcı konuşma: gün ayıracı, komisyonun cevabı, eski mesajlar */
+.day-sep { align-self: center; font-size: var(--fs-meta); color: var(--faint); margin: 6px 0 -2px; }
+.chat-log .older { align-self: center; font-size: var(--fs-meta); }
+.bubble.teacher { align-self: flex-start; background: var(--ok-soft); border: 1px solid #bfe3cd; margin-top: -4px; }
+.bubble.teacher > span { color: var(--ok); font-weight: 700; display: block; }
+.bubble.user.hl { box-shadow: 0 0 0 3px var(--accent-soft); }
+.verified { align-self: flex-start; color: var(--ok); margin-top: -6px; }
