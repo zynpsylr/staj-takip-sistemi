@@ -5,12 +5,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .db import Base, SessionLocal, add_missing_columns, allow_null, engine
+from .log_filter import hide_tokens_in_access_log
 from .routers import applications, auth, chat, commission, forms
 from .seed import seed_calendar, seed_demo_users, sync_student_numbers
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    hide_tokens_in_access_log()
     s = get_settings()
     if s.database_url.startswith("sqlite"):
         from pathlib import Path

@@ -1,6 +1,9 @@
 """Herkese açık demo: e-posta çıkmaz, örnek kayıtlar oluşur, YZ sınırı ve arayüz sunumu."""
+import logging
 import re
 import smtplib
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 import httpx
@@ -8,6 +11,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from app import demo_data
 from app.config import get_settings
@@ -162,13 +166,57 @@ def test_aktarici_yalnizca_numarali_okul_adresine(demo, relay):
 
 
 def test_aktarici_sinirlari(demo, relay, monkeypatch):
-    for _ in range(mail.PER_ADDRESS_DAILY):
-        assert demo.post("/api/auth/register", json=NEW).json()["sent"]
-    assert not demo.post("/api/auth/register", json=NEW).json()["sent"]
+    # Başarısız gönderimler haktan düşmez
+    relay["reply"], ok = httpx.Response(200, json={"ok": False}), relay["reply"]
+    for _ in range(mail.PER_ADDRESS_DAILY + 1):
+        assert not demo.post("/api/auth/register", json=NEW).json()["sent"]
+    assert len(relay["sent"]) == mail.PER_ADDRESS_DAILY + 1
+    relay["reply"] = ok
+    relay["sent"].clear()
+    again = lambda i: {**NEW, "password": f"sifre1234{i}"}  # noqa: E731  (farklı şifre: yeni kayıt sayılır)
+    for i in range(mail.PER_ADDRESS_DAILY):
+        assert demo.post("/api/auth/register", json=again(i)).json()["sent"]
+    assert not demo.post("/api/auth/register", json=again(9)).json()["sent"]
     monkeypatch.setattr(get_settings(), "mail_relay_daily_limit", mail.PER_ADDRESS_DAILY + 1)
     results = [demo.post("/api/auth/register", json={**NEW, "email": f"20231370908{i}@ogr.balikesir.edu.tr"}).json()["sent"]
                for i in range(2)]
     assert results == [True, False] and len(relay["sent"]) == mail.PER_ADDRESS_DAILY + 1
+
+
+def test_ayni_anda_kayitta_tek_hesap_tek_eposta(demo, relay, monkeypatch):
+    post = mail.httpx.post
+
+    def slow(*a, **k):
+        time.sleep(0.3)
+        return post(*a, **k)
+    monkeypatch.setattr(mail.httpx, "post", slow)
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(lambda _: demo.post("/api/auth/register", json=NEW), range(4)))
+    assert [r.status_code for r in results] == [201] * 4 and all(r.json()["sent"] for r in results)
+    assert len(relay["sent"]) == 1
+    token = re.search(r"token=([\w-]+)", relay["sent"][0]["body"])[1]
+    assert demo.post("/api/auth/verify", params={"token": token}).status_code == 200
+
+
+def test_aktarici_nedeni_gunlukte_kisisel_bilgi_yok(demo, relay, caplog):
+    relay["reply"] = httpx.Response(200, json={"ok": False, "neden": "google_hatasi",
+                                               "ayrinti": f"Limit exceeded {NEW['email']} https://a.b/c?token=gizli"})
+    demo.post("/api/auth/register", json=NEW)
+    assert "google_hatasi Limit exceeded ***" in caplog.text
+    assert NEW["email"] not in caplog.text and "gizli" not in caplog.text
+
+
+def test_veritabani_hatasi_ve_erisim_gunlugu_bilgi_sizdirmaz(client):
+    with SessionLocal() as db:
+        db.add_all([User(email="ayni@example.com", password_hash="gizli-ozet", full_name="Gizli Ad", role="student")
+                    for _ in range(2)])
+        with pytest.raises(IntegrityError) as e:
+            db.commit()
+    assert "gizli" not in str(e.value).lower() and "ayni@" not in str(e.value)
+    record = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                               ("1.2.3.4", "POST", "/api/auth/verify?token=gizli-kod", "1.1", 200), None)
+    assert logging.getLogger("uvicorn.access").filter(record)
+    assert "token=***" in record.getMessage() and "gizli" not in record.getMessage()
 
 
 def test_normal_kurulumda_baglanti_cevapta_yok(client):

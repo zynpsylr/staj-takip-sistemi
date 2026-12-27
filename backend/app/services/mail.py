@@ -104,6 +104,20 @@ def _take_relay_slot(to: str) -> None:
         _relay_sent[to] += 1
 
 
+def _return_relay_slot(to: str) -> None:
+    with _relay_lock:
+        if _relay_sent[to] > 0:
+            _relay_sent[to] -= 1
+
+
+def _relay_reason(data) -> str:
+    """Apps Script'in bildirdiği neden; içinde adres ya da bağlantı varsa gizlenir."""
+    if not isinstance(data, dict) or not data.get("neden"):
+        return "neden bildirilmedi"
+    text = " ".join(f"{data['neden']} {data.get('ayrinti') or ''}".split())
+    return re.sub(r"\S+@\S+|\w+://\S+", "***", text)[:200]
+
+
 def send_account_mail(to: str, subject: str, body: str) -> None:
     """Doğrulama ve şifre yenileme e-postası. Gönderilemezse OSError ya da SMTPException verir."""
     s = get_settings()
@@ -117,12 +131,15 @@ def send_account_mail(to: str, subject: str, body: str) -> None:
         # Apps Script cevabı yönlendirmeyle verir
         resp = httpx.post(s.mail_relay_url, json={"to": to, "subject": subject, "body": body},
                           timeout=20, follow_redirects=True)
-        ok = resp.status_code == 200 and resp.json().get("ok") is True
-    except (httpx.HTTPError, httpx.InvalidURL, ValueError, AttributeError) as e:
+        data = resp.json() if resp.status_code == 200 else None
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError) as e:
+        if not isinstance(e, httpx.ReadTimeout):  # cevap gelmediyse e-posta gitmiş olabilir, hak sayılır
+            _return_relay_slot(to.lower())
         # Hata metni gizli adresi içerebilir; günlüğe yalnızca türü yazılır
         raise OSError(f"E-posta aktarıcısına ulaşılamadı: {type(e).__name__}") from None
-    if not ok:
-        raise OSError(f"E-posta aktarıcısı göndermedi (HTTP {resp.status_code})")
+    if not isinstance(data, dict) or data.get("ok") is not True:
+        _return_relay_slot(to.lower())
+        raise OSError(f"E-posta aktarıcısı göndermedi (HTTP {resp.status_code}): {_relay_reason(data)}")
 
 
 def find_outbox_mail(attachment: str) -> tuple[str, str] | None:
