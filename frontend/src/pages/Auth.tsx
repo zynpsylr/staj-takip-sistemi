@@ -57,7 +57,7 @@ export function Login() {
         <div className="demo">
           <p className="muted small">{publicDemo
             ? `Demo girişi: Hazır hesaplarla girebilir ya da ${demoMail
-              ? 'öğrenci numaralı okul e-postanızla kayıt olabilirsiniz; doğrulama bağlantısı e-postanıza gelir.'
+              ? 'öğrenci numaralı okul e-postanızla kayıt olabilirsiniz; doğrulama ve şifre yenileme e-postaları okul adresinize gerçekten gönderilir.'
               : 'kayıt olabilirsiniz; demoda e-posta gönderilmez, doğrulama bağlantısı ekranda gösterilir.'} Başvurulara gerçek bilgi girmeyin. Yeni kayıtlar site uykuya geçince silinir.`
             : 'Demo girişi: Kayıt ve e-posta doğrulaması çalışıyor. İncelemeyi kolaylaştırmak için hazır hesaplarla da girebilirsiniz.'}</p>
           <div className="row">
