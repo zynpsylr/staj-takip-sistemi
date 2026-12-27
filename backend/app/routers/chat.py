@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -15,6 +15,7 @@ from ..schemas import UtcDatetime
 from ..security import commission_only, current_user, student_only
 from ..services import questions, rag
 from ..services.student_context import student_summary
+from ..models import ConversationTurn  # noqa: E402,I001  (ayrı satır: PR 13 üstteki içe aktarımı değiştiriyor)
 
 router = APIRouter(prefix="/api", tags=["asistan"])
 log = logging.getLogger(__name__)
@@ -129,6 +130,29 @@ def chat(body: ChatIn, user: User = Depends(current_user), db: Session = Depends
 def my_questions(user: User = Depends(student_only), db: Session = Depends(get_db)):
     return db.scalars(select(ChatQuestion).where(ChatQuestion.student_id == user.id)
                       .order_by(ChatQuestion.id.desc()).limit(100)).all()
+
+
+HISTORY_PAGE = 30
+
+
+@router.get("/chat/history", response_model=list[QuestionOut])
+def history(before: int | None = None, limit: int = Query(HISTORY_PAGE, ge=1, le=100),
+            user: User = Depends(student_only), db: Session = Depends(get_db)):
+    """Öğrencinin konuşması, eskiden yeniye; en son `limit` soru. Daha eskisi için before=<en eski soru id>.
+    Hocanın cevabı sorunun kaydında gelir."""
+    stmt = (select(ChatQuestion).join(ConversationTurn, ConversationTurn.question_id == ChatQuestion.id)
+            .where(ConversationTurn.student_id == user.id))
+    if before is not None:
+        stmt = stmt.where(ChatQuestion.id < before)
+    rows = db.scalars(stmt.order_by(ChatQuestion.id.desc()).limit(limit)).all()
+    return list(reversed(rows))
+
+
+@router.delete("/chat/history", status_code=204)
+def clear_history(user: User = Depends(student_only), db: Session = Depends(get_db)):
+    """Geçmişi sil: öğrencinin konuşması silinir; soru komisyonun inceleme kaydında kalır."""
+    db.execute(delete(ConversationTurn).where(ConversationTurn.student_id == user.id))
+    db.commit()
 
 
 @router.post("/chat/questions/{qid}/forward", response_model=QuestionOut)

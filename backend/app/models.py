@@ -255,6 +255,21 @@ class ChatQuestion(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class ConversationTurn(Base):
+    """Öğrencinin asistandaki konuşmasında görünen bir soru-cevap.
+
+    Konuşma yalnızca bu satırlardan oluşur, öğrenciye aittir ve kendiliğinden silinmez; yalnızca öğrenci
+    "Geçmişi sil" ile siler. Sorunun kendisi (ChatQuestion) komisyonun inceleme kaydı olarak kalır.
+    """
+
+    __tablename__ = "chat_turns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    question_id: Mapped[int] = mapped_column(ForeignKey("chat_questions.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+
+
 class FaqEntry(Base):
     """Komisyonun paylaşılmasına izin verdiği soru-cevap; asistan kaynak olarak kullanır.
 

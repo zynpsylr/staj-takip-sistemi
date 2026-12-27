@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..models import ChatQuestion, FaqEntry, Notification, QuestionStatus, Role, User
+from ..models import ChatQuestion, ConversationTurn, FaqEntry, Notification, QuestionStatus, Role, User
 from . import rag
 
 log = logging.getLogger(__name__)
@@ -51,9 +51,11 @@ def record(db: Session, student: User, message: str, result: dict) -> ChatQuesti
                      ai=result["ai"], status=status)
     db.add(q)
     db.flush()
+    db.add(ConversationTurn(student_id=student.id, question_id=q.id))
     if status == Q.HOCAYA_ILETILDI:
         notify_commission(db, q)
     return q
+
 
 
 def forward(db: Session, q: ChatQuestion, note: str | None) -> None:

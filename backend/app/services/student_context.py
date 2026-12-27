@@ -7,6 +7,7 @@ telefon, e-posta, doğum tarihi, adresler, vergi/banka/IBAN ve yetkili iletişim
 
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
 
 from sqlalchemy import select
@@ -191,3 +192,17 @@ def student_summary(db: Session, user: User) -> str:
                 + "\n".join(status_line(a) for a in apps))
     parts.append(summary)
     return "\n\n".join(parts)
+
+
+DAY_WORDS = re.compile(r"gün|gun|eksi|tamamla|kaç staj|kac staj|yeterli")
+STATUS_WORDS = re.compile(r"durum|başvur|basvur|sıradaki|siradaki|adım|adim|ne yapma|aşama|asama|nerede kald|ne oldu")
+
+
+def focus_summary(summary: str, message: str) -> str:
+    """Hazır cümleler yalnızca ilgili soruda kalır; yoksa model her cevaba gün ya da durum özeti ekliyordu."""
+    low = message.replace("İ", "i").replace("I", "ı").lower()
+    if not DAY_WORDS.search(low):
+        summary = re.sub(r"\nHAZIR CÜMLE[^\n]*", "", summary)
+    if not STATUS_WORDS.search(low):
+        summary = re.sub(r"\nHAZIR DURUM LİSTESİ.*\Z", "", summary, flags=re.S)
+    return summary

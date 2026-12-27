@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError, fmtDateTime, getToken, type ChatQuestion, type FaqEntry, type QuestionStatus } from '../api'
 import { QuestionBadge, RichText, Sources } from '../components/ChatParts'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import './AssistantPage.css'
 
 type Tab = 'iletilen' | 'asistan' | 'sonuclanan' | 'konu_disi' | 'sss'
@@ -143,6 +144,7 @@ function FaqItem({ f, onChange }: { f: FaqEntry; onChange: () => void }) {
   const [q, setQ] = useState(f.question)
   const [a, setA] = useState(f.answer)
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
   async function save(e: FormEvent) {
     e.preventDefault()
     try {
@@ -152,7 +154,7 @@ function FaqItem({ f, onChange }: { f: FaqEntry; onChange: () => void }) {
     } catch (err) { setError((err as Error).message) }
   }
   async function remove() {
-    if (!window.confirm('Bu soru sık sorulanlardan kaldırılsın mı?')) return
+    setConfirming(false)
     await api(`/api/review/faq/${f.id}`, { method: 'DELETE' }).catch(() => undefined)
     onChange()
   }
@@ -177,8 +179,11 @@ function FaqItem({ f, onChange }: { f: FaqEntry; onChange: () => void }) {
       <RichText text={f.answer} />
       <div className="row">
         <button type="button" className="link" onClick={() => setEdit(true)}>Düzenle</button>
-        <button type="button" className="link" onClick={remove}>Kaldır</button>
+        <button type="button" className="link" onClick={() => setConfirming(true)}>Kaldır</button>
       </div>
+      <ConfirmDialog open={confirming} title="Sık sorulanlardan kaldırılsın mı?"
+        message="Asistan bu cevabı artık kaynak olarak kullanmaz." confirmLabel="Kaldır"
+        onConfirm={remove} onCancel={() => setConfirming(false)} />
     </div>
   )
 }
