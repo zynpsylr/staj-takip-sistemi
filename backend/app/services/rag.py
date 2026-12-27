@@ -521,6 +521,11 @@ def answer(message: str, history: list[dict], student: str | None = None, faqs: 
     """
     kb = get_kb()
     s = get_settings()
+    if student:
+        from .student_context import focus_summary
+        # Kısa takip sorusu ("peki 2. stajım?") önceki soruyla birlikte değerlendirilir.
+        prev = [h["content"] for h in history if h.get("role") == "user"][-1:]
+        student = focus_summary(student, " ".join([*prev, message]))
     ai_on = s.ai_provider == "openai" and bool(s.openai_api_key)
     query = retrieval_query(message, history)
     vector = kb.embed(query) if ai_on else None

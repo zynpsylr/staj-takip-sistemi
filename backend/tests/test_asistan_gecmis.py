@@ -54,3 +54,15 @@ def test_gecmis_kendiliginden_silinmez_ve_sayfalanir(client):
     assert [q["question"] for q in last] == ["Soru 3", "Soru 4"]
     older = client.get("/api/chat/history", params={"limit": 2, "before": last[0]["id"]}, headers=ali).json()
     assert [q["question"] for q in older] == ["Soru 1", "Soru 2"]
+
+
+def test_hazir_cumleler_yalnizca_ilgili_soruda():
+    from app.services.student_context import focus_summary
+    s = ("Gün özeti: ...\nHAZIR CÜMLE (gün sorularında aynen kullan): 20 gününü tamamladın."
+         "\nHAZIR DURUM LİSTESİ (...):\n- 1. staj (X): Staj.")
+    tarih = focus_summary(s, "Peki benim için bu tarih ne oluyor?")
+    assert "HAZIR" not in tarih and "Gün özeti" in tarih
+    assert "HAZIR CÜMLE" in focus_summary(s, "kac gun eksigim var")
+    assert "HAZIR DURUM" not in focus_summary(s, "kac gun eksigim var")
+    durum = focus_summary(s, "başvurum ne durumda")
+    assert "HAZIR DURUM" in durum and "1. staj (X)" in durum and "HAZIR CÜMLE" not in durum
