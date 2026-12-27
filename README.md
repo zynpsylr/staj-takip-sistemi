@@ -118,7 +118,7 @@ Gerçek kullanımda `DEMO_MODE` kapalı olmalıdır.
   → Düzeltme istendi (not ile) ↔ öğrenci düzeltip yeniden gönderir
   → Onaylandı: hoca kendi imzaladığı belgeyi ekler (zorunlu), belge öğrenciye e-postayla gider
   → seçilenler tek e-postayla staj bürosuna (EK-3 Excel ekli)
-  → staj bitiş gününden itibaren öğrenci defterini yükleyip gönderir → Defter incelemede
+  → stajın bitimine 1 gün kala öğrenci defterini yükleyip gönderir → Defter incelemede
   → Defter düzeltme istendi (not ile) ↔ öğrenci yeni defteri yükleyip yeniden gönderir
   → öğrenci sicil fişini kapalı zarfla elden verir; hoca "Elden teslim alındı" der, isterse tarayıp ekler
   → hoca defteri ve sicil fişini onaylar → Staj onaylandı (Tamamlandı)

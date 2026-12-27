@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -121,11 +121,16 @@ def upload_document(app_id: int, kind: str, file: UploadFile = File(..., descrip
 
 
 def ensure_internship_ended(app: Application) -> None:
-    """Defter staj bitiş gününden itibaren yüklenir. Hocanın düzeltme istediği defter her zaman yenilenebilir."""
+    """Defter stajın bitimine 1 gün kala açılır. Hocanın düzeltme istediği defter her zaman yenilenebilir."""
     if app.status == Status.DEFTER_DUZELTME_ISTENDI or app.end_date is None:
         return
-    if submission_policy.today() < app.end_date:
-        raise HTTPException(409, f"Staj defteri staj bitiş tarihinden ({app.end_date:%d.%m.%Y}) itibaren yüklenir.")
+    opens = defter_opens(app.end_date)
+    if submission_policy.today() < opens:
+        raise HTTPException(409, f"Staj defteri {opens:%d.%m.%Y} tarihinden itibaren yüklenir.")
+
+
+def defter_opens(end: date) -> date:
+    return end - timedelta(days=1)
 
 
 @router.post("/applications/{app_id}/submit", response_model=ApplicationOut)

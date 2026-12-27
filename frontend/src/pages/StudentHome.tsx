@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, fmtDate, type Application, type Status } from '../api'
 import { nextStep, STUDENT_PHASE_TITLES, studentPhaseIndex } from '../components/common'
-import { DEFTER_OPEN, defterLocked } from '../components/DefterUpload'
+import { DEFTER_OPEN } from '../components/DefterUpload'
 import { useAuth } from '../App'
 import { draftKey } from './ApplicationWizard'
 import './StudentHome.css'
@@ -128,10 +128,10 @@ export default function StudentHome() {
                 {STAJ_STEP.includes(a.status) ? (
                   <>
                     {!a.abroad && <a href={SGK_URL} className="button" target="_blank" rel="noreferrer">SGK girişini kontrol et →</a>}
-                    {DEFTER_OPEN.includes(a.status) && !defterLocked(a) && (
+                    {DEFTER_OPEN.includes(a.status) && (
                       <Link to={'/basvuru/' + a.id + '#defter'} className={'button' + (a.abroad ? '' : ' secondary')}>Staj defterini yükle</Link>
                     )}
-                    {a.abroad && (!DEFTER_OPEN.includes(a.status) || defterLocked(a)) && <Link to={'/basvuru/' + a.id} className="details-link">Detaylar →</Link>}
+                    {a.abroad && !DEFTER_OPEN.includes(a.status) && <Link to={'/basvuru/' + a.id} className="details-link">Detaylar →</Link>}
                   </>
                 ) : <ActionButton action={action} fallback={'/basvuru/' + a.id} />}
               </div>

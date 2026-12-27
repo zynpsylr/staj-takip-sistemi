@@ -235,11 +235,12 @@ def test_defter_sicil_and_notifications(client, monkeypatch):
                                   files={"file": (f"{kind}.pdf", b"%PDF d", "application/pdf")})
     assert up("defter").status_code == 409
     client.post(f"/api/review/applications/{app_id}/approve", headers=hoca, files={"file": SIGNED})
-    # Defter staj bitiş gününden (14.08.2026) önce yüklenemez ve gönderilemez
+    # Defter stajın bitimine (14.08.2026) 1 gün kala açılır; daha önce yüklenemez ve gönderilemez
+    staj_bitti(monkeypatch, "2026-08-12")
     early = up("defter")
-    assert early.status_code == 409 and "14.08.2026" in early.json()["detail"]
+    assert early.status_code == 409 and "13.08.2026" in early.json()["detail"]
     assert client.post(f"/api/applications/{app_id}/defter/submit", headers=student).status_code == 409
-    staj_bitti(monkeypatch, "2026-08-14")
+    staj_bitti(monkeypatch, "2026-08-13")
     assert up("defter").status_code == 200
     client.post("/api/review/dispatch", headers=hoca, json={"application_ids": [app_id]})
 

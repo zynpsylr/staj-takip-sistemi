@@ -8,9 +8,16 @@ export const DEFTER_OPEN: Status[] = ['onaylandi', 'buroya_gonderildi', 'imzali_
 export const todayTR = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 
-/** Defter staj bitiş gününden itibaren yüklenir; hocanın düzeltme istediği defter her zaman yenilenir. */
+/** Defterin açıldığı gün: stajın bitimine 1 gün kala (YYYY-AA-GG). */
+export const defterOpens = (end: string) => {
+  const d = new Date(end + 'T12:00:00Z')
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
+}
+
+/** Defter stajın bitimine 1 gün kala açılır; hocanın düzeltme istediği defter her zaman yenilenir. */
 export const defterLocked = (app: Pick<Application, 'status' | 'end_date'>) =>
-  app.status !== 'defter_duzeltme_istendi' && !!app.end_date && app.end_date > todayTR()
+  app.status !== 'defter_duzeltme_istendi' && !!app.end_date && defterOpens(app.end_date) > todayTR()
 
 /** Defter ve sicil fişi şablonları (bölümün güncel Word dosyalarından PDF'ye çevrildi): tarayıcının PDF görüntüleyicisinde açılır (indirme oradan yapılır). */
 const SAMPLES = [
@@ -153,7 +160,7 @@ export function DefterUpload({ app, onChange, title = 'Staj defteri ekle', sampl
         <div className="defter-submit">
           <div className="defter-status">
             {doc && <DefterFileLink doc={doc} />}
-            {locked && !doc && <span className="muted">{fmtDate(app.end_date)} tarihinden itibaren yüklenir</span>}
+            {locked && !doc && app.end_date && <span className="muted">{fmtDate(defterOpens(app.end_date))} tarihinden itibaren yüklenir</span>}
           </div>
           <div className="defter-actions">
             <label className={'button secondary defter-file-picker' + (locked ? ' disabled' : '')} aria-disabled={locked}>
