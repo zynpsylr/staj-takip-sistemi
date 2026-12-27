@@ -1,16 +1,47 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api, fmtDateTime, type Application } from '../api'
 import { AiNotice, appTitle, DocumentViewer, History, StatusBadge, Stepper } from '../components/common'
 import { DEFTER_OPEN, DefterUpload } from '../components/DefterUpload'
+import { isAwaiting, nextInQueue, reviewQueue, waitingSince, warningCount } from '../reviewQueue'
 import './ApplicationDetail.css'
 
 const SICIL: Application['status'][] = [...DEFTER_OPEN, 'defter_incelemede', 'staj_onaylandi', 'aktarildi']
 
 
+/** Sıradaki başvuruya geçilince not ve seçilen imzalı belge gibi alanlar sıfırdan başlar. */
 export default function ApplicationDetail() {
   const { id } = useParams()
+  return <Detail key={id} id={id!} />
+}
+
+/** Karar kaydedilince görünür: hoca listeye dönmeden sıradaki başvuruya geçer. */
+function NextReview({ since, from }: { since: number; from: string }) {
+  const [queue, setQueue] = useState<Application[] | null>(null)
+  useEffect(() => {
+    let active = true
+    api<Application[]>('/api/review/applications')
+      .then((apps) => { if (active) setQueue(reviewQueue(apps)) })
+      .catch(() => {}) // karar kaydedildi; sıra alınamazsa listeye dönüş bağlantısı yeter
+    return () => { active = false }
+  }, [])
+  // Liste uyarılara göre süzülmüşse önce o başvurularla devam et
+  const warned = new URLSearchParams(from.split('?')[1]).has('uyari') ? queue?.filter(warningCount) : undefined
+  const next = queue && nextInQueue(warned?.length ? warned : queue, since)
+  return (
+    <div className="card next-review" role="status">
+      <p><strong>Kararın kaydedildi.</strong>{queue && (queue.length ? ` ${queue.length} başvuru daha incelemeni bekliyor.` : ' İncelemeni bekleyen başka başvuru yok.')}</p>
+      {next && <p className="muted small">Sırada: {appTitle(next)}</p>}
+      {next
+        ? <Link className="button" to={`/basvuru/${next.id}`} state={{ from }}>Sıradaki başvuru →</Link>
+        : <Link className="button secondary" to={from}>Listeye dön</Link>}
+    </div>
+  )
+}
+
+function Detail({ id }: { id: string }) {
+  const { state } = useLocation()
   const { user } = useAuth()
   const [app, setApp] = useState<Application | null>(null)
   const [note, setNote] = useState('')
@@ -19,13 +50,19 @@ export default function ApplicationDetail() {
   const [approving, setApproving] = useState(false)
   const [fixDocs, setFixDocs] = useState<number[]>([])
   const commission = user?.role === 'commission'
+  const listUrl: string = (commission && state?.from) || '/'
+  /** Başvuru açıldığında inceleme bekliyorduysa sıradaki yeri */
+  const [queuedSince, setQueuedSince] = useState<number | null>(null)
 
   useEffect(() => {
     if (app && window.location.hash === '#defter') document.getElementById('defter')?.scrollIntoView({ behavior: 'smooth' })
   }, [app?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    api<Application>(`/api/applications/${id}`).then(setApp).catch((e) => setError(e.message))
+    api<Application>(`/api/applications/${id}`).then((a) => {
+      setApp(a)
+      if (isAwaiting(a)) setQueuedSince(waitingSince(a))
+    }).catch((e) => setError(e.message))
   }, [id])
 
   /** Hoca, elden gelen sicil fişini isterse tarayıp ekler. */
@@ -108,7 +145,7 @@ export default function ApplicationDetail() {
   return (
     <div className={'grid application-detail ' + (commission ? 'commission-detail' : 'student-detail')}>
       <header className="review-overview">
-        <Link className="small" to="/">{commission ? "← Staj başvuruları" : "← Stajlarım"}</Link>
+        <Link className="small" to={listUrl}>{commission ? "← Staj başvuruları" : "← Stajlarım"}</Link>
         <div className="review-title">
           <div><h1>{appTitle(app)}</h1><p className="muted small">{[app.student_no && 'No: ' + app.student_no, app.email].filter(Boolean).join(' · ')}</p></div>
           <div className="review-status"><StatusBadge status={app.status} student={!commission} />
@@ -168,6 +205,7 @@ export default function ApplicationDetail() {
       </section>
 
       <aside className="review-sidebar">
+        {commission && queuedSince !== null && !isAwaiting(app) && <NextReview since={queuedSince} from={listUrl} />}
         {commission && app.status === 'hoca_incelemesinde' && (
           <div className="card decision-card">
             <label>
