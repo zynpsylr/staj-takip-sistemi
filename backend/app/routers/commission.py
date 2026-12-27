@@ -19,7 +19,8 @@ from ..security import commission_only, current_user
 from ..services import calendar as cal
 from ..services import submission_policy, workflow
 from ..services.ai import MockProvider, get_provider, read_defter
-from ..services.app_settings import bureau_email, set_bureau_email
+from ..services import calendar_import
+from ..services.app_settings import bureau_email, get_json, set_bureau_email
 from ..services.excel import completed_bytes, ek3_bytes, write_ek3
 from ..services.mail import find_outbox_mail, send_mail
 from ..services.review import active_doc, load_periods, save_upload
@@ -381,6 +382,12 @@ def download_completed(_: User = Depends(commission_only), db: Session = Depends
 @router.get("/calendar", response_model=list[CalendarOut])
 def list_calendar(_: User = Depends(current_user), db: Session = Depends(get_db)):
     return db.scalars(select(CalendarEntry).order_by(CalendarEntry.start)).all()
+
+
+@router.get("/calendar/links")
+def calendar_links(_: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Öğrenci İşlerinin sayfasındaki takvim bağlantıları (son denetimde okunan); boşsa arayüz kendi listesini gösterir."""
+    return get_json(db, calendar_import.LINKS_KEY, [])
 
 
 @router.get("/calendar/overview")

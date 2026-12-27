@@ -22,6 +22,9 @@ async def lifespan(_: FastAPI):
         seed_calendar(db)
         if s.demo_mode:
             seed_demo_users(db)
+    if s.calendar_auto:
+        from .services.calendar_import import start_background
+        start_background(SessionLocal)
     yield
 
 

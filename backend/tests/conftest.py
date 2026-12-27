@@ -12,6 +12,7 @@ os.environ.update({
     "UPLOAD_DIR": str(_tmp / "uploads"),
     "OUTBOX_DIR": str(_tmp / "outbox"),
     "COMMISSION_EMAILS": "hoca@balikesir.edu.tr",
+    "CALENDAR_AUTO": "false",  # testler üniversitenin sitesine bağlanmaz
     # Geliştiricinin backend/.env dosyasındaki YZ ayarları (ör. Gemini) testleri etkilemesin:
     # ortam değişkenleri .env'den önce gelir, bu yüzden varsayılanlar burada açıkça verilir.
     "AI_PROVIDER": "mock",

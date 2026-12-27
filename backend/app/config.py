@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # tek tıkla giriş düğmeleri görünür. Gerçek kullanımda kapalı olmalı.
     demo_mode: bool = False
 
+    # Akademik takvim her gün oidb.balikesir.edu.tr/akademik-takvim sayfasından denetlenir.
+    calendar_auto: bool = True
+
     upload_dir: Path = Path("./data/uploads")
     outbox_dir: Path = Path("./data/outbox")
     max_upload_mb: int = 15
