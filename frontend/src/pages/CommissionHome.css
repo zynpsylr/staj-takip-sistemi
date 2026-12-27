@@ -12,6 +12,10 @@
 /* Tek satırlık başvuru listesi: satırın tamamı başvuruyu açar */
 .app-table { border: 1px solid var(--line); border-radius: var(--radius); border-spacing: 0; border-collapse: separate; table-layout: fixed; font-size: var(--fs-meta); }
 .app-table th, .app-table td { padding: 11px 12px; vertical-align: middle; }
+/* Başlık satırı Tamamlananlar tablosuyla aynı */
+.app-table th { color: var(--navy); background: var(--list-heading-bg); font-size: .84rem; }
+.app-table th:first-child { border-top-left-radius: var(--radius); }
+.app-table th:last-child { border-top-right-radius: var(--radius); }
 .app-table :is(th, td):first-child { width: 28%; padding-left: 18px; }
 .app-table :is(th, td):nth-child(3) { width: 25%; }
 .app-table :is(th, td):nth-child(4) { width: 19%; }
