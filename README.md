@@ -143,6 +143,12 @@ gönderim anında Excel'i üretir.
 - Sınav ve bütünleme dönemleriyle çakışma uyarı üretir. Yaz stajı en erken bütünlemelerden sonraki pazartesi başlar.
 - Sabit resmi tatiller her yıl için otomatik eklenir. Dini bayramlar, sınav ve ders dönemleri takvim
   tablosundadır; başlangıç verisi 2025-2026 ve 2026-2027 BAUN akademik takvimleridir.
+- Yeni yılın takvimi otomatik alınır (`backend/app/services/calendar_import.py`): sunucu açılışta ve her gün
+  oidb.balikesir.edu.tr/akademik-takvim sayfasını okur, içinde bulunulan ve sonraki öğretim yılının PDF'inde
+  Mühendislik Fakültesinin sayfasından dönem, ara sınav, yarıyıl sonu ve bütünleme tarihlerini, bayramları da
+  takvimin herhangi bir sayfasından alır. Sıra, süre ve yıl kontrollerinden geçmeyen takvim kaydedilmez;
+  mevcut tarihler kalır ve komisyona "okunamadı" bildirimi gider. Takvim güncellenirse (ör. Senato kararı)
+  yeni tarihler uygulanır ve komisyona bildirilir. `CALENDAR_AUTO=false` ile kapatılır.
 - Staj asistanı bu tarihleri "Akademik takvim (sistem kayıtları)" kaynağı olarak kullanır; ayrıca
   2026-2027 takvim PDF'inin Mühendislik Fakültesi sayfasını okur.
 
