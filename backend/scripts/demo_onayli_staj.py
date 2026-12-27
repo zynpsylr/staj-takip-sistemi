@@ -21,7 +21,7 @@ from app.services import calendar as cal
 from app.routers.forms import _render
 from app.services import workflow
 from app.services.review import load_periods
-from scripts.ornek_belgeler import commission_signed, company_signed
+from app.services.ornek_belgeler import commission_signed, company_signed
 
 
 def attach(db, app: Application, kind: DocKind, name: str, data: bytes, by: User) -> None:

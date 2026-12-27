@@ -16,6 +16,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from ..config import get_settings
+from . import ai_quota
 from .checks import OK, UNKNOWN, WARN, CheckResult
 
 # Görüntüden okunması gereken maddeler (dokümandaki taslak listeyle aynı numaralar).
@@ -230,6 +231,7 @@ class OpenAIProvider:
 
     def _ask(self, system: str, content: list[dict], *, read_timeout: float, **options) -> str:
         """Modelin tamamlanmış yanıtını döndürür; eksik ya da reddedilmiş yanıt hatadır."""
+        ai_quota.use()
         body = {"model": self.model, **options, "messages": [
             {"role": "system", "content": system}, {"role": "user", "content": content}]}
         if self.url.startswith(OPENAI_BASE_URL + "/"):

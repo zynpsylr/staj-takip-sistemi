@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     # Geliştirme/sunum için: açıkken doğrulanmış demo hesapları oluşturulur ve giriş sayfasında
     # tek tıkla giriş düğmeleri görünür. Gerçek kullanımda kapalı olmalı.
     demo_mode: bool = False
+    # Demonun herkese açık yayını için (DEMO_MODE ile birlikte): hiçbir ayarla dışarıya e-posta gitmez,
+    # doğrulama bağlantısı kayıt ekranında gösterilir, boş veritabanı örnek kayıtlarla doldurulur.
+    public_demo: bool = False
+    # Doluysa derlenmiş arayüz (frontend/dist) arka uçla aynı adresten sunulur.
+    static_dir: Path | None = None
 
     # Akademik takvim her gün oidb.balikesir.edu.tr/akademik-takvim sayfasından denetlenir.
     calendar_auto: bool = True
@@ -52,6 +57,8 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4.1-mini"
     # OpenAI uyumlu uç; okulun kendi sunucusundaki model (Ollama, vLLM) için değiştirilir.
     ai_base_url: str = "https://api.openai.com/v1"
+    # Bir günde yapılacak en fazla YZ çağrısı; 0 sınırsız. Dolunca YZ kapalıymış gibi davranılır.
+    ai_daily_limit: int = 0
 
     # Staj asistanı (RAG). Embedding modeli boşsa yalnızca anahtar kelime araması yapılır.
     rag_embedding_model: str = "text-embedding-3-small"

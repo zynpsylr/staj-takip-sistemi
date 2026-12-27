@@ -23,6 +23,9 @@ async def lifespan(_: FastAPI):
         sync_student_numbers(db)
         if s.demo_mode:
             seed_demo_users(db)
+            if s.public_demo:
+                from .demo_data import seed_demo_data
+                seed_demo_data(db)
     if s.calendar_auto:
         from .services.calendar_import import start_background
         start_background(SessionLocal)
@@ -42,3 +45,8 @@ app.include_router(chat.router)
 @app.get("/api/health")
 def health():
     return {"ok": True}
+
+
+if get_settings().static_dir:  # en sonda: API dışındaki her adres arayüze gider
+    from .web import serve_frontend
+    serve_frontend(app, get_settings().static_dir)

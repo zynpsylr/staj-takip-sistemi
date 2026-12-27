@@ -17,8 +17,11 @@ Attachment = Path | tuple[str, bytes, str]  # dosya yolu ya da (ad, içerik, mim
 
 
 def mail_mode() -> str:
-    """"smtp": gerçek gönderim, "test": hepsi MAIL_REDIRECT_TO adresine, "outbox": yalnızca yerel klasör."""
+    """"smtp": gerçek gönderim, "test": hepsi MAIL_REDIRECT_TO adresine, "outbox": yalnızca yerel klasör,
+    "demo": herkese açık demo, hiç gönderilmez."""
     s = get_settings()
+    if s.public_demo:
+        return "demo"
     if s.mail_redirect_to:
         return "test"
     return "smtp" if s.smtp_host else "outbox"
@@ -27,6 +30,10 @@ def mail_mode() -> str:
 def send_mail(to: str, subject: str, body: str, attachments: list[Attachment] | None = None,
               reply_to: str | None = None) -> Path | None:
     s = get_settings()
+    if s.public_demo:
+        # Demo hoca girişi herkese açık: SMTP ayarlanmış olsa bile büroya ya da başka adrese e-posta gitmez
+        log.info("Demo: e-posta gönderilmedi")
+        return None
     msg = EmailMessage()
     if s.mail_redirect_to:
         # Test modu: kimseye gerçek e-posta gitmez; asıl alıcı konu ve metinde görünür

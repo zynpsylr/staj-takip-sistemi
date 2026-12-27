@@ -27,6 +27,7 @@ from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from ..config import get_settings
+from . import ai_quota
 
 log = logging.getLogger(__name__)
 
@@ -591,6 +592,7 @@ def answer(message: str, history: list[dict], student: str | None = None, faqs: 
     text, status = None, "cevap"
     if ai_on:
         try:
+            ai_quota.use()
             status, text = split_status(llm_answer(message, history, chunks, student, calendar))
         except Exception:
             # Kota (429), yoğunluk (503) ya da bağlantı hatası: soru boşa gitmesin, ilgili bölümler gösterilsin.

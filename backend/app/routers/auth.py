@@ -38,9 +38,13 @@ def _send(user: User, subject: str, text: str) -> bool:
     return True
 
 
+def verify_link(user: User) -> str:
+    return f"{get_settings().public_url}/dogrula?token={user.verify_token}"
+
+
 def _verify_mail(user: User) -> bool:
     user.verify_token = secrets.token_urlsafe(24)
-    link = f"{get_settings().public_url}/dogrula?token={user.verify_token}"
+    link = verify_link(user)
     return _send(user, "Staj sistemi: e-posta doğrulama",
                  f"Merhaba {user.full_name},\n\nHesabınızı etkinleştirmek için bağlantıya tıklayın:\n{link}\n")
 
@@ -55,6 +59,9 @@ def _recent(user: User) -> bool:
 
 SENT = "Doğrulama bağlantısı e-posta adresinize gönderildi."
 NOT_SENT = "Hesap oluşturuldu ama doğrulama e-postası gönderilemedi. Biraz sonra giriş sayfasından tekrar gönder."
+DEMO_VERIFY = "Bu demo sürümünde e-posta gönderilmez. Hesabını aşağıdaki bağlantıyla doğrulayabilirsin."
+DEMO_NO_RESEND = "Bu demo sürümünde e-posta gönderilmez. Aynı adresle yeniden kayıt olursan doğrulama bağlantısı ekranda görünür."
+DEMO_NO_RESET = "Bu demo sürümünde e-posta gönderilmediği için şifre yenilenemez. Giriş sayfasındaki hazır hesapları kullanabilirsin."
 
 
 @router.post("/register", status_code=201)
@@ -85,6 +92,8 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     user.password_hash, user.full_name, user.role, user.student_no = hash_password(body.password), body.full_name, role, student_no
     sent = _verify_mail(user)
     db.commit()
+    if s.public_demo:
+        return {"message": DEMO_VERIFY, "sent": False, "verify_url": verify_link(user)}
     return {"message": SENT if sent else NOT_SENT, "sent": sent}
 
 
@@ -95,6 +104,8 @@ class EmailIn(BaseModel):
 @router.post("/resend-verification")
 def resend_verification(body: EmailIn, db: Session = Depends(get_db)):
     """Doğrulama bağlantısını yeniden gönderir. Adresin kayıtlı olup olmadığı söylenmez."""
+    if get_settings().public_demo:
+        return {"message": DEMO_NO_RESEND}
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     if user is not None and not user.email_verified:
         if _recent(user):
@@ -109,6 +120,8 @@ def resend_verification(body: EmailIn, db: Session = Depends(get_db)):
 @router.post("/forgot-password")
 def forgot_password(body: EmailIn, db: Session = Depends(get_db)):
     """Şifre yenileme bağlantısı (1 saat geçerli). Adresin kayıtlı olup olmadığı söylenmez."""
+    if get_settings().public_demo:
+        return {"message": DEMO_NO_RESET}
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     if user is not None:
         if _recent(user):
@@ -204,5 +217,5 @@ def demo_accounts():
     """Giriş sayfasındaki tek tıkla giriş düğmeleri için demo hesapları (yalnızca DEMO_MODE açıkken)."""
     if not get_settings().demo_mode:
         return {"enabled": False, "accounts": []}
-    return {"enabled": True, "accounts": [{"label": label, "email": email, "password": DEMO_PASSWORD}
+    return {"enabled": True, "public": get_settings().public_demo, "accounts": [{"label": label, "email": email, "password": DEMO_PASSWORD}
                                           for label, email, *_ in DEMO_ACCOUNTS]}
