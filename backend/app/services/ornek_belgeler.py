@@ -80,11 +80,24 @@ def workdays(start: date, count: int) -> list[date]:
     return days
 
 
-def defter(name: str, student_no: str, company: str, start: date) -> bytes:
-    """20 iş gününün kaydını içeren örnek staj defteri."""
+def transkript(name: str, student_no: str) -> bytes:
+    """Dönem içi stajın istediği belgenin yerini tutan örnek sayfa; not ya da ders içermez."""
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
-    days = workdays(start, len(WORK))
+    c.setFont("Ornek", 22)
+    c.drawCentredString(297, 560, "TRANSKRİPT")
+    c.setFont("Ornek", 12)
+    for i, line in enumerate((name, student_no, "ÖRNEK BELGE")):
+        c.drawCentredString(297, 510 - 22 * i, line)
+    c.save()
+    return buf.getvalue()
+
+
+def defter(name: str, student_no: str, company: str, start: date, days: list[date] | None = None) -> bytes:
+    """20 iş gününün kaydını içeren örnek staj defteri. days verilmezse hafta içi günler kullanılır."""
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    days = days or workdays(start, len(WORK))
     c.setFont("Ornek", 22)
     c.drawCentredString(297, 560, "STAJ DEFTERİ")
     c.setFont("Ornek", 12)

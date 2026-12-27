@@ -73,6 +73,26 @@ def test_ornek_tarihler_bugune_gore(day):
     assert (nxt - day).days >= 30 and (day - last).days >= 45
 
 
+@pytest.mark.parametrize("day", [date(2026, 8, 25), date(2026, 9, 20), date(2026, 12, 27), date(2027, 2, 10), date(2027, 7, 10)])
+def test_ornek_ogrencinin_defter_suresi_gecmemis(client, day):
+    from app.services.review import load_periods
+    from app.services.student_context import add_months
+    with SessionLocal() as db:
+        periods = load_periods(db)
+    kind, start, weekdays = demo_data.recent_internship(day, periods)
+    end = demo_data.cal.compute_end_date(start, 20, periods, False, weekdays)
+    assert start.weekday() == 0 and end < day
+    assert (add_months(end, 2) - day).days >= 15
+    assert (kind.value == "donem_ici") == bool(weekdays)
+
+
+def test_ornek_ogrencinin_asistan_ozetinde_gecmis_son_tarih_yok(demo):
+    from app.services.student_context import student_summary
+    with SessionLocal() as db:
+        summary = student_summary(db, db.scalar(select(User).where(User.email == "ogrenci@ogr.balikesir.edu.tr")))
+    assert "son teslim" in summary and "bu tarih geçti" not in summary
+
+
 def test_hoca_onaylar_ve_buroya_gonderir_ama_eposta_cikmaz(demo):
     before = set(OUTBOX.glob("*.eml"))
     hoca = as_role(demo, "commission")
@@ -139,6 +159,8 @@ def test_aktariciyla_dogrulama_ve_sifre_epostasi_gider(demo, relay):
     token = re.search(r"sifre-yenile\?token=([\w-]+)", relay["sent"][1]["body"])[1]
     assert demo.post("/api/auth/reset-password", json={"token": token, "password": "yeni-sifre1"}).status_code == 200
     assert demo.get("/api/auth/demo").json()["mail"] is True
+    assert "gereksiz" in r["message"]
+    assert "gereksiz" in demo.post("/api/auth/forgot-password", json={"email": "202300000000@ogr.balikesir.edu.tr"}).json()["message"]
 
 
 @pytest.mark.parametrize("reply", [httpx.Response(200, json={"ok": False}), httpx.Response(200, text="<html>hata</html>"),
