@@ -12,14 +12,14 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..config import get_settings
 from ..db import get_db
-from ..models import Application, CalendarEntry, DocKind, Dispatch, InternshipKind, Status, StatusEvent, User
+from ..models import Application, CalendarEntry, DocKind, Dispatch, InternshipKind, Notification, Status, StatusEvent, User
 from ..schemas import (ApplicationOut, CalendarIn, CalendarOut, DefterSummaryOut, DispatchIn, DispatchMailOut, DispatchOut,
-                       DispatchPreviewOut, CompletedInternshipOut, EndDateOut, ReviewIn, RevisionIn)
+                       DispatchPreviewOut, CalendarLinkIO, CompletedInternshipOut, EndDateOut, ReviewIn, RevisionIn)
 from ..security import commission_only, current_user
 from ..services import calendar as cal
 from ..services import submission_policy, workflow
 from ..services.ai import MockProvider, get_provider, read_defter
-from ..services.app_settings import bureau_email, set_bureau_email
+from ..services.app_settings import CALENDAR_LINKS, bureau_email, get_json, set_bureau_email, set_json
 from ..services.excel import completed_bytes, ek3_bytes, write_ek3
 from ..services.mail import find_outbox_mail, send_mail
 from ..services.review import active_doc, load_periods, save_upload
@@ -192,7 +192,12 @@ def dispatch(body: DispatchIn, user: User = Depends(commission_only), db: Sessio
     for a in apps:
         if a.status == Status.ONAYLANDI:
             workflow.transition(db, a, Status.BUROYA_GONDERILDI, user, f"Toplu gönderim #{d.id}", email=False)
-        # Sonraki aşamaya geçmiş başvurunun durumu değişmez; gönderim dispatch_id ile kaydedilir
+        else:
+            # Sonraki aşamaya geçmiş başvurunun durumu değişmez; gönderim yine geçmişe ve bildirimlere yazılır
+            db.add(StatusEvent(application=a, from_status=a.status, to_status=a.status, actor_id=user.id,
+                               note="Staj bürosuna gönderildi"))
+            db.add(Notification(user_id=a.student_id, application_id=a.id,
+                                message=workflow.MESSAGES[Status.BUROYA_GONDERILDI]))
     db.flush()
     try:
         write_ek3(apps, excel)
@@ -393,6 +398,28 @@ def add_calendar(body: CalendarIn, _: User = Depends(commission_only), db: Sessi
     db.add(e)
     db.commit()
     return e
+
+
+@router.get("/calendar/links", response_model=list[CalendarLinkIO])
+def calendar_links(_: User = Depends(current_user), db: Session = Depends(get_db)):
+    return get_json(db, CALENDAR_LINKS, [])
+
+
+@router.post("/calendar/links", response_model=list[CalendarLinkIO], status_code=201)
+def add_calendar_link(body: CalendarLinkIO, _: User = Depends(commission_only), db: Session = Depends(get_db)):
+    links = [x for x in get_json(db, CALENDAR_LINKS, []) if x.get("year") != body.year]
+    links.append(body.model_dump())
+    links.sort(key=lambda x: x["year"], reverse=True)
+    set_json(db, CALENDAR_LINKS, links)
+    db.commit()
+    return links
+
+
+@router.delete("/calendar/links/{year}", status_code=204)
+def delete_calendar_link(year: str, _: User = Depends(commission_only), db: Session = Depends(get_db)):
+    links = get_json(db, CALENDAR_LINKS, [])
+    set_json(db, CALENDAR_LINKS, [x for x in links if x.get("year") != year])
+    db.commit()
 
 
 @router.delete("/calendar/{entry_id}", status_code=204)

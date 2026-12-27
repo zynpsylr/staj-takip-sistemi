@@ -104,6 +104,7 @@ def upload_document(app_id: int, kind: str, file: UploadFile = File(..., descrip
         app = own_app(db, app_id, user)
         if app.status not in UPLOAD_STATUSES:
             raise HTTPException(409, "Staj defteri, başvuru onaylandıktan sonra yüklenir")
+        ensure_internship_ended(app)
         if file.content_type != "application/pdf":
             raise HTTPException(400, "Staj defteri tek bir PDF olmalıdır.")
         save_upload(db, app, END_UPLOADS[kind], file, user)
@@ -117,6 +118,14 @@ def upload_document(app_id: int, kind: str, file: UploadFile = File(..., descrip
     db.commit()
     db.refresh(app)
     return to_out(app, show_sicil=False)
+
+
+def ensure_internship_ended(app: Application) -> None:
+    """Defter staj bitiş gününden itibaren yüklenir. Hocanın düzeltme istediği defter her zaman yenilenebilir."""
+    if app.status == Status.DEFTER_DUZELTME_ISTENDI or app.end_date is None:
+        return
+    if submission_policy.today() < app.end_date:
+        raise HTTPException(409, f"Staj defteri staj bitiş tarihinden ({app.end_date:%d.%m.%Y}) itibaren yüklenir.")
 
 
 @router.post("/applications/{app_id}/submit", response_model=ApplicationOut)
@@ -160,6 +169,7 @@ def submit_defter(app_id: int, user: User = Depends(student_only), db: Session =
     app = own_app(db, app_id, user)
     if app.status not in END_STATUSES:
         raise HTTPException(409, "Bu başvuru için şu an defter gönderilemez")
+    ensure_internship_ended(app)
     # Sicil fişi kapalı zarfla elden de getirilebilir; hoca tarayıp kendisi yükler. Zorunlu olan defter.
     doc = active_doc(app, DocKind.DEFTER)
     if not doc:

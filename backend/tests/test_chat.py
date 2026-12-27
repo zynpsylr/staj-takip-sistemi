@@ -17,7 +17,7 @@ def fresh_kb():
 def test_belgeler_okunur_ve_parcalanir():
     kb = rag.get_kb()
     files = {c.file for c in kb.chunks}
-    assert {"staj_yonergesi.pdf", "staj_el_kitabi.pdf", "akademik_takvim_2025-2026.pdf",
+    assert {"staj_yonergesi.pdf", "staj_el_kitabi.pdf", "akademik_takvim_2026-2027.pdf",
             "staj_sicil_fisi.docx", "staj_takip_sistemi.txt"} <= files
     assert all(len(c.text) <= rag.CHUNK_SIZE for c in kb.chunks)
     # EK-3 öğrencinin formu değil (komisyonun ürettiği liste); eski uzaktan eğitim notları alınmaz
@@ -34,7 +34,7 @@ def test_belgeler_okunur_ve_parcalanir():
     ("Staj defteri ne zaman teslim edilir?", "staj_el_kitabi.pdf"),
     ("Sorumlu mühendis olmayan yerde staj yapabilir miyim?", "staj_el_kitabi.pdf"),
     ("Ücretli stajda işsizlik fonu formu", "EK-2_isssizlik_fonu_bilgi_formu.pdf"),
-    ("Güz yarıyılı ne zaman başlıyor?", "akademik_takvim_2025-2026.pdf"),
+    ("Güz yarıyılı ne zaman başlıyor?", "akademik_takvim_2026-2027.pdf"),
 ])
 def test_anahtar_kelime_aramasi(soru, dosya):
     assert dosya in [c.file for c in rag.get_kb().search(soru, 3)]
@@ -148,7 +148,7 @@ def test_takvimde_yalnizca_muhendisligin_sayfasi_var():
     """Başka birimlerin (Tıp vb.) takvim sayfaları yanlış tarih getirdiği için dizine alınmaz."""
     kb = rag.get_kb()
     pages = {c.page for c in kb.chunks if c.file.startswith("akademik")}
-    assert pages == {1}
+    assert pages == {2}
     assert all("Mühendislik" in rag.source_label(c) for c in kb.chunks if c.file.startswith("akademik"))
 
 
@@ -156,6 +156,41 @@ def test_takvimde_yalnizca_muhendisligin_sayfasi_var():
 def test_kisa_sinav_sorulari_takvimi_bulur(q):
     top = rag.get_kb().search(rag.retrieval_query(q, []), 3)
     assert top[0].file.startswith("akademik") and sum(c.file.startswith("akademik") for c in top) >= 2
+
+
+def test_takvim_kayitlari_kaynak_olur():
+    """Komisyonun takvim ekranında girdiği tarihler asistana kaynak olarak gider; güncel yıl öne çıkar."""
+    from datetime import date
+    from app.seed import ENTRIES
+    items = [rag.CalendarItem(k.value, s, e, label) for k, s, e, label in ENTRIES]
+    today = date(2026, 12, 27)
+    top = rag.calendar_matches(items, rag.expand_query("bahar finalleri ne zaman"), today)
+    assert [c.title for c in top] == [rag.CALENDAR_TITLE] and "10.06.2027 – 18.06.2027" in top[0].text
+    old = rag.calendar_matches(items, "2025-2026 güz finalleri", today)
+    assert len(old) == 1 and "2025-2026 Güz yarıyıl sonu" in old[0].text
+    assert rag.calendar_matches(items, "toplam kaç gün staj yapmalıyım", today) == []
+    assert rag.calendar_matches([], "finaller takvim", today) == []
+
+
+def test_takvim_sohbete_gider(client, monkeypatch):
+    from conftest import login
+    seen = {}
+    real = rag.answer
+
+    def spy(message, history, student=None, faqs=None, calendar=None):
+        seen["calendar"] = calendar
+        return real(message, history, student, faqs, calendar)
+
+    monkeypatch.setattr(rag, "answer", spy)
+    hoca = login(client, "hoca@balikesir.edu.tr")
+    r = client.post("/api/calendar", headers=hoca,
+                    json={"kind": "sinav", "start": "2028-01-03", "end": "2028-01-14", "label": "2027-2028 Güz finalleri"})
+    assert r.status_code == 201
+    student = login(client, "takvim@ogr.balikesir.edu.tr")
+    res = client.post("/api/chat", headers=student, json={"message": "2027-2028 güz finalleri ne zaman", "history": []})
+    assert res.status_code == 200
+    assert any(c.label == "2027-2028 Güz finalleri" for c in seen["calendar"])
+    assert any(s["title"] == rag.CALENDAR_TITLE and "03.01.2028" in s["excerpt"] for s in res.json()["sources"])
 
 
 def test_es_anlamli_yalnizca_gerektiginde():

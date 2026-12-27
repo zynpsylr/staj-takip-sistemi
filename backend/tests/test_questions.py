@@ -208,8 +208,10 @@ def test_gun_cumlesi_kodda_kurulur():
 
 def test_gecmis_takvim_notu():
     from datetime import date
-    cal = rag.Chunk(1, "akademik_takvim_2025-2026.pdf", "Takvim", 1, "x")
+    items = [rag.CalendarItem("sinav", date(2027, 6, 28), date(2027, 7, 2), "Bahar bütünleme")]
+    cal = rag.Chunk(1, "", rag.CALENDAR_TITLE, None, "x")
     doc = rag.Chunk(2, "staj_yonergesi.pdf", "Yönerge", 1, "x")
-    assert "geçti" in rag.calendar_note([cal], date(2026, 12, 27))
-    assert rag.calendar_note([cal], date(2026, 3, 1)) == ""
-    assert rag.calendar_note([doc], date(2026, 12, 27)) == ""
+    assert "henüz sisteme" in rag.calendar_note(items, [cal], date(2027, 9, 1))
+    assert rag.calendar_note(items, [cal], date(2026, 12, 27)) == ""
+    assert rag.calendar_note(items, [doc], date(2027, 9, 1)) == ""
+    assert rag.calendar_note([], [cal], date(2027, 9, 1)) == ""

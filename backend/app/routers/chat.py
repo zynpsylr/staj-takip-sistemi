@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import ChatQuestion, FaqEntry, QuestionStatus, Role, User
+from ..models import CalendarEntry, ChatQuestion, FaqEntry, QuestionStatus, Role, User
 from ..schemas import UtcDatetime
 from ..security import commission_only, current_user, student_only
 from ..services import questions, rag
@@ -110,7 +110,8 @@ def chat(body: ChatIn, user: User = Depends(current_user), db: Session = Depends
     try:
         # Öğrenci kendi stajlarını sorabilsin diye kayıt özeti eklenir (kişisel kimlik/banka bilgisi içermez).
         summary = student_summary(db, user) if student else None
-        result = rag.answer(message, [t.model_dump() for t in body.history], summary, questions.load_faqs(db))
+        calendar = [rag.CalendarItem(e.kind.value, e.start, e.end, e.label) for e in db.scalars(select(CalendarEntry))]
+        result = rag.answer(message, [t.model_dump() for t in body.history], summary, questions.load_faqs(db), calendar)
     except Exception:
         log.exception("Staj asistanı cevap üretemedi")
         raise HTTPException(503, "Asistan şu an cevap veremiyor. Biraz sonra tekrar dene.")

@@ -288,18 +288,23 @@ export function DocumentViewer({ docs, kind, appId, studentNo, summaryUrl }: { d
   )
 }
 
+const BUREAU_NOTE = 'Staj bürosuna gönderildi'
+
 /** Geçmişte bilgi taşımayan kendiliğinden eklenmiş notlar. */
 const AUTO_NOTE = /^(Toplu gönderim #\d+|Öğrenci (defteri )?düzeltip yeniden gönderdi)$/
 
 export function History({ app, student = false, newestFirst = false }: { app: Application; student?: boolean; newestFirst?: boolean }) {
-  const events = app.events.filter((e) => e.to_status !== 'taslak' && (!student || !['buroya_gonderildi', 'aktarildi'].includes(e.to_status)))
+  // Durumu değiştirmeyen kayıtlar (sicil fişi teslimi, sonradan büroya gönderim) kendi notuyla başlık olur
+  const info = (e: Application['events'][number]) => e.from_status === e.to_status && !!e.note
+  const events = app.events.filter((e) => e.to_status !== 'taslak' && (!student || (
+    !['buroya_gonderildi', 'aktarildi'].includes(e.to_status) && !(info(e) && e.note === BUREAU_NOTE))))
   if (newestFirst) events.reverse()
   return (
     <ul className="history">
       {events.map((e, i) => (
         <li key={i}>
-          <span className="muted small">{fmtDateTime(e.created_at)}</span> {STATUS_LABELS[e.to_status]}
-          {e.note && !AUTO_NOTE.test(e.note) && <div className="note">{e.note}</div>}
+          <span className="muted small">{fmtDateTime(e.created_at)}</span> {info(e) ? e.note!.replace(/\.$/, '') : STATUS_LABELS[e.to_status]}
+          {e.note && !info(e) && !AUTO_NOTE.test(e.note) && <div className="note">{e.note}</div>}
         </li>
       ))}
     </ul>

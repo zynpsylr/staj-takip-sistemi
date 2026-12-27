@@ -539,6 +539,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .defter-file-picker input { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; clip-path: inset(50%); overflow: hidden; }
 .defter-file-picker:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
 .defter-file-picker:has(input:disabled) { opacity: .65; cursor: wait; }
+.defter-file-picker.disabled { opacity: .45; cursor: default; pointer-events: none; }
 .defter-file-link, .defter-file-link:hover { display: inline; height: auto; min-height: 0; padding: 0; border: 0; color: var(--accent); background: transparent; text-decoration: underline; text-underline-offset: 3px; text-align: left; overflow-wrap: anywhere; white-space: normal; }
 .defter-file-link span { display: inline-block; margin-left: 6px; text-decoration: none; }
 .defter-file-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; }
@@ -650,3 +651,18 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 
 .bureau-actions { display: flex; align-items: center; gap: 10px; }
 .bureau-panel .bureau-students { margin-bottom: 0; }
+.cal-link-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.cal-form h2, .cal-dates h2 { margin-top: 0; }
+.cal-form-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.cal-form-row label { margin-bottom: 0; }
+.cal-form-row label.grow { flex: 1 1 260px; }
+.cal-form-row button { height: 40px; }
+.cal-year { margin-top: 20px; }
+.cal-year h3 { margin: 0 0 6px; font-size: .95rem; }
+.cal-year ul { list-style: none; margin: 0; padding: 0; }
+.cal-year li { display: grid; grid-template-columns: 190px 1fr auto auto; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.cal-year li:last-child { border-bottom: 0; }
+.cal-when { font-variant-numeric: tabular-nums; color: var(--muted); }
+.cal-kind-sinav { background: var(--warn-soft); color: var(--warn); }
+.cal-kind-tatil, .cal-kind-arife { background: var(--ok-soft); color: var(--ok); }
+@media (max-width: 640px) { .cal-year li { grid-template-columns: 1fr auto; } .cal-when { grid-column: 1 / -1; } }

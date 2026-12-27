@@ -1,8 +1,16 @@
 import { useState, type ReactNode } from 'react'
-import { api, download, getToken, type Application, type Doc, type Status } from '../api'
+import { api, download, fmtDate, getToken, type Application, type Doc, type Status } from '../api'
 
 /** Öğrencinin defter yükleyebildiği aşamalar. */
 export const DEFTER_OPEN: Status[] = ['onaylandi', 'buroya_gonderildi', 'imzali_belge_yuklendi', 'defter_bekleniyor', 'defter_duzeltme_istendi']
+
+/** Türkiye saatiyle bugünün tarihi (YYYY-AA-GG). */
+export const todayTR = () =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+
+/** Defter staj bitiş gününden itibaren yüklenir; hocanın düzeltme istediği defter her zaman yenilenir. */
+export const defterLocked = (app: Pick<Application, 'status' | 'end_date'>) =>
+  app.status !== 'defter_duzeltme_istendi' && !!app.end_date && app.end_date > todayTR()
 
 /** Defter ve sicil fişi şablonları (bölümün güncel Word dosyalarından PDF'ye çevrildi): tarayıcının PDF görüntüleyicisinde açılır (indirme oradan yapılır). */
 const SAMPLES = [
@@ -104,7 +112,8 @@ export function DefterUpload({ app, onChange, title = 'Staj defteri ekle', sampl
     } finally { setPending(null) }
   }
 
-  const canSubmit = !!doc && !needsReplacement
+  const locked = defterLocked(app)
+  const canSubmit = !!doc && !needsReplacement && !locked
   const actions = (
         <div className="defter-actions" style={{ marginInlineStart: 'auto' }}>
           <label className={'button defter-file-picker ' + (canSubmit ? 'secondary' : '')}>
@@ -144,17 +153,18 @@ export function DefterUpload({ app, onChange, title = 'Staj defteri ekle', sampl
         <div className="defter-submit">
           <div className="defter-status">
             {doc && <DefterFileLink doc={doc} />}
+            {locked && !doc && <span className="muted">{fmtDate(app.end_date)} tarihinden itibaren yüklenir</span>}
           </div>
           <div className="defter-actions">
-            <label className="button secondary defter-file-picker">
+            <label className={'button secondary defter-file-picker' + (locked ? ' disabled' : '')} aria-disabled={locked}>
               {pending === 'upload' ? 'Yükleniyor…' : doc ? 'Defteri değiştir' : 'Defteri yükle'}
-              <input type="file" aria-label={doc ? 'Defteri değiştir' : 'Defteri yükle'} accept="application/pdf,.pdf" disabled={!!pending} onChange={(e) => {
+              <input type="file" aria-label={doc ? 'Defteri değiştir' : 'Defteri yükle'} accept="application/pdf,.pdf" disabled={!!pending || locked} onChange={(e) => {
                 const file = e.target.files?.[0]
                 e.target.value = ''
                 if (file) void upload(file)
               }} />
             </label>
-            <button type="button" onClick={submit} disabled={!canSubmit || !!pending}>
+            <button type="button" onClick={submit} disabled={!canSubmit || !!pending || locked}>
               {pending === 'submit' ? 'Gönderiliyor…' : app.status === 'defter_duzeltme_istendi' ? 'Düzeltilmiş defteri gönder' : 'Hocaya gönder'}
             </button>
           </div>
