@@ -539,6 +539,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .defter-file-picker input { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; clip-path: inset(50%); overflow: hidden; }
 .defter-file-picker:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
 .defter-file-picker:has(input:disabled) { opacity: .65; cursor: wait; }
+.defter-file-picker.disabled { opacity: .45; cursor: default; pointer-events: none; }
 .defter-file-link, .defter-file-link:hover { display: inline; height: auto; min-height: 0; padding: 0; border: 0; color: var(--accent); background: transparent; text-decoration: underline; text-underline-offset: 3px; text-align: left; overflow-wrap: anywhere; white-space: normal; }
 .defter-file-link span { display: inline-block; margin-left: 6px; text-decoration: none; }
 .defter-file-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; }

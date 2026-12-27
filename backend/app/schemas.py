@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 from datetime import date, datetime, timezone
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
 from .models import CalendarKind, DocKind, InternshipKind, Role, Status
 
@@ -168,7 +168,15 @@ class CalendarIn(BaseModel):
     kind: CalendarKind
     start: date
     end: date
-    label: str
+    label: str = Field(min_length=1, max_length=200)
+
+    @field_validator("label")
+    @classmethod
+    def _strip_label(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Ad boş olamaz")
+        return v
 
 
 class CalendarOut(CalendarIn):

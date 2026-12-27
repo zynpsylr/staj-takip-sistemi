@@ -201,12 +201,15 @@ def test_base_url_for_local_model(monkeypatch):
     assert ai.get_provider().source == "basit"
 
 
-def defter_app(client, pdf):
+def defter_app(client, pdf, monkeypatch):
+    from datetime import date
+    from app.services import submission_policy
     student = login(client, "defter@ogr.balikesir.edu.tr")
     hoca = login(client, "hoca@balikesir.edu.tr")
     app_id = apply(client, student, uploads=("ek1",), email="defter@ogr.balikesir.edu.tr").json()["id"]
     client.post(f"/api/review/applications/{app_id}/approve", headers=hoca, files={"file": SIGNED})
     client.post("/api/review/dispatch", headers=hoca, json={"application_ids": [app_id]})
+    monkeypatch.setattr(submission_policy, "today", lambda: date(2026, 8, 20))  # staj bitti
 
     def send():
         client.post(f"/api/applications/{app_id}/documents/defter", headers=student,
@@ -219,7 +222,7 @@ def defter_app(client, pdf):
 
 
 def test_scanned_defter_is_summarized_in_chunks_and_stored(client, monkeypatch, tmp_path, fake_pages):
-    hoca, student, app_id, send = defter_app(client, scanned_pdf(tmp_path / "defter.pdf", pages=14))
+    hoca, student, app_id, send = defter_app(client, scanned_pdf(tmp_path / "defter.pdf", pages=14), monkeypatch)
     url = f"/api/review/applications/{app_id}/defter-summary"
     basic = client.get(url, headers=hoca).json()
     assert basic["source"] == "basit" and basic["pages"] == 14 and not basic["can_refresh"]
@@ -262,7 +265,7 @@ def test_scanned_defter_is_summarized_in_chunks_and_stored(client, monkeypatch, 
 
 @pytest.mark.parametrize("case", ["timeout", "pdf_disabled"])
 def test_defter_summary_falls_back_to_basic(client, monkeypatch, tmp_path, fake_pages, case):
-    hoca, _, app_id, _ = defter_app(client, scanned_pdf(tmp_path / "defter.pdf", pages=2))
+    hoca, _, app_id, _ = defter_app(client, scanned_pdf(tmp_path / "defter.pdf", pages=2), monkeypatch)
     provider = ai.OpenAIProvider("test-placeholder", "test-model", pdf_enabled=case == "timeout")
     monkeypatch.setattr(commission, "get_provider", lambda: provider)
     calls = []

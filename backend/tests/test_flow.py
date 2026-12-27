@@ -212,7 +212,13 @@ def test_calendar_overview(client):
     assert by["2025-2026"]["summer"]["ends_before"] == "2026-09-14"
 
 
-def test_defter_sicil_and_notifications(client):
+def staj_bitti(monkeypatch, day="2026-08-20"):
+    from datetime import date
+    from app.services import submission_policy
+    monkeypatch.setattr(submission_policy, "today", lambda: date.fromisoformat(day))
+
+
+def test_defter_sicil_and_notifications(client, monkeypatch):
     student = login(client, "zey@ogr.balikesir.edu.tr", name="Zey Test")
     hoca = login(client, "hoca@balikesir.edu.tr", name="Staj Komisyonu")
     r = apply(client, student, full_name="Zey Test", email="zey@ogr.balikesir.edu.tr")
@@ -229,6 +235,12 @@ def test_defter_sicil_and_notifications(client):
                                   files={"file": (f"{kind}.pdf", b"%PDF d", "application/pdf")})
     assert up("defter").status_code == 409
     client.post(f"/api/review/applications/{app_id}/approve", headers=hoca, files={"file": SIGNED})
+    # Defter stajın bitimine (14.08.2026) 1 gün kala açılır; daha önce yüklenemez ve gönderilemez
+    staj_bitti(monkeypatch, "2026-08-12")
+    early = up("defter")
+    assert early.status_code == 409 and "13.08.2026" in early.json()["detail"]
+    assert client.post(f"/api/applications/{app_id}/defter/submit", headers=student).status_code == 409
+    staj_bitti(monkeypatch, "2026-08-13")
     assert up("defter").status_code == 200
     client.post("/api/review/dispatch", headers=hoca, json={"application_ids": [app_id]})
 
@@ -435,12 +447,13 @@ def test_revision_lists_selected_documents(client, monkeypatch):
         assert "Kaşe okunmuyor" in text and "Düzeltilecek belgeler: EK-1 (imzalı)" in text and "EK-2" not in text
 
 
-def test_unsent_approved_stays_on_bureau_list(client):
+def test_unsent_approved_stays_on_bureau_list(client, monkeypatch):
     """Büroya gönderilmeden defter gönderilse de başvuru Staj Bürosu listesinde kalır ve gönderilebilir."""
     student = login(client, "buro@ogr.balikesir.edu.tr", name="Buro Test")
     hoca = login(client, "hoca@balikesir.edu.tr", name="Staj Komisyonu")
     app_id = apply(client, student, full_name="Buro Test", email="buro@ogr.balikesir.edu.tr").json()["id"]
     client.post(f"/api/review/applications/{app_id}/approve", headers=hoca, files={"file": SIGNED})
+    staj_bitti(monkeypatch)
     assert client.post(f"/api/applications/{app_id}/documents/defter", headers=student,
                        files={"file": ("d.pdf", b"%PDF d", "application/pdf")}).status_code == 200
     assert client.post(f"/api/applications/{app_id}/defter/submit", headers=student).json()["status"] == "defter_incelemede"
@@ -455,3 +468,28 @@ def test_unsent_approved_stays_on_bureau_list(client):
     assert app_id not in [a["id"] for a in client.get("/api/review/dispatch/pending", headers=hoca).json()]
     listed = client.get("/api/review/applications", headers=hoca).json()[0]
     assert listed["status"] == "defter_incelemede" and listed["bureau_state"] == "gonderildi"
+    # Durum değişmese de gönderim işlem geçmişine yazılır ve öğrenciye bildirim gider
+    events = client.get(f"/api/applications/{app_id}", headers=hoca).json()["events"]
+    assert events[-1]["note"] == "Staj bürosuna gönderildi" and events[-1]["from_status"] == events[-1]["to_status"]
+    assert "staj bürosuna gönderilmiştir" in client.get("/api/notifications", headers=student).json()[0]["message"]
+
+
+def test_commission_edits_calendar(client):
+    from app.db import SessionLocal
+    from app.seed import seed_calendar
+    hoca = login(client, "hoca@balikesir.edu.tr")
+    student = login(client, "takvimci@ogr.balikesir.edu.tr")
+    entry = {"kind": "sinav", "start": "2028-01-03", "end": "2028-01-14", "label": "2027-2028 Güz yarıyıl sonu sınavları"}
+    assert client.post("/api/calendar", headers=student, json=entry).status_code == 403
+    assert client.post("/api/calendar", headers=hoca, json={**entry, "label": "  "}).status_code == 422
+    assert client.post("/api/calendar", headers=hoca, json={**entry, "end": "2028-01-01"}).status_code == 400
+    assert client.post("/api/calendar", headers=hoca, json=entry).status_code == 201
+
+    # Hocanın sildiği hazır kayıt uygulama yeniden başlayınca geri gelmez
+    seeded = next(e for e in client.get("/api/calendar", headers=hoca).json() if e["label"] == "Kurban Bayramı")
+    assert client.delete(f"/api/calendar/{seeded['id']}", headers=hoca).status_code == 204
+    with SessionLocal() as db:
+        seed_calendar(db)
+    labels = [(e["label"], e["start"]) for e in client.get("/api/calendar", headers=student).json()]
+    assert (seeded["label"], seeded["start"]) not in labels and (entry["label"], entry["start"]) in labels
+

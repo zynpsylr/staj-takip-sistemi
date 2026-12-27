@@ -2,7 +2,7 @@
 
 Kaynak: https://baunwebapi.balikesir.edu.tr/uploads/1751277395930.pdf
 Sabit resmi tatiller (1 Ocak, 23 Nisan, ...) services/calendar.py içinde her yıl için otomatik eklenir.
-2026-2027 takvimi yayımlanınca komisyon ekrandan ekler.
+Sonraki yılların takvimini komisyon Akademik takvim ekranından ekler.
 """
 
 from datetime import date
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from .models import CalendarEntry, CalendarKind as K, Role, User
 from .security import hash_password
+from .services.app_settings import get_json, set_json
 
 # Kaynak: oidb.balikesir.edu.tr/akademik-takvim, Mühendislik Fakültesinin bulunduğu
 # bölüm (2025-2026: 29.08.2025 Senato kararıyla güncellenen takvim; 2026-2027: EK-2).
@@ -56,15 +57,21 @@ STALE = [
 ]
 
 
+SEEDED_KEY = "takvim_tohum"
+
+
 def seed_calendar(db: Session) -> None:
-    """Resmi takvimdeki kayıtlardan eksik olanları ekler, eski hatalı kayıtları siler.
-    Komisyonun elle eklediği kayıtlara dokunmaz."""
+    """Resmi takvimdeki kayıtlardan daha önce eklenmemiş olanları ekler, eski hatalı kayıtları siler.
+    Komisyonun elle eklediği kayıtlara dokunmaz; komisyonun sildiği bir kaydı da yeniden eklemez."""
     for kind, start, end in STALE:
         db.execute(delete(CalendarEntry).where(
             CalendarEntry.kind == kind, CalendarEntry.start == start, CalendarEntry.end == end))
+    key = lambda k, s, e: f"{k.value}|{s.isoformat()}|{e.isoformat()}"  # noqa: E731
+    seeded = set(get_json(db, SEEDED_KEY, []))
     existing = {(e.kind, e.start, e.end) for e in db.scalars(select(CalendarEntry))}
     db.add_all(CalendarEntry(kind=k, start=s, end=e, label=label)
-               for k, s, e, label in ENTRIES if (k, s, e) not in existing)
+               for k, s, e, label in ENTRIES if (k, s, e) not in existing and key(k, s, e) not in seeded)
+    set_json(db, SEEDED_KEY, sorted(seeded | {key(k, s, e) for k, s, e, _ in ENTRIES}))
     db.commit()
 
 

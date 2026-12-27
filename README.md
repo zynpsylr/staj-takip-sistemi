@@ -118,8 +118,15 @@ Gerçek kullanımda `DEMO_MODE` kapalı olmalıdır.
   → Düzeltme istendi (not ile) ↔ öğrenci düzeltip yeniden gönderir
   → Onaylandı: hoca kendi imzaladığı belgeyi ekler (zorunlu), belge öğrenciye e-postayla gider
   → seçilenler tek e-postayla staj bürosuna (EK-3 Excel ekli)
-  → staj bitince öğrenci defterini yükler
+  → stajın bitimine 1 gün kala öğrenci defterini yükleyip gönderir → Defter incelemede
+  → Defter düzeltme istendi (not ile) ↔ öğrenci yeni defteri yükleyip yeniden gönderir
+  → öğrenci sicil fişini kapalı zarfla elden verir; hoca "Elden teslim alındı" der, isterse tarayıp ekler
+  → hoca defteri ve sicil fişini onaylar → Staj onaylandı (Tamamlandı)
+  → tamamlanan stajlar Başvurular › Tamamlananlar sekmesinde listelenir ve Excel olarak indirilir
 ```
+
+Defterini göndermiş öğrenci büroya sonradan gönderilirse durumu değişmez; gönderim yine işlem geçmişine
+yazılır ve öğrenciye bildirim gider.
 
 Her durum değişikliği işlem geçmişine yazılır, öğrenciye uygulama içi bildirim ve e-posta gider.
 
@@ -134,8 +141,10 @@ gönderim anında Excel'i üretir.
 - Resmi tatiller sayılmaz, o gün bitişe eklenir. Arife yarım gündür.
 - Dönem içi stajda yalnızca seçilen günler sayılır (haftada en az 3).
 - Sınav ve bütünleme dönemleriyle çakışma uyarı üretir. Yaz stajı en erken bütünlemelerden sonraki pazartesi başlar.
-- Sabit resmi tatiller her yıl için otomatik eklenir. Dini bayramlar ve sınav dönemleri "Akademik takvim"
-  ekranından girilir. Başlangıç verisi 2025-2026 BAUN akademik takvimidir.
+- Sabit resmi tatiller her yıl için otomatik eklenir. Dini bayramlar, sınav ve ders dönemleri takvim
+  tablosundadır; başlangıç verisi 2025-2026 ve 2026-2027 BAUN akademik takvimleridir.
+- Staj asistanı bu tarihleri "Akademik takvim (sistem kayıtları)" kaynağı olarak kullanır; ayrıca
+  2026-2027 takvim PDF'inin Mühendislik Fakültesi sayfasını okur.
 
 ## Ön kontrol (24 madde)
 

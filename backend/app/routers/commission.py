@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..config import get_settings
 from ..db import get_db
-from ..models import Application, CalendarEntry, DocKind, Dispatch, InternshipKind, Status, StatusEvent, User
+from ..models import Application, CalendarEntry, DocKind, Dispatch, InternshipKind, Notification, Status, StatusEvent, User
 from ..schemas import (ApplicationOut, CalendarIn, CalendarOut, DefterSummaryOut, DispatchIn, DispatchMailOut, DispatchOut,
                        DispatchPreviewOut, CompletedInternshipOut, EndDateOut, ReviewIn, RevisionIn)
 from ..security import commission_only, current_user
@@ -192,7 +192,12 @@ def dispatch(body: DispatchIn, user: User = Depends(commission_only), db: Sessio
     for a in apps:
         if a.status == Status.ONAYLANDI:
             workflow.transition(db, a, Status.BUROYA_GONDERILDI, user, f"Toplu gönderim #{d.id}", email=False)
-        # Sonraki aşamaya geçmiş başvurunun durumu değişmez; gönderim dispatch_id ile kaydedilir
+        else:
+            # Sonraki aşamaya geçmiş başvurunun durumu değişmez; gönderim yine geçmişe ve bildirimlere yazılır
+            db.add(StatusEvent(application=a, from_status=a.status, to_status=a.status, actor_id=user.id,
+                               note="Staj bürosuna gönderildi"))
+            db.add(Notification(user_id=a.student_id, application_id=a.id,
+                                message=workflow.MESSAGES[Status.BUROYA_GONDERILDI]))
     db.flush()
     try:
         write_ek3(apps, excel)
