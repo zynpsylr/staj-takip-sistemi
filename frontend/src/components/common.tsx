@@ -8,8 +8,11 @@ const forStudent = (status: Status): Status => (status === 'buroya_gonderildi' ?
 /** Durum etiketi aşama çubuğundaki adla aynı (ör. "Staj"); ara durumlar yalnızca işlem geçmişinde görünür. */
 export function StatusBadge({ status: real, student = false }: { status: Status; student?: boolean }) {
   const status = student ? forStudent(real) : real
-  return <span className={`badge badge-${status}`}>{badgeLabel(status)}</span>
+  return <span className={`badge badge-${status}`}>{(!student && BUREAU_LABELS[status]) || badgeLabel(status)}</span>
 }
+
+/** Komisyon, onaylı başvurulardan hangilerinin büroya gönderilmeyi beklediğini etiketten görür. */
+const BUREAU_LABELS: Partial<Record<Status, string>> = { onaylandi: 'Büroya gönderilecek', buroya_gonderildi: 'Büroya gönderildi' }
 
 function badgeLabel(status: Status) {
   if (status === 'taslak') return 'Taslak'
