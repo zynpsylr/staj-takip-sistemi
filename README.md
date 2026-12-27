@@ -61,8 +61,9 @@ Uygulama http://localhost:8080 adresinde açılır.
 ## İnternette yayınlama (ücretsiz demo)
 
 `render.yaml` ve kökteki `Dockerfile`, siteyi Render'ın ücretsiz planında tek bağlantıda yayınlar. Adımlar ve
-sınırlar: [docs/yayinlama.md](docs/yayinlama.md). `PUBLIC_DEMO=true` iken hiçbir ayarla e-posta gitmez, örnek
-kayıtlar açılışta oluşur; gerçek kullanımda kapalı olmalıdır.
+sınırlar: [docs/yayinlama.md](docs/yayinlama.md). `PUBLIC_DEMO=true` iken staj bürosuna ve
+hocaya e-posta gitmez, örnek kayıtlar açılışta oluşur; doğrulama ve şifre e-postaları için
+[docs/demo-eposta.md](docs/demo-eposta.md); gerçek kullanımda kapalı olmalıdır.
 
 ## Geliştirme ortamı
 

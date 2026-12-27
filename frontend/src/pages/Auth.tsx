@@ -10,10 +10,11 @@ export function Login() {
   const [unverified, setUnverified] = useState('')
   const [devLogin, setDevLogin] = useState(false)
   const [publicDemo, setPublicDemo] = useState(false)
+  const [demoMail, setDemoMail] = useState(false)
 
   useEffect(() => {
-    api<{ enabled: boolean; public?: boolean }>('/api/auth/demo')
-      .then((r) => { setDevLogin(r.enabled); setPublicDemo(!!r.public) })
+    api<{ enabled: boolean; public?: boolean; mail?: boolean }>('/api/auth/demo')
+      .then((r) => { setDevLogin(r.enabled); setPublicDemo(!!r.public); setDemoMail(!!r.mail) })
       .catch(() => setDevLogin(false))
   }, [])
 
@@ -55,7 +56,9 @@ export function Login() {
       {devLogin && (
         <div className="demo">
           <p className="muted small">{publicDemo
-            ? 'Demo girişi: Hazır hesaplarla girebilir ya da kayıt olabilirsiniz; gerçek bilgi girmeyin. Demoda e-posta gönderilmez; doğrulama bağlantısı ekranda gösterilir. Yeni kayıtlar site uykuya geçince silinir.'
+            ? `Demo girişi: Hazır hesaplarla girebilir ya da ${demoMail
+              ? 'öğrenci numaralı okul e-postanızla kayıt olabilirsiniz; doğrulama ve şifre yenileme e-postaları okul adresinize gerçekten gönderilir.'
+              : 'kayıt olabilirsiniz; demoda e-posta gönderilmez, doğrulama bağlantısı ekranda gösterilir.'} Başvurulara gerçek bilgi girmeyin. Yeni kayıtlar site uykuya geçince silinir.`
             : 'Demo girişi: Kayıt ve e-posta doğrulaması çalışıyor. İncelemeyi kolaylaştırmak için hazır hesaplarla da girebilirsiniz.'}</p>
           <div className="row">
             {([['student', 'Öğrenci'], ['commission', 'Hoca']] as const).map(([role, label]) => (

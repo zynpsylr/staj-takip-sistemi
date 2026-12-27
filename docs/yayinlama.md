@@ -19,8 +19,9 @@ Render ücretsiz plan için kart istemediğini söylüyor. Yine de kart sorarsa 
   birlikte yaz ya da sunumdan birkaç dakika önce siteyi aç.
 - **Kayıtlar kalıcı değil:** Uykuda ve her yeni yayında açılan hesaplar, başvurular ve belgeler silinir. Örnek
   kayıtlar ve hazır hesaplar yeniden oluşur.
-- **E-posta gitmez:** Render'ın ücretsiz planı SMTP bağlantılarını engelliyor, ayrıca demo hoca girişi herkese açık.
-  Doğrulama bağlantısı kayıttan sonra ekranda görünür; şifre yenileme demoda kapalıdır.
+- **E-posta:** Render'ın ücretsiz planı SMTP bağlantılarını engelliyor. Doğrulama ve şifre yenileme e-postaları için
+  [demo-eposta.md](demo-eposta.md) adımlarını yap; yapılmazsa doğrulama bağlantısı ekranda görünür. Demo hoca girişi
+  herkese açık olduğu için staj bürosuna, hocaya ve başvuru süreciyle ilgili hiçbir adrese e-posta gitmez.
 - **Herkes aynı hesapları kullanır:** Demo hoca, siteye yüklenen her şeyi görür. Gerçek bilgi ve belge yükleme.
 - **Yapay zekâ sınırı:** Günde en fazla 100 çağrı yapılır (`AI_DAILY_LIMIT`). Dolunca asistan belge bölümlerini gösterir.
 - **Güncelleme:** `main` dalına birleştirilen her değişiklik kendiliğinden yayınlanır.

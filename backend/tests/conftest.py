@@ -28,6 +28,7 @@ os.environ.update({
     "RAG_CHAT_MODEL": "",
     "DEMO_MODE": "false",
     "PUBLIC_DEMO": "false",
+    "MAIL_RELAY_URL": "",
     "AI_DAILY_LIMIT": "0",
     "SECRET_KEY": "test-anahtari-en-az-otuz-iki-karakter-uzunlugunda",
 })

@@ -70,7 +70,8 @@ def _student(db: Session, name: str | None, i: int) -> User:
         return db.scalar(select(User).where(User.email == email))
     number = f"20210000000{i}"
     # Şifre özeti geçersizdir: bu hesaplarla giriş yapılamaz.
-    user = User(email=f"{number}@{get_settings().student_email_domain}", full_name=name, role=Role.STUDENT,
+    # Adres example.com'dadır: numara gerçek bir öğrenciye denk gelse bile e-posta gidemez.
+    user = User(email=f"{number}@example.com", full_name=name, role=Role.STUDENT,
                 student_no=number, email_verified=True, password_hash="!")
     db.add(user)
     db.flush()

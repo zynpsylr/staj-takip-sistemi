@@ -25,6 +25,9 @@ services:
       # Anahtarı Render sorar; boş bırakılırsa asistan yalnızca ilgili belge bölümlerini gösterir
       - key: OPENAI_API_KEY
         sync: false
+      # Hesap e-postaları için Apps Script adresi (docs/demo-eposta.md); boşsa doğrulama bağlantısı ekranda görünür
+      - key: MAIL_RELAY_URL
+        sync: false
       - key: AI_PROVIDER
         value: openai
       - key: AI_BASE_URL
