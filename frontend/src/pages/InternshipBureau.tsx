@@ -1,15 +1,17 @@
+import { MailCompose, type Draft } from '../components/MailCompose'
 import { ViewSwitch } from '../components/ViewSwitch'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, download, fmtDate, fmtDateTime, type Application, type Dispatch, type DispatchMail } from '../api'
-
-type DispatchConfig = { recipient: string; mode: 'smtp' | 'outbox' }
+import { api, download, fmtDate, fmtDateTime, idQuery, type Application, type Dispatch, type DispatchMail, type DispatchPreview } from '../api'
 
 export default function InternshipBureau() {
   const [rows, setRows] = useState<Application[]>([])
   const [history, setHistory] = useState<Dispatch[]>([])
-  const [config, setConfig] = useState<DispatchConfig | null>(null)
-  const [recipient, setRecipient] = useState("")
+  // Pencere kapatılınca yazılanlar durur; aynı öğrencilerle yeniden açılırsa geri gelir.
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [composing, setComposing] = useState(false)
+  const [opening, setOpening] = useState(false)
+  const [sendError, setSendError] = useState('')
   const [selected, setSelected] = useState<number[]>([])
   const [showHistory, setShowHistory] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -27,10 +29,7 @@ export default function InternshipBureau() {
   }, [])
 
   useEffect(() => {
-    Promise.all([refresh(), api<DispatchConfig>('/api/review/dispatch/config').then((data) => {
-      setConfig(data)
-      setRecipient(data.recipient)
-    })]).catch(() => setError('Staj bürosu ekranı yüklenemedi. Sayfayı yenileyip tekrar dene.'))
+    refresh().catch(() => setError('Staj bürosu ekranı yüklenemedi. Sayfayı yenileyip tekrar dene.'))
       .finally(() => setLoading(false))
   }, [refresh])
 
@@ -38,24 +37,45 @@ export default function InternshipBureau() {
     setSelected((list) => list.includes(id) ? list.filter((item) => item !== id) : [...list, id])
   }
 
-  async function send() {
-    if (!selected.length || sending) return
-    setSending(true)
+  async function compose() {
+    if (!selected.length || opening) return
+    setOpening(true)
     setError('')
     setNotice('')
+    setSendError('')
+    const ids = [...selected].sort((a, b) => a - b)
+    try {
+      const preview = await api<DispatchPreview>(`/api/review/dispatch/preview?${idQuery(ids)}`)
+      const kept = draft && idQuery(draft.ids) === idQuery(ids) ? { subject: draft.subject, body: draft.body } : {}
+      setDraft({ ...preview, ...kept, ids })
+      setComposing(true)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'E-posta hazırlanamadı.')
+      await refresh().catch(() => undefined)
+    } finally {
+      setOpening(false)
+    }
+  }
+
+  async function send() {
+    if (!draft || sending) return
+    setSending(true)
+    setSendError('')
     try {
       const result = await api<Dispatch>('/api/review/dispatch', {
         method: 'POST',
-        body: JSON.stringify({ application_ids: selected, recipient }),
+        body: JSON.stringify({ application_ids: draft.ids, recipient: draft.recipient, subject: draft.subject, body: draft.body }),
       })
+      setComposing(false)
+      setDraft(null)
       setSelected([])
       setRows((old) => old.filter((app) => !result.application_ids.includes(app.id)))
       setHistory((old) => [result, ...old.filter((dispatch) => dispatch.id !== result.id)])
-      setNotice(config?.mode === 'smtp'
+      setNotice(draft.mode === 'smtp'
         ? `${result.application_ids.length} öğrenci, tek EK-3 Excel’iyle ${result.recipient} adresine gönderildi.`
         : `${result.application_ids.length} öğrenci için EK-3 test kutusuna kaydedildi. Gerçek e-posta gönderilmedi.`)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gönderim tamamlanmadı.')
+      setSendError(e instanceof Error ? e.message : 'Gönderim tamamlanmadı.')
       await refresh().catch(() => undefined)
     } finally {
       setSending(false)
@@ -69,6 +89,9 @@ export default function InternshipBureau() {
       setError('Excel indirilemedi. Tekrar deneyebilirsin.')
     }
   }
+
+  // Pencere açıkken seçim değişmez: mesajdaki öğrenciler ekteki listeyle aynı kalır.
+  const locked = loading || opening || composing
 
   return (
     <section className="bureau">
@@ -87,13 +110,13 @@ export default function InternshipBureau() {
             <h2>Gönderilecek öğrenciler</h2>
             <div className="bureau-actions">
               {selected.length > 0 && <span className="muted small">{selected.length} öğrenci seçildi</span>}
-              <button type="button" className="secondary" disabled={sending || loading}
+              <button type="button" className="secondary" disabled={locked}
                 onClick={() => setSelected(selected.length === rows.length ? [] : rows.map((row) => row.id))}>
                 {selected.length === rows.length ? 'Seçimi temizle' : 'Tümünü seç'}
               </button>
               {selected.length > 0 && (
-                <button type="button" disabled={sending || !config || !recipient} title={recipient} onClick={send}>
-                  {sending ? 'Gönderiliyor…' : 'Gönder'}
+                <button type="button" disabled={locked} onClick={compose}>
+                  Gönder
                 </button>
               )}
             </div>
@@ -102,7 +125,7 @@ export default function InternshipBureau() {
             {rows.map((row) => (
               <li key={row.id}>
                 <input type="checkbox" aria-label={`${row.full_name} seç`} checked={selected.includes(row.id)}
-                  disabled={sending || loading} onChange={() => toggle(row.id)} />
+                  disabled={locked} onChange={() => toggle(row.id)} />
                 <div><Link to={`/basvuru/${row.id}`}>{row.full_name}</Link><div className="muted small">{row.student_no} · {row.company_name}</div></div>
                 <div className="muted small">{fmtDate(row.start_date)} – {fmtDate(row.end_date)}</div>
               </li>
@@ -119,6 +142,10 @@ export default function InternshipBureau() {
             </ul>
           )}
         </div>
+      )}
+      {composing && draft && (
+        <MailCompose draft={draft} sending={sending} error={sendError} onChange={setDraft} onSend={send}
+          onClose={() => setComposing(false)} />
       )}
     </section>
   )

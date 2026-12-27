@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 from datetime import date, datetime, timezone
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
 from .models import CalendarKind, DocKind, InternshipKind, Role, Status
 
@@ -133,6 +133,17 @@ class DefterSummaryOut(BaseModel):
 class DispatchIn(BaseModel):
     application_ids: list[int] = Field(min_length=1)
     recipient: EmailStr | None = None
+    # Hocanın gönderim penceresinde düzenlediği metin; verilmezse hazır metin gider. Konu tek satırdır.
+    subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255,
+                                              pattern=r"^[^\r\n]+$")] | None = None
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20000)] | None = None
+
+
+class DispatchPreviewOut(BaseModel):
+    recipient: EmailStr
+    mode: Literal["smtp", "outbox"]
+    subject: str
+    body: str
 
 
 class SettingsIO(BaseModel):

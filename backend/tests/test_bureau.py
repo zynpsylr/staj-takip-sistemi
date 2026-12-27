@@ -117,3 +117,36 @@ def test_bureau_email_setting_is_saved_and_used(client):
     assert sent.status_code == 201 and sent.json()["recipient"] == "yeni.buro@example.org"
     new = [BytesParser(policy=policy.default).parsebytes(p.read_bytes()) for p in set(OUTBOX.glob("*.eml")) - before]
     assert any(str(m["To"]) == "yeni.buro@example.org" for m in new)
+
+
+def test_bureau_preview_then_edited_mail_is_sent(client):
+    hoca, student, first, second = setup_apps(client)
+    url, params = "/api/review/dispatch/preview", {"ids": [first]}
+    assert client.get(url, headers=student, params=params).status_code == 403
+    assert client.get(f"{url}/excel", headers=student, params=params).status_code == 403
+    assert client.get(url, headers=hoca).status_code == 422
+    assert client.get(url, headers=hoca, params={"ids": [first, second]}).status_code == 409
+    before = set(OUTBOX.glob("*.eml"))
+    preview = client.get(url, headers=hoca, params=params).json()
+    assert preview["mode"] == "outbox" and "@" in preview["recipient"]
+    assert "1 öğrenci" in preview["subject"] and "Demo Bir" in preview["body"]
+    excel = load_workbook(BytesIO(client.get(f"{url}/excel", headers=hoca, params=params).content), read_only=True)
+    assert excel.active["B2"].value == "Demo Bir" and excel.active.max_row == 2
+    excel.close()
+    # Önizleme hiçbir şey göndermez ve kaydetmez.
+    assert set(OUTBOX.glob("*.eml")) == before
+    assert client.get("/api/review/dispatches", headers=hoca).json() == []
+
+    for bad in ({"subject": "  "}, {"subject": "Konu\nBcc: x@example.org"}, {"body": " "}):
+        assert client.post("/api/review/dispatch", headers=hoca,
+                           json={"application_ids": [first], **bad}).status_code == 422
+    text = preview["body"] + "\n\nNot: Çarşamba gününe kadar yapılabilir mi?"
+    sent = client.post("/api/review/dispatch", headers=hoca,
+                       json={"application_ids": [first], "subject": "Acil: sigorta girişi", "body": text})
+    assert sent.status_code == 201, sent.text
+    new = [BytesParser(policy=policy.default).parsebytes(p.read_bytes()) for p in set(OUTBOX.glob("*.eml")) - before]
+    bureau = [m for m in new if str(m["To"]) == preview["recipient"]]
+    assert len(bureau) == 1 and str(bureau[0]["Subject"]) == "Acil: sigorta girişi"
+    assert bureau[0].get_body(("plain",)).get_content().strip() == text
+    mail = client.get(f"/api/review/dispatches/{sent.json()['id']}/mail", headers=hoca).json()
+    assert mail["subject"] == "Acil: sigorta girişi" and mail["body"] == text

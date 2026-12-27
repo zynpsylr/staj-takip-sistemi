@@ -1,0 +1,62 @@
+import { useEffect, useRef, useState } from 'react'
+import { download, idQuery, type DispatchPreview } from '../api'
+import './MailCompose.css'
+
+export type Draft = DispatchPreview & { ids: number[] }
+
+/** Sağ alt köşede açılan e-posta penceresi. Gönder'e basılmadan hiçbir şey gitmez. */
+export function MailCompose({ draft, sending, error, onChange, onSend, onClose }: {
+  draft: Draft
+  sending: boolean
+  error: string
+  onChange: (draft: Draft) => void
+  onSend: () => void
+  onClose: () => void
+}) {
+  const message = useRef<HTMLTextAreaElement>(null)
+  const [excelError, setExcelError] = useState('')
+
+  useEffect(() => {
+    const el = message.current
+    el?.focus()
+    el?.setSelectionRange(0, 0)
+  }, [])
+
+  async function openExcel() {
+    setExcelError('')
+    try {
+      await download(`/api/review/dispatch/preview/excel?${idQuery(draft.ids)}`, 'EK-3.xlsx')
+    } catch {
+      setExcelError('Excel indirilemedi. Tekrar deneyebilirsin.')
+    }
+  }
+
+  return (
+    <div className="mail-compose" role="dialog" aria-label="Büroya e-posta"
+      onKeyDown={(e) => { if (e.key === 'Escape' && !sending) onClose() }}>
+      <div className="mail-compose-head">
+        <strong>Büroya e-posta</strong>
+        <button type="button" aria-label="Kapat" disabled={sending} onClick={onClose}>×</button>
+      </div>
+      <div className="mail-compose-fields">
+        <div className="mail-compose-line"><span>Alıcı</span><span className="mail-compose-to">{draft.recipient}</span></div>
+        <label className="mail-compose-line"><span>Konu</span>
+          <input value={draft.subject} maxLength={255} disabled={sending}
+            onChange={(e) => onChange({ ...draft, subject: e.target.value })} />
+        </label>
+        <textarea ref={message} aria-label="Mesaj" value={draft.body} maxLength={20000} disabled={sending}
+          onChange={(e) => onChange({ ...draft, body: e.target.value })} />
+      </div>
+      <div className="mail-compose-foot">
+        <button type="button" className="link" onClick={openExcel}>Ek: EK-3 Excel ({draft.ids.length} öğrenci)</button>
+        {(error || excelError) && <p className="error small" role="alert">{error || excelError}</p>}
+        <div className="row-between">
+          <span className="muted small">{draft.mode === 'outbox' && 'Test modu: gerçek e-posta gitmez.'}</span>
+          <button type="button" disabled={sending || !draft.subject.trim() || !draft.body.trim()} onClick={onSend}>
+            {sending ? 'Gönderiliyor…' : 'Gönder'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
