@@ -11,11 +11,11 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import ChatQuestion, FaqEntry, QuestionStatus, Role, User
-from ..models import ConversationTurn
 from ..schemas import UtcDatetime
 from ..security import commission_only, current_user, student_only
 from ..services import questions, rag
 from ..services.student_context import student_summary
+from ..models import ConversationTurn  # noqa: E402,I001  (ayrı satır: PR 13 üstteki içe aktarımı değiştiriyor)
 
 router = APIRouter(prefix="/api", tags=["asistan"])
 log = logging.getLogger(__name__)
