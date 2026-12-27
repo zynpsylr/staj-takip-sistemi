@@ -1,138 +1,191 @@
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { download } from '../api'
+import './InfoPage.css'
 
-const LINKS = [
-  { label: 'Fakülte staj evrakları (EK-1, EK-1A, EK-2, EK-3)', href: 'https://mf.balikesir.edu.tr/staj-evraklari' },
-  { label: 'Bölümün resmî staj sayfası', href: 'https://ceng.balikesir.edu.tr/staj' },
-  { label: 'Staj Yönergesi', href: 'https://baunwebapi.balikesir.edu.tr/uploads/1737451478850.pdf' },
-  { label: 'Staj El Kitabı / staj işlemleri sunumu', href: 'https://baunwebapi.balikesir.edu.tr/uploads/1777569601865.pdf' },
-  { label: 'Kalite formları: EK-1, EK-1A ve EK-2', href: 'https://kalite.balikesir.edu.tr/formlar' },
-  { label: 'EK-3 Excel şablonu', href: 'https://baunwebapi.balikesir.edu.tr/uploads/1767788265426.xlsx' },
-  { label: 'Staj sicil fişi şablonu', href: 'https://baunwebapi.balikesir.edu.tr/uploads/1737451671710.docx' },
-  { label: 'Öğrenci Bilgi Sistemi (OBS)', href: 'https://obs.balikesir.edu.tr/' },
-  { label: 'Bölümün staj süreci (17 adım)', href: 'https://civa.gen.tr/ceng_staj/staj_sureci.html' },
-  { label: 'Akademik takvim (ÖİDB)', href: 'https://oidb.balikesir.edu.tr/akademik-takvim' },
-  { label: 'Staj zorunluluk belgesi (işyeri isterse)', href: 'https://baunwebapi.balikesir.edu.tr/uploads/1737451599930.pdf' },
-  { label: 'Staj defteri kapağı şablonu', href: 'https://baunwebapi.balikesir.edu.tr/uploads/1737451725959.docx' },
-  { label: 'Staj defteri sayfa şablonu', href: 'https://baunwebapi.balikesir.edu.tr/uploads/1737451849741.docx' },
-]
+const UPLOADS = 'https://baunwebapi.balikesir.edu.tr/uploads/'
+const SGK_URL = 'https://www.turkiye.gov.tr/sosyal-guvenlik-4a-ise-giris-cikis-bildirgesi'
+const BUREAU = 'mfstaj@balikesir.edu.tr'
 
-/** Staj hakkında bilgiler: bölüm staj el kitabı ve BAÜN staj yönergesinden derlenmiştir. */
+const Ext = ({ href, children }: { href: string; children: ReactNode }) => (
+  <a href={href} target="_blank" rel="noreferrer">{children}</a>
+)
+const BureauMail = () => <a href={'mailto:' + BUREAU}>{BUREAU}</a>
+
+function Step({ title, when, children }: { title: string; when: string; children: ReactNode }) {
+  return (
+    <li>
+      <div>
+        <h3>{title}</h3>
+        {children}
+      </div>
+      <div className="info-when">{when}</div>
+    </li>
+  )
+}
+
+const DownloadIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14" /></svg>
+)
+
+/** Belge satırı: dosyası varsa sağda yalnızca indirme simgesi. file sitedeki dosyadır; boş resmî formlar girişle onDownload üzerinden iner. */
+function DocRow({ name, note, file, onDownload }: { name: string; note: string; file?: string; onDownload?: () => void }) {
+  const label = name + ' indir'
+  return (
+    <li>
+      <div><strong>{name}</strong><span>{note}</span></div>
+      {file && <a className="info-get" href={file} download title={label} aria-label={label}><DownloadIcon /></a>}
+      {onDownload && <button type="button" className="info-get" title={label} aria-label={label} onClick={onDownload}><DownloadIcon /></button>}
+    </li>
+  )
+}
+
+/** Staj hakkında: süreç, belgeler ve sık sorulanlar. Kaynak: bölüm staj el kitabı, BAÜN staj yönergesi, resmî formlar. */
 export default function InfoPage() {
+  const [error, setError] = useState('')
+  const blank = (kind: string, name: string) => () => {
+    setError('')
+    download('/api/forms/blank/' + kind, name + '.pdf').catch(() => setError('Form indirilemedi. Biraz sonra yeniden dene.'))
+  }
+
   return (
     <div className="info-page">
       <h1>Staj hakkında</h1>
-      <p className="muted">
-        Bilgiler Bilgisayar Mühendisliği staj sayfası, bölümün staj süreci sayfası, staj işlemleri sunumu, fakülte staj evrakları ve BAÜN staj yönergesinden derlenmiştir. Çelişki olursa
-        resmi belgeler geçerlidir.
-      </p>
+      <p className="lead">Staj yerini bulmaktan defteri teslim etmeye kadar yapman gerekenler, sırasıyla.</p>
 
-      <section className="card">
-        <h2>Başvuru ve teslim</h2>
-        <ul>
-          <li><strong>Başvuru:</strong> Bu sistemden yapılır. <Link to="/basvuru/yeni">Yeni başvuru</Link> ile formları doldur, imzalı halini ekle ve gönder. E-posta ile başvuru kabul edilmez.</li>
-          <li><strong>Staj defteri:</strong> Staj bitince okunaklı, tek PDF olarak bu sistemden yükle. Aslını yalnızca hoca isterse elden verirsin.</li>
-          <li><strong>Sicil fişi:</strong> Kapalı zarfı elden ver. Zarfın üzerine ad soyad, öğrenci numarası, bölüm, işyeri ve staj tarihlerini yaz.</li>
-          <li><strong>SGK ve OBS:</strong> İşe giriş bildirgesini e-Devlet'ten kontrol et. Sigorta soruları için <a href="mailto:mfstaj@balikesir.edu.tr">fakülte staj bürosuna</a> yaz. OBS'deki staj kaydını ayrıca oluştur.</li>
-        </ul>
-      </section>
+      <nav className="info-toc" aria-label="Bu sayfada">
+        <a href="#adimlar">Adım adım staj</a>
+        <a href="#belgeler">Belgeler ve formlar</a>
+        <a href="#defter">Staj defteri nasıl hazırlanır?</a>
+        <a href="#sorular">Sık sorulanlar</a>
+        <a href="#iletisim">İletişim ve kaynaklar</a>
+      </nav>
 
-      <section className="card">
-        <h2>Süre</h2>
-        <ul>
-          <li>Toplam zorunlu staj <strong>40 iş günü</strong>dür. Gönüllü staj yoktur.</li>
-          <li>Bu sistemde tek bir yaz stajı başvurusu <strong>20 iş günü</strong> olarak düzenlenir. 2., 3. veya 4. sınıfta yapılabilir.</li>
-          <li>Hafta 5 iş günü sayılır. İşyeri cumartesi çalışıyorsa cumartesi de iş günüdür (sicil fişinde belirtilmeli).</li>
-          <li>Resmi tatiller sayılmaz; arife günü yarım gün sayılır. Eksik kalan gün iş günü hesabına eklenir.</li>
-          <li>Staj olağanüstü bir durum yoksa <strong>pazartesi</strong> başlar.</li>
-        </ul>
-      </section>
-
-      <section className="card">
-        <h2>Ne zaman staj yapılabilir?</h2>
-        <ul>
-          <li><strong>Yaz stajı:</strong> bütünleme sınavları bittikten sonra başlar. Tarihler için <Link to="/takvim">Akademik takvim</Link> sayfasına bak.</li>
-          <li><strong>Başvuru dönemi:</strong> yaz stajı için 1 Haziran – 15 Temmuz; dönem içi staj için her ayın 10'una kadar.</li>
-          <li><strong>Sistemde evrak teslimi:</strong> normal süre staj başlangıcından en az 15 takvim günü önce. 10–14 gün kala uyarıyla gönderilebilir; 10 günden az kaldığında gönderilemez.</li>
-          <li><strong>Dönem içi staj:</strong> haftada en az 3 gün, devam zorunluluğu olan dersin bulunmadığı günlerde.</li>
-          <li>Sadece stajı kalmış mezun durumundaki öğrenciler yıl boyunca staj yapabilir. FF'li dersleri olanlar sınav takvimleri dışında yapabilir.</li>
-          <li>İşyerinde bilgisayar mühendisliği faaliyeti ve sorumlu bir mühendis bulunmalıdır. Uygunluğa staj komisyonu karar verir.</li>
-        </ul>
-      </section>
-
-      <section className="card">
-        <h2>Adım adım süreç</h2>
-        <ol className="steps">
-          <li>Staj yerini bul (sorumluluk öğrencidedir).</li>
-          <li>Bu sistemde <Link to="/basvuru/yeni">Yeni başvuru</Link> aç.</li>
-          <li>Başvuru bilgilerini doldur; resmi formlar bu bilgilerle hazırlanır, yazdıkların taslak olarak kendiliğinden kaydedilir. Formu indir ya da Paylaş ile işyerine gönder.</li>
-          <li>İşyeri kendi bölümünü <strong>ıslak imza ve ıslak kaşe</strong> ile onaylar, sen öğrenci onayını imzalarsın. Fotoğraftan yapıştırılmış imza ya da kaşe kabul edilmez.</li>
-          <li>İmzalı EK-1/EK-1A'yı (ücretliysen EK-2'yi de) taratıp ekle. Dönem içi stajda transkripti ekle. Önizlemede her şeyi kontrol edip başvuruyu gönder; başvuru doğrudan hocaya gider.</li>
-          <li>Normal teslim süresi başlangıçtan 15 takvim günü öncesidir. 10–14 gün kala uyarıyla gönderilebilir.</li>
-          <li>Komisyon başvuruyu inceler: onaylar ya da düzeltme ister. Durumu bu sistemden ve e-postadan takip et.</li>
-          <li>Onaylanan başvurular staj bürosuna toplu iletilir; komisyonun imzaladığı form sisteme yüklenir.</li>
-          <li>Başlangıca 10 gün kala onay gelmediyse komisyonla iletişime geç.</li>
-          <li>Başlangıca 3 gün kala e-Devlet'te <strong>4A İşe Giriş Çıkış Bildirimi</strong>ni kontrol et. SGK girişi yoksa staja başlama.</li>
-          <li>Sigorta belgesi oluştuktan sonra OBS'deki staj bölümüne bilgileri gir.</li>
-          <li>Staj boyunca defteri düzenli doldur; sicil fişini işyerine ver.</li>
-          <li>Staj defterini PDF olarak bu sistemden yükle. Sicil fişini kaşeli, kapalı zarfla elden teslim et.</li>
-          <li>Teslim süresi: yaz stajında okulların açılmasından sonraki <strong>1 ay</strong> içinde (2026 yaz stajı evrakları için son gün <strong>30 Ekim 2026</strong>), dönem içi stajda stajın bitişinden sonraki 1 ay içinde.</li>
+      <section className="card" id="adimlar">
+        <h2>Adım adım staj</h2>
+        <ol className="info-steps">
+          <Step title="Staj yerini bul" when="Başvurudan önce">
+            <p>Yeri sen bulursun. İşyerinde yazılım veya donanım alanında bilgisayar mühendisliği işi yapılmalı ve sorumlu bir mühendis çalışmalı. Uygun olup olmadığına staj komisyonu karar verir.</p>
+          </Step>
+          <Step title="Formu doldur ve imzalat" when="Yaz stajı başvuruları: 1 Haziran – 15 Temmuz. Dönem içi staj: her ayın 10'una kadar">
+            <p><Link to="/basvuru/yeni">Yeni başvuru</Link>'da bilgilerini yaz, site resmî formu bu bilgilerle hazırlar. Formu indirip işyerine imzalat ve kaşelet, öğrenci bölümünü de kendin imzala.</p>
+            <p>İmza ve kaşe ıslak olmalı. Fotoğraftan yapıştırılmış imza veya kaşe kabul edilmez.</p>
+          </Step>
+          <Step title="İmzalı formu yükle ve gönder" when="Staj başlamadan en az 15, en fazla 30 gün önce">
+            <p>Formu tarat, başvuruna ekle, önizlemede kontrol et ve gönder. 10-14 gün kala gönderirsen site geç kaldığını belirtir. 10 günden az kaldıysa başvuru gönderilemez.</p>
+          </Step>
+          <Step title="Hoca onayını bekle" when="Başlangıca 10 gün kaldı ve onay gelmediyse komisyona yaz">
+            <p>Hoca başvurunu onaylar ya da düzeltme ister. Sonuç hem buraya bildirim olarak hem de e-postana gelir. Düzeltme istenirse notu oku, düzeltip yeniden gönder.</p>
+          </Step>
+          <Step title="Sigorta girişini kontrol et" when="Başlangıca 3 gün kala">
+            <p>Onaydan sonra sigortanı fakülte yaptırır. e-Devlet'te <Ext href={SGK_URL}>4A işe giriş bildirgesi</Ext> sayfasından girişinin yapıldığını gör, sonra stajının bilgilerini <Ext href="https://obs.balikesir.edu.tr/">OBS</Ext>'deki staj bölümüne yaz.</p>
+            <p className="note">Sigorta girişin görünmüyorsa staja başlama, hemen komisyona haber ver.</p>
+          </Step>
+          <Step title="Stajını yap, defterini günü gününe yaz" when="Staj boyunca">
+            <p>Her iş günü için deftere en az bir sayfa yaz ve sayfaları işyeri sorumlusuna imzalatıp kaşelet. Sicil fişini işyerine ver, staj sonunda onlar dolduracak.</p>
+          </Step>
+          <Step title="Defteri yükle, sicil fişini elden ver" when="Defter yükleme stajın bitimine 1 gün kala açılır. İkisi için de son gün, bitişten 2 ay sonra">
+            <ul>
+              <li><strong>Staj defteri:</strong> tek PDF olarak bu siteye yükle ve hocaya gönder. Kâğıt halini yalnızca hoca isterse verirsin.</li>
+              <li><strong>Sicil fişi:</strong> işyerinin kaşeleyip kapattığı zarfı elden teslim et. Zarfın üstüne adını, öğrenci numaranı, bölümünü, işyerini ve staj tarihlerini yaz.</li>
+            </ul>
+            <p>Komisyon farklı bir son gün duyurursa o tarih geçerlidir.</p>
+          </Step>
+          <Step title="Sonucu bekle" when="Teslimden sonra">
+            <p>Hoca defteri ve sicil fişini inceler. Defterde düzeltme isterse yenisini yüklersin. Onaylanınca stajın <Link to="/">Stajlarım</Link> sayfasında "Tamamlandı" olur.</p>
+          </Step>
         </ol>
       </section>
 
-      <section className="card">
-        <h2>Belgeler</h2>
-        <table>
-          <thead>
-            <tr><th>Belge</th><th>Ne zaman</th><th>Nasıl</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>EK-1 (yaz) / EK-1A (dönem içi) Zorunlu Staj Kabul Formu</td><td>Başvuruda</td><td>Güncel resmî formu bölümün kalite formları bağlantısından al, işyerine ıslak imza ve kaşeyle onaylat, taratıp yükle</td></tr>
-            <tr><td>EK-2 İşsizlik Fonu Katkısı Öğrenci ve İşveren Bilgi Formu</td><td>Başvuruda, yalnızca ücretli stajda (kamu kurumlarında gerekmez)</td><td>Sistem bilgilerinden doldurur; indir, öğrenci ve firma imzalasın (kaşeli), taratıp ekle. Staj bitince ücret dekontu mfstaj@balikesir.edu.tr'ye gönderilir</td></tr>
-            <tr><td>EK-3 Staj ve İşsizlik Fonu Katkı Listesi</td><td>Başvuruda, herkes için</td><td>Sistem senin bilgilerinden Excel satırını oluşturur; kontrol edip düzeltebilirsin</td></tr>
-            <tr><td>Transkript</td><td>Başvuruda, yalnızca dönem içi stajda</td><td>OBS'den e-imzalı ya da ıslak imzalı al, yükle</td></tr>
-            <tr><td>Staj defteri</td><td>Staj bitince</td><td>Her gün için en az 1 sayfa, her sayfa işyerince imzalı ve kaşeli, 12 punto; tek PDF olarak bu sistemden yükle</td></tr>
-            <tr><td>Staj sicil fişi</td><td>Staj bitince</td><td>İşyeri doldurur, kaşeli/mühürlü kapalı zarfla teslim edilir</td></tr>
-          </tbody>
-        </table>
-      </section>
+      <section className="card" id="belgeler">
+        <h2>Belgeler ve formlar</h2>
+        <p className="section-note">EK-1, EK-1A ve EK-2'yi başvururken site senin bilgilerinle doldurur. Boş halleri bakmak isteyenler için.</p>
+        {error && <p className="error" role="alert">{error}</p>}
 
-      <section className="card">
-        <h2>Staj defteri ve vlog</h2>
-        <ul>
-          <li>Kapak ve sayfa şablonlarını kullan. Arial, Calibri, Tahoma veya Times New Roman, 12 punto.</li>
-          <li>Fotoğraf, ekran görüntüsü ve kod eklenebilir.</li>
-          <li>En az <strong>10 dakikalık</strong> bir staj vlog'u hazırla: ilk, orta ve son günden, işyerinde izin verilen yer ve biçimde çekilmiş parçalar. Çevrim içi stajda izinli ekran kayıtları kullanılabilir.</li>
-          <li>Videoyu YouTube gibi bir yere yükle; bağlantıyı hem yazı hem karekod olarak defterin son sayfasına ekle.</li>
+        <h3>Başvururken</h3>
+        <ul className="info-docs">
+          <DocRow name="EK-1 Staj Kabul Formu" note="Yaz stajı için. İşyeri ve sen imzalarsınız." onDownload={blank('ek1', 'EK-1 Zorunlu Yaz Stajı Kabul Formu')} />
+          <DocRow name="EK-1A Staj Kabul Formu" note="Dönem içi staj için, EK-1'in yerine." onDownload={blank('ek1a', 'EK-1A Dönem İçi Staj Kabul Formu')} />
+          <DocRow name="Transkript" note="Yalnızca dönem içi stajda. OBS'den e-imzalı ya da ıslak imzalı al." />
+          <DocRow name="EK-2 İşsizlik Fonu Bilgi Formu" note="Yalnızca ücretli stajda. Kamu kurumlarında gerekmez." onDownload={blank('ek2', 'EK-2 İşsizlik Fonu Katkısı Bilgi Formu')} />
+          <DocRow name="EK-3 İşsizlik Fonu Listesi" note="Ayrı bir dosya hazırlamazsın. Site oluşturur, sen başvuruda kontrol edersin." />
+          <DocRow name="Staj zorunluluk belgesi" note="İşyeri stajının zorunlu olduğunu gösteren bir yazı isterse." file="/ornekler/staj-zorunluluk-belgesi.pdf" />
+        </ul>
+
+        <h3>Staj sırasında ve sonunda</h3>
+        <ul className="info-docs">
+          <DocRow name="Staj defteri kapağı" note="Defterin ilk sayfası." file="/ornekler/staj-defteri-kapagi.docx" />
+          <DocRow name="Staj defteri sayfası" note="Her iş günü için en az bir tane." file="/ornekler/staj-defteri-sayfasi.docx" />
+          <DocRow name="Staj sicil fişi" note="İşyeri doldurur, kaşeler ve kapalı zarfa koyar." file="/ornekler/staj-sicil-fisi.docx" />
         </ul>
       </section>
 
-      <section className="card">
-        <h2>Ücretli staj</h2>
-        <p>
-          İşyeri ücret ödüyorsa EK-1'de "Ücret alıyor mu?" sorusu <strong>E</strong> işaretlenir ve EK-2'de firmanın vergi, SGK ve banka bilgileri eksiksiz doldurulur. Böylece
-          işyeri ödediği ücretin bir kısmını işsizlik fonundan geri alabilir. Kamu kurumlarında bu katkı alınmaz.
-        </p>
-      </section>
-
-      <section className="card">
-        <h2>Sık yapılan hatalar</h2>
+      <section className="card" id="defter">
+        <h2>Staj defteri nasıl hazırlanır?</h2>
         <ul>
-          <li>Pazartesi olmayan başlangıç tarihi, resmi tatillerin unutulması, eksik gün.</li>
-          <li>İmzası veya kaşesi eksik EK-1, okunmayan tarama.</li>
-          <li>Formdaki gün sayısından fazla staj yapmak (yapılamaz).</li>
-          <li>Tarih değişikliğini en az 5 gün önceden mfstaj@balikesir.edu.tr'ye bildirmemek.</li>
-          <li>Yurt dışı stajda SGK girişi gerekmez; bölüm onayı yeterlidir.</li>
+          <li>Yukarıdaki kapak ve sayfa şablonlarını kullan. Yazı 12 punto olsun; Arial, Calibri, Tahoma veya Times New Roman seçebilirsin.</li>
+          <li>O gün ne yaptığını teknik ayrıntısıyla anlat. Fotoğraf, ekran görüntüsü ve kod ekleyebilirsin.</li>
+          <li>Her sayfada işyeri sorumlusunun imzası ve kaşesi bulunsun.</li>
+          <li>En az 10 dakikalık bir staj videosu (vlog) hazırla. İlk, orta ve son günden, işyerinin izin verdiği yerlerde çekilmiş bölümler olsun.</li>
+          <li>Videoyu YouTube gibi bir siteye yükle. Bağlantısını ve karekodunu defterin son sayfasına koy.</li>
         </ul>
       </section>
 
-      <section className="card">
-        <h2>Resmi belgeler ve iletişim</h2>
+      <section className="card info-faq" id="sorular">
+        <h2>Sık sorulanlar</h2>
+        <details>
+          <summary>Kaç staj yapacağım, ne zaman yapmalıyım?</summary>
+          <p>Her biri 20 iş günü olan 2 staj, toplam 40 iş günü. En uygun zaman 2. ve 3. sınıftan sonraki yazdır; şartları sağlarsan dönem içinde ya da 4. sınıftan sonra da yapabilirsin.</p>
+        </details>
+        <details>
+          <summary>20 iş günü nasıl hesaplanır?</summary>
+          <ul>
+            <li>Hafta 5 iş günü sayılır. Resmî tatiller sayılmaz, arife yarım gündür.</li>
+            <li>İşyeri cumartesi çalışıyorsa cumartesi de sayılabilir. Bunu başvuruda işaretle, sicil fişinde de yazsın.</li>
+            <li>Özel bir durum yoksa staj pazartesi başlar.</li>
+            <li>Başvuruda başlangıç tarihini ve gün sayısını yazınca site bitiş tarihini hesaplar.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Yaz stajına en erken ne zaman başlayabilirim?</summary>
+          <p>Bütünleme sınavları bittikten sonra. Sınav tarihleri <Link to="/takvim">Akademik takvim</Link> sayfasında.</p>
+        </details>
+        <details>
+          <summary>1 Haziran – 15 Temmuz dışında başvurabilir miyim?</summary>
+          <p>Site başvurunu engellemez, yalnızca uyarı gösterir. Kararı staj komisyonu verir.</p>
+        </details>
+        <details>
+          <summary>Dönem içinde staj yapabilir miyim?</summary>
+          <p>Evet, haftada en az 3 gün olmak üzere. Staj günlerinde devam zorunluluğu olan dersin olmamalı ve staj sınav haftalarına denk gelmemeli.</p>
+        </details>
+        <details>
+          <summary>Derslerim bitti, yalnızca stajım kaldı. Ne zaman yapabilirim?</summary>
+          <p>Yıl boyunca yapabilirsin. Bütün dersleri almış ama FF'i olan ve devam zorunluluğu kalmamış öğrenciler de sınav dönemleri dışında yapabilir.</p>
+        </details>
+        <details>
+          <summary>İşyeri bana ücret ödeyecek. Ne değişir?</summary>
+          <p>Başvuruda ücret aldığını işaretle. Site EK-2 formunu da ister; onu hem sen hem firma imzalar, firma kaşeler. Staj bitince ücretin ödendiğini gösteren banka dekontunu sen ya da firma <BureauMail /> adresine gönderir. Dekont gelmezse firma devlet katkısını alamaz.</p>
+        </details>
+        <details>
+          <summary>Yurt dışında staj yaparsam?</summary>
+          <p>Fakülte SGK girişi istemez, bölüm onayı yeterlidir. Sigortanı kendi imkânlarınla yaptırırsın.</p>
+        </details>
+        <details>
+          <summary>Staj tarihim değişti ya da vazgeçtim. Ne yapmalıyım?</summary>
+          <p>En az 5 gün önceden dilekçeyle <BureauMail /> adresine bildir. Formda yazan gün sayısından fazla staj yapamazsın.</p>
+        </details>
+      </section>
+
+      <section className="card" id="iletisim">
+        <h2>İletişim ve kaynaklar</h2>
+        <p>Sigorta ve ücret işlemleri için fakülte staj bürosuna yaz: <BureauMail /></p>
         <ul>
-          {LINKS.map((l) => (
-            <li key={l.href}><a href={l.href} target="_blank" rel="noreferrer">{l.label}</a></li>
-          ))}
+          <li><Ext href={UPLOADS + '1777569601865.pdf'}>Bölümün staj el kitabı (PDF)</Ext></li>
+          <li><Ext href={UPLOADS + '1737451478850.pdf'}>Staj yönergesi (PDF)</Ext></li>
+          <li><Ext href="https://ceng.balikesir.edu.tr/staj">Bölümün staj sayfası</Ext></li>
+          <li><Ext href="https://mf.balikesir.edu.tr/staj-evraklari">Fakültenin staj evrakları sayfası</Ext></li>
         </ul>
-        <p>Staj soruları için bölüm sayfasındaki akademik asistan ve iletişim sırasını izle. Fakülte staj bürosu: <a href="mailto:mfstaj@balikesir.edu.tr">mfstaj@balikesir.edu.tr</a></p>
+        <p className="muted small">Bu sayfa yukarıdaki kaynaklardan derlendi. Bir çelişki görürsen resmî belgeler ve komisyonun duyuruları geçerlidir.</p>
       </section>
     </div>
   )
