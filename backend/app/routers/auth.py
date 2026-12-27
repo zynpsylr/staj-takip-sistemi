@@ -64,7 +64,8 @@ def _recent(user: User) -> bool:
     return datetime.now(timezone.utc) - sent < RESEND_WAIT
 
 
-SENT = "Doğrulama bağlantısı e-posta adresinize gönderildi."
+CHECK_JUNK = "Birkaç dakika içinde gelmezse gereksiz (spam) klasörüne bak."
+SENT = f"Doğrulama bağlantısı okul e-postana gönderildi. {CHECK_JUNK}"
 NOT_SENT = "Hesap oluşturuldu ama doğrulama e-postası gönderilemedi. Biraz sonra giriş sayfasından tekrar gönder."
 DEMO_VERIFY = "Doğrulama e-postası gönderilemedi. Hesabını aşağıdaki bağlantıyla doğrulayabilirsin."
 DEMO_NO_RESEND = "E-posta şu an gönderilemedi. Aynı adresle yeniden kayıt olursan doğrulama bağlantısı ekranda görünür."
@@ -139,7 +140,7 @@ def resend_verification(body: EmailIn, db: Session = Depends(get_db)):
                 return {"message": DEMO_NO_RESEND}
             raise HTTPException(502, "E-posta şu an gönderilemedi. Biraz sonra tekrar dene.")
         db.commit()
-    return {"message": "Hesap doğrulanmamışsa bağlantı e-posta adresine gönderildi."}
+    return {"message": f"Hesap doğrulanmamışsa bağlantı e-posta adresine gönderildi. {CHECK_JUNK}"}
 
 
 @router.post("/forgot-password")
@@ -160,7 +161,7 @@ def forgot_password(body: EmailIn, db: Session = Depends(get_db)):
             db.rollback()
             raise HTTPException(502, "E-posta şu an gönderilemedi. Biraz sonra tekrar dene.")
         db.commit()
-    return {"message": "Bu adresle bir hesap varsa şifre yenileme bağlantısı gönderildi."}
+    return {"message": f"Bu adresle bir hesap varsa şifre yenileme bağlantısı gönderildi. {CHECK_JUNK}"}
 
 
 class ResetIn(BaseModel):

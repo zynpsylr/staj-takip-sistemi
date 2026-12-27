@@ -29,7 +29,7 @@ Render'daki **Logs** sayfasında "E-posta aktarıcısı göndermedi" satırı ne
 - `alici_uygun_degil`: adres öğrenci numaralı okul adresi değil.
 - `gunluk_sinir`: betiğin günlük 50 sınırı doldu.
 - `mesgul`: betik aynı anda başka istekleri işliyordu.
-- `google_hatasi`: Google'ın kendi hatası, ayrıntısı yanında yazar.
+- `google_hatasi`: Google'ın kendi hatası, ayrıntısı yanında yazar. İzin hatasıysa betikte **dene**'yi çalıştırıp izin ver.
 - `neden bildirilmedi`: betiğin eski sürümü yayında, yukarıdaki gibi güncelle.
 
 ## Ne gider, ne gitmez

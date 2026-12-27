@@ -19,7 +19,7 @@ from .services.ai import unknown_checks
 from .services.checks import run_rule_checks
 from .services.excel import write_ek3
 from .services.forms import fill_ek1
-from .services.ornek_belgeler import commission_signed, company_signed, defter
+from .services.ornek_belgeler import commission_signed, company_signed, defter, transkript
 from .services.review import load_periods
 
 STEPS = {
@@ -60,6 +60,18 @@ def last_summer(today: date) -> date:
     return start if today - start >= timedelta(days=45) else summer_start(today.year - 1)
 
 
+def recent_internship(today: date, periods: list[cal.Period]) -> tuple[InternshipKind, date, list[int] | None]:
+    """Yeni bitmiş staj: defterin 2 aylık teslim süresi dolmamış olsun. Yaz stajı eskidiyse dönem içi staj."""
+    start = last_summer(today)
+    if 3 <= (today - cal.compute_end_date(start, 20, periods)).days <= 40:
+        return InternshipKind.YAZ, start, None
+    weekdays = [0, 1, 2]
+    start = today - timedelta(days=today.weekday() + 28)
+    while cal.compute_end_date(start, 20, periods, False, weekdays) > today - timedelta(days=3):
+        start -= timedelta(days=7)
+    return InternshipKind.DONEM_ICI, start, weekdays
+
+
 def _at(day: date, hour: int = 9) -> datetime:
     return datetime.combine(day, time(hour), timezone.utc)
 
@@ -91,13 +103,17 @@ def _add(db: Session, i: int, hoca: User, today: date, periods: list[cal.Period]
     name, company, field, status = RECORDS[i]
     student = _student(db, name, i)
     past = status in AFTER_INTERNSHIP or status == S.BUROYA_GONDERILDI
-    start = last_summer(today) if past else next_summer(today)
-    end = cal.compute_end_date(start, 20, periods, False, None)
+    kind, weekdays = InternshipKind.YAZ, None
+    if status in (S.BUROYA_GONDERILDI, S.DEFTER_INCELEMEDE):
+        kind, start, weekdays = recent_internship(today, periods)
+    else:
+        start = last_summer(today) if past else next_summer(today)
+    end = cal.compute_end_date(start, 20, periods, False, weekdays)
     first = start - timedelta(days=45) if past else today - timedelta(days=5)
     app = Application(
         student_id=student.id, full_name=student.full_name, tc_no="10000000146", student_no=student.student_no,
         phone="05000000000", birth_date=date(2003, 1, 1 + i), email=student.email, internship_no=1,
-        kind=InternshipKind.YAZ, start_date=start, end_date=end, work_days=20, company_name=company,
+        kind=kind, weekdays=weekdays, start_date=start, end_date=end, work_days=20, company_name=company,
         company_address="Örnek Mah. Deneme Sok. No:1 Balıkesir", company_staff_count=20 + 5 * i,
         company_contact_phone="02660000000", company_field=field, engineer_info="3 bilgisayar mühendisi",
         supervisor_name="Örnek Yetkili", supervisor_title="Yazılım Müdürü", status=S.TASLAK,
@@ -121,13 +137,18 @@ def _add(db: Session, i: int, hoca: User, today: date, periods: list[cal.Period]
                             message=workflow.TO_COMMISSION[step].format(name=workflow.app_title(app), no=app.student_no)))
 
     signed = company_signed(fill_ek1(app, "Yok"))
-    _attach(db, app, DocKind.EK1, "EK-1_ornek.pdf", signed, student, _at(first))
+    _attach(db, app, DocKind.EK1, "EK-1A_ornek.pdf" if weekdays else "EK-1_ornek.pdf", signed, student, _at(first))
+    if kind == InternshipKind.DONEM_ICI:
+        _attach(db, app, DocKind.TRANSKRIPT, "transkript_ornek.pdf", transkript(app.full_name, app.student_no), student,
+                _at(first))
     if S.ONAYLANDI in STEPS[status]:
         _attach(db, app, DocKind.IMZALI_KABUL, "komisyon_onayli_ornek.pdf", commission_signed(signed), hoca,
                 _at(first + timedelta(days=2)))
     if status in AFTER_INTERNSHIP:
+        worked = [d for d in (start + timedelta(days=n) for n in range((end - start).days + 1))
+                  if cal.day_value(d, periods, False, weekdays)][:20]
         _attach(db, app, DocKind.DEFTER, "staj_defteri_ornek.pdf",
-                defter(app.full_name, app.student_no, company, start), student, _at(day))
+                defter(app.full_name, app.student_no, company, start, worked), student, _at(day))
         app.sicil_received_at = _at(day)
     s = get_settings()
     rules = run_rule_checks(app, periods, first, False, 0, s.required_days_per_internship, s.total_required_days)
@@ -141,7 +162,7 @@ def _dispatch(db: Session, apps: list[Application], hoca: User) -> None:
 
     s = get_settings()
     subject, body = bureau_mail(apps)
-    excel = s.upload_dir / "gonderimler" / "EK-3_ornek.xlsx"
+    excel = s.upload_dir / "gonderimler" / f"EK-3_ornek-{apps[0].id}.xlsx"
     write_ek3(apps, excel)
     sent = next(e.created_at for e in apps[0].events if e.to_status == S.BUROYA_GONDERILDI)
     d = Dispatch(sent_by=hoca.id, recipient=s.staj_burosu_email, excel_path=str(excel), created_at=sent,
@@ -163,7 +184,9 @@ def seed_demo_data(db: Session, today: date | None = None) -> bool:
     db.flush()
     for a in apps:
         db.refresh(a)
-    _dispatch(db, [a for a in apps if S.BUROYA_GONDERILDI in STEPS[a.status]], hoca)
+    for a in apps:  # stajların tarihleri farklı olduğu için her biri ayrı gönderimdir
+        if S.BUROYA_GONDERILDI in STEPS[a.status]:
+            _dispatch(db, [a], hoca)
     db.add(ChatQuestion(student_id=apps[1].student_id, status=QuestionStatus.HOCAYA_ILETILDI, ai=False, answer="",
                         question="Stajımı iki farklı şirkette 10'ar gün olarak yapabilir miyim?"))
     db.commit()

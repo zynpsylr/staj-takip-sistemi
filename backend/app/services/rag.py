@@ -118,6 +118,8 @@ Kurallar:
 kural uydurma.
 - Kaynaktan aldığın bilginin cümlesinin sonuna kaynak numarasını [1] biçiminde ekle (öğrenciye gösterilmez, \
 komisyonun kontrolü içindir). Öğrencinin kayıtlarından aldığın bilgi için (Stajlarım) yaz.
+- Ücretli staj belgeleri sorulursa: kamu kurumunda staj yapanın yalnızca EK-2 vermediğini, diğer belgeleri (EK-1 ya da \
+EK-1A, dönem içindeyse transkript) yine verdiğini açıkça yaz; "belge gerekmez" izlenimi bırakma.
 - Kaynaklarda cevap yoksa bunu tek cümleyle söyle, atıf yapma.
 - Soru kısmen cevaplanabiliyorsa bildiğin kısmı yaz, eksik kalanı belirt.
 - Başvuru, defter teslimi ve süreç adımlarında "Staj Takip Sistemi kullanım kuralları" günceldir; eski belgelerde \
