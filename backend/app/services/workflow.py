@@ -61,6 +61,23 @@ MESSAGES = {
 }
 
 
+def bureau_state(app: Application) -> str | None:
+    """Komisyon için büro gönderimi: "bekliyor", "gonderildi" ya da (onaylanmamışsa) None.
+
+    Hoca onaylamış ama büroya hiç gönderilmemiş başvuru, sonraki aşamalara geçmiş olsa da bekler.
+    """
+    if app.status in (S.TASLAK, S.HOCA_INCELEMESINDE, S.DUZELTME_ISTENDI):
+        return None
+    steps = {e.to_status for e in app.events}
+    if app.dispatch_id is not None or S.BUROYA_GONDERILDI in steps:
+        return "gonderildi"
+    return "bekliyor" if S.ONAYLANDI in steps else None
+
+
+def awaiting_dispatch(app: Application) -> bool:
+    return bureau_state(app) == "bekliyor"
+
+
 class TransitionError(Exception):
     pass
 

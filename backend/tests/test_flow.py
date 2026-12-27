@@ -446,7 +446,12 @@ def test_unsent_approved_stays_on_bureau_list(client):
     assert client.post(f"/api/applications/{app_id}/defter/submit", headers=student).json()["status"] == "defter_incelemede"
     pending = client.get("/api/review/dispatch/pending", headers=hoca).json()
     assert app_id in [a["id"] for a in pending]
+    # Hocanın listesindeki etiket Staj Bürosu listesiyle aynı kuralı kullanır; öğrenciye bu bilgi gitmez
+    assert client.get("/api/review/applications", headers=hoca).json()[0]["bureau_state"] == "bekliyor"
+    assert client.get(f"/api/applications/{app_id}", headers=hoca).json()["bureau_state"] == "bekliyor"
+    assert client.get(f"/api/applications/{app_id}", headers=student).json()["bureau_state"] is None
     r = client.post("/api/review/dispatch", headers=hoca, json={"application_ids": [app_id]})
     assert r.status_code == 201, r.text
     assert app_id not in [a["id"] for a in client.get("/api/review/dispatch/pending", headers=hoca).json()]
-    assert client.get("/api/review/applications", headers=hoca).json()[0]["status"] in ("defter_incelemede",)
+    listed = client.get("/api/review/applications", headers=hoca).json()[0]
+    assert listed["status"] == "defter_incelemede" and listed["bureau_state"] == "gonderildi"

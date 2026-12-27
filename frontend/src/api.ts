@@ -97,6 +97,8 @@ export interface Application extends ApplicationForm {
   submitted_at: string | null
   sicil_received_at: string | null
   commission_note: string | null
+  /** Yalnızca komisyona gelir; Staj Bürosu listesiyle aynı kural. */
+  bureau_state: 'bekliyor' | 'gonderildi' | null
   checks: Check[] | null
   documents: Doc[]
   events: { from_status: Status | null; to_status: Status; note: string | null; created_at: string }[]

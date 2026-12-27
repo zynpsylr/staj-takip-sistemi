@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, fmtDate, type Application, type Status } from '../api'
-import { StatusBadge } from '../components/common'
+import { CommissionBadge } from '../components/common'
 import { ViewSwitch } from '../components/ViewSwitch'
 import { isAwaiting, reviewQueue, waitingSince, warningCount } from '../reviewQueue'
 import CompletedInternships from './CompletedInternships'
@@ -142,7 +142,7 @@ function ApplicationTable({ apps, q, waiting = false, other }: { apps: Applicati
               <td className="cell-student"><Link to={`/basvuru/${a.id}`} state={state} className="row-title">{a.full_name}</Link> <span className="muted">{a.student_no}</span></td>
               <td className="cell-company" title={a.company_name}>{a.company_name}</td>
               <td className="cell-dates">{fmtDate(a.start_date)} – {fmtDate(a.end_date)} <span className="muted">· {a.work_days} gün</span></td>
-              <td className="cell-flags">{waiting ? <Flags app={a} /> : <StatusBadge status={a.status} />}</td>
+              <td className="cell-flags">{waiting ? <Flags app={a} /> : <div className="pill-row"><CommissionBadge app={a} /></div>}</td>
               <td className="cell-when muted">{waiting
                 ? <span title={new Date(waitingSince(a)).toLocaleDateString('tr-TR')}>{waitingLabel(a)}</span>
                 : fmtDate(a.created_at)}</td>

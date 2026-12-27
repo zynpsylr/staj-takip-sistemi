@@ -95,6 +95,7 @@ class ApplicationOut(ApplicationIn):
     submitted_at: UtcDatetime | None = None
     sicil_received_at: UtcDatetime | None = None
     commission_note: str | None
+    bureau_state: str | None = None  # yalnızca komisyona: "bekliyor" | "gonderildi"
     checks: list[dict] | None
     documents: list[DocumentOut] = []
     events: list[EventOut] = []
