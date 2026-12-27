@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Application, Notification, Role, Status, StatusEvent, User
-from .mail import Attachment, send_mail
+from .mail import Attachment, send_mail, try_send_mail
 
 S = Status
 
@@ -110,7 +110,13 @@ def record(db: Session, app: Application, target: Status, actor: User, note: str
     in_app = message.replace("bu e-postanın ekinde ve başvuru sayfanızdadır", "başvuru sayfanızdadır")
     db.add(Notification(user_id=app.student_id, application_id=app.id, message=in_app))
     if email:
-        send_mail(app.email, f"Staj başvurusu: {LABELS[target]}", message, attachments)
+        subject = f"Staj başvurusu: {LABELS[target]}"
+        if actor.role == Role.COMMISSION:
+            # Hocanın kararı öğrenciye ulaşmalı: gönderilemezse işlem geri alınır, hoca tekrar dener
+            send_mail(app.email, subject, message, attachments)
+        else:
+            # Öğrencinin gönderdiği başvuru/defter e-posta sorunu yüzünden kaybolmaz; bildirim sitede durur
+            try_send_mail(app.email, subject, message, attachments)
     if target in TO_COMMISSION:
         message = TO_COMMISSION[target].format(name=app_title(app), no=app.student_no)
         if note and note.startswith("Öğrenci notu: "):
@@ -133,4 +139,4 @@ TO_COMMISSION = {
 def notify_commission(db: Session, app: Application, message: str) -> None:
     for u in db.scalars(select(User).where(User.role == Role.COMMISSION)):
         db.add(Notification(user_id=u.id, application_id=app.id, message=message))
-        send_mail(u.email, f"Staj sistemi: {app_title(app)}", message)
+        try_send_mail(u.email, f"Staj sistemi: {app_title(app)}", message)

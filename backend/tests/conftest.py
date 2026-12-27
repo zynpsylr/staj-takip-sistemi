@@ -13,6 +13,10 @@ os.environ.update({
     "OUTBOX_DIR": str(_tmp / "outbox"),
     "COMMISSION_EMAILS": "hoca@balikesir.edu.tr",
     "CALENDAR_AUTO": "false",  # testler üniversitenin sitesine bağlanmaz
+    # Eski testler adı olan adresler kullanır (ali@...); numaralı adres kuralı test_account.py'de denenir.
+    "STUDENT_EMAIL_NUMBER_REQUIRED": "false",
+    "MAIL_REDIRECT_TO": "",
+    "SMTP_HOST": "",
     # Geliştiricinin backend/.env dosyasındaki YZ ayarları (ör. Gemini) testleri etkilemesin:
     # ortam değişkenleri .env'den önce gelir, bu yüzden varsayılanlar burada açıkça verilir.
     "AI_PROVIDER": "mock",

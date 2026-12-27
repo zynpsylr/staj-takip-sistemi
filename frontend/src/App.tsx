@@ -9,7 +9,7 @@ import QuestionsPage from './pages/QuestionsPage'
 import CalendarPage from './pages/CalendarPage'
 import CommissionHome from './pages/CommissionHome'
 import InternshipBureau from './pages/InternshipBureau'
-import { Login, Register, Verify } from './pages/Auth'
+import { ForgotPassword, Login, Register, ResetPassword, Verify } from './pages/Auth'
 import StudentHome from './pages/StudentHome'
 import { NotificationBell, UserFoot } from './components/Topbar'
 
@@ -33,6 +33,18 @@ const ICONS = {
 const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 )
+
+// MAIL_REDIRECT_TO doluyken her sayfada görünür: e-postalar gerçek alıcılara gitmez
+function MailTestBadge() {
+  const [to, setTo] = useState<string | null>(null)
+  useEffect(() => {
+    api<{ mode: string; redirect_to: string | null }>('/api/auth/mail-mode')
+      .then((r) => setTo(r.mode === 'test' ? r.redirect_to : null))
+      .catch(() => setTo(null))
+  }, [])
+  if (!to) return null
+  return <div className="mail-test" role="status">Test modu: tüm e-postalar {to} adresine gidiyor</div>
+}
 
 const AuthContext = createContext<AuthState>({ user: null, refresh: async () => {}, logout: () => {} })
 export const useAuth = () => useContext(AuthContext)
@@ -106,6 +118,8 @@ export default function App() {
                   <Route path="/giris" element={<Login />} />
                   <Route path="/kayit" element={<Register />} />
                   <Route path="/dogrula" element={<Verify />} />
+                  <Route path="/sifremi-unuttum" element={<ForgotPassword />} />
+                  <Route path="/sifre-yenile" element={<ResetPassword />} />
                   {!user && <Route path="*" element={<Navigate to="/giris" replace />} />}
                   {user?.role === 'student' && (
                     <>
@@ -133,6 +147,7 @@ export default function App() {
                   {user && <Route path="*" element={<Navigate to="/" replace />} />}
                 </Routes>
               </main>
+              <MailTestBadge />
             </div>
           }
         />

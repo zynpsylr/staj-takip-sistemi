@@ -208,7 +208,13 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (t: string | null) =>
   t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY)
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  status: number
+  constructor(message: string, status = 0) {
+    super(message)
+    this.status = status
+  }
+}
 
 function describe(detail: unknown): string {
   if (typeof detail === 'string') return detail
@@ -226,7 +232,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (res.status === 401) setToken(null)
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new ApiError(describe(body.detail))
+    throw new ApiError(describe(body.detail), res.status)
   }
   if (res.status === 204) return undefined as T
   return res.json()

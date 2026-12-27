@@ -32,9 +32,11 @@ def to_out(app: Application, *, show_sicil: bool = True) -> ApplicationOut:
     return out
 
 
-def apply_fields(app: Application, body: ApplicationIn) -> None:
+def apply_fields(app: Application, body: ApplicationIn, user: User) -> None:
     for k, v in body.model_dump().items():
         setattr(app, k, v)
+    if user.student_no:
+        app.student_no = user.student_no  # numara okul e-postasından gelir, formda değiştirilemez
     if app.kind.value != "donem_ici":
         app.weekdays = None
 
@@ -55,7 +57,7 @@ def own_app(db: Session, app_id: int, user: User, editable: bool = False) -> App
 def create_draft(body: ApplicationIn, user: User = Depends(student_only), db: Session = Depends(get_db)):
     """1. adım: EK-1 bilgileriyle taslak oluşturur. Öğrenci ardından formu yazdırıp imzalatır."""
     app = Application(student_id=user.id, status=Status.TASLAK)
-    apply_fields(app, body)
+    apply_fields(app, body, user)
     fill_dates(db, app)
     db.add(app)
     db.flush()
@@ -70,7 +72,7 @@ def update_draft(app_id: int, body: ApplicationIn, user: User = Depends(student_
                  db: Session = Depends(get_db)):
     """Taslağı ya da düzeltme istenen başvuruyu günceller (yeniden yazdırmak gerekir)."""
     app = own_app(db, app_id, user, editable=True)
-    apply_fields(app, body)
+    apply_fields(app, body, user)
     fill_dates(db, app)
     db.commit()
     db.refresh(app)

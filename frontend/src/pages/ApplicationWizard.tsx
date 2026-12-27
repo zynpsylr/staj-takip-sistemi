@@ -131,7 +131,7 @@ export default function ApplicationWizard() {
     if (!id) {
       const dr = local('yeni')
       if (dr) {
-        setForm({ ...EMPTY, ...dr.form })
+        setForm({ ...EMPTY, ...dr.form, ...(user?.student_no ? { student_no: user.student_no } : {}) })
       } else {
         setForm({ ...EMPTY, full_name: user?.full_name ?? '', email: user?.email ?? '', student_no: user?.student_no ?? '' })
       }
@@ -382,7 +382,7 @@ export default function ApplicationWizard() {
       case 'department': return ro(form.department)
       case 'tc': return input('tc_no', { inputMode: 'numeric', maxLength: 11, 'aria-label': 'T.C. kimlik no' })
       case 'name': return input('full_name', { 'aria-label': 'Adı soyadı' })
-      case 'student_no': return input('student_no', { 'aria-label': 'Öğrenci numarası' })
+      case 'student_no': return input('student_no', { 'aria-label': 'Öğrenci numarası', readOnly: !!user?.student_no })
       case 'previous': return input('previous_internships', { 'aria-label': 'Daha önce kabul edilen staj gün sayıları ve türleri' })
       case 'birth': return input('birth_date', { type: 'date', 'aria-label': 'Doğum tarihi' })
       case 'contact':
@@ -631,7 +631,7 @@ export default function ApplicationWizard() {
               <DatePicker label="Doğum Tarihi" required value={form.birth_date || ''} onChange={(v) => set('birth_date', v)}
                 years={[new Date().getFullYear() - 60, new Date().getFullYear() - 15]} />
               {field('tc_no', 'T.C. / Yabancı Uyruk Kimlik No', { required: true, inputMode: 'numeric', maxLength: 11 })}
-              {field('student_no', 'Öğrenci No')}
+              {field('student_no', 'Öğrenci No', { readOnly: !!user?.student_no })}
               {field('phone', 'Öğrenci Cep Telefonu Numarası', { required: true, placeholder: '05xx xxx xx xx' })}
               {field('email', 'Öğrenci E-posta Adresi', { type: 'email', required: true })}
               <label>
