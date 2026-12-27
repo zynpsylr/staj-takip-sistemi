@@ -135,7 +135,7 @@ th { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
 .shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
 .sidebar { position: sticky; top: 0; z-index: 20; align-self: start; height: 100vh; display: flex; flex-direction: column; padding: 20px 14px 14px; background: var(--navy); color: #fff; }
 .brand-row { display: flex; align-items: center; justify-content: space-between; margin: 0 0 28px 10px; }
-.sidebar .brand { color: #fff; font-size: 1rem; letter-spacing: -0.01em; }
+.sidebar .brand { gap: 8px; color: #fff; font-size: 0.9rem; letter-spacing: -0.01em; }
 .sidebar nav { display: flex; flex-direction: column; gap: 2px; }
 .sidebar nav a { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: var(--radius-sm); color: #c3cee0; text-decoration: none; font-size: 0.92rem; font-weight: 500; }
 .sidebar nav a svg { opacity: .8; flex: none; }

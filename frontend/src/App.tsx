@@ -88,7 +88,7 @@ export default function App() {
               {user && (
                 <aside className="sidebar">
                   <div className="brand-row">
-                    <Link to="/" className="brand"><img src="/baun-logo.png" alt="" width="36" height="36" />Staj Takip Sistemi</Link>
+                    <Link to="/" className="brand"><img src="/baun-logo.png" alt="" width="28" height="28" />Staj Takip Sistemi</Link>
                     <NotificationBell />
                   </div>
                   <nav>
