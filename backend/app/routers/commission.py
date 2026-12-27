@@ -63,19 +63,11 @@ def list_applications(status: Status | None = None, q: str | None = None,
     return [to_out(a) for a in db.scalars(stmt).all()]
 
 
-def awaiting_dispatch(app: Application) -> bool:
-    """Hoca onaylamış ama staj bürosuna hiç gönderilmemiş: sonraki aşamalara geçmiş olsa da listede kalır."""
-    if app.dispatch_id is not None or app.status in (Status.TASLAK, Status.HOCA_INCELEMESINDE, Status.DUZELTME_ISTENDI):
-        return False
-    steps = {e.to_status for e in app.events}
-    return Status.ONAYLANDI in steps and Status.BUROYA_GONDERILDI not in steps
-
-
 @router.get("/review/dispatch/pending", response_model=list[ApplicationOut])
 def pending_dispatch(_: User = Depends(commission_only), db: Session = Depends(get_db)):
     apps = db.scalars(select(Application).where(Application.dispatch_id.is_(None))
                       .order_by(Application.updated_at.desc())).all()
-    return [to_out(a) for a in apps if awaiting_dispatch(a)]
+    return [to_out(a) for a in apps if workflow.awaiting_dispatch(a)]
 
 
 @router.post("/review/applications/{app_id}/approve", response_model=ApplicationOut)
@@ -160,7 +152,7 @@ def dispatch(body: DispatchIn, user: User = Depends(commission_only), db: Sessio
     apps = db.scalars(select(Application).where(Application.id.in_(ids)).order_by(Application.full_name)).all()
     if len(apps) != len(ids):
         raise HTTPException(404, "Bazı başvurular bulunamadı")
-    if not all(awaiting_dispatch(a) for a in apps):
+    if not all(workflow.awaiting_dispatch(a) for a in apps):
         raise HTTPException(409, "Yalnızca komisyon onaylı ve daha önce gönderilmemiş başvurular seçilebilir.")
     recipient = body.recipient or bureau_email(db)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")

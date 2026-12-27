@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api, fmtDateTime, type Application } from '../api'
-import { AiNotice, appTitle, DocumentViewer, History, StatusBadge, Stepper } from '../components/common'
+import { AiNotice, appTitle, CommissionBadge, DocumentViewer, History, StatusBadge, Stepper } from '../components/common'
 import { DEFTER_OPEN, DefterUpload } from '../components/DefterUpload'
 import { isAwaiting, nextInQueue, reviewQueue, waitingSince, warningCount } from '../reviewQueue'
 import './ApplicationDetail.css'
@@ -148,7 +148,7 @@ function Detail({ id }: { id: string }) {
         <Link className="small" to={listUrl}>{commission ? "← Staj başvuruları" : "← Stajlarım"}</Link>
         <div className="review-title">
           <div><h1>{appTitle(app)}</h1><p className="muted small">{[app.student_no && 'No: ' + app.student_no, app.email].filter(Boolean).join(' · ')}</p></div>
-          <div className="review-status"><StatusBadge status={app.status} student={!commission} />
+          <div className="review-status">{commission ? <CommissionBadge app={app} /> : <StatusBadge status={app.status} student />}
             {app.submitted_at && <span className="muted small">Gönderim: {fmtDateTime(app.submitted_at)}</span>}
           </div>
         </div>

@@ -17,6 +17,7 @@ router = APIRouter(prefix="/api", tags=["öğrenci"])
 
 
 def to_out(app: Application, *, show_sicil: bool = True) -> ApplicationOut:
+    """show_sicil yalnızca komisyonun gördüğü çıktıda açıktır; büro gönderim durumu da ona özeldir."""
     out = ApplicationOut.model_validate(app)
     out.status_label = workflow.LABELS[app.status]
     if out.sicil_received_at and out.sicil_received_at.tzinfo is None:
@@ -24,7 +25,9 @@ def to_out(app: Application, *, show_sicil: bool = True) -> ApplicationOut:
     # Başvuru zamanı maddesi (13) listeden çıkarıldı; eski kayıtlarda da gösterilmez.
     if out.checks:
         out.checks = [c for c in out.checks if c.get("no") != 13]
-    if not show_sicil:
+    if show_sicil:
+        out.bureau_state = workflow.bureau_state(app)
+    else:
         out.documents = [d for d in out.documents if d.kind != DocKind.SICIL]
     return out
 
