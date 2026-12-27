@@ -1,0 +1,47 @@
+/* Staj hakkında: solda zaman, sağda ne yapılacağı */
+.info-page section { scroll-margin-top: 16px; }
+.info-page .lead { margin: -10px 0 18px; color: var(--muted); }
+.info-page .section-note { margin: -4px 0 6px; color: var(--muted); font-size: var(--fs-meta); }
+.info-page ul { margin: 6px 0 0; }
+.info-page p { margin: 6px 0 0; }
+
+.info-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 28px; margin: 0; }
+.info-facts dt { color: var(--muted); font-size: var(--fs-meta); }
+.info-facts dd { margin: 0; font-weight: 600; }
+
+.info-toc { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0 0 18px; font-size: var(--fs-meta); }
+
+.info-page ol.info-steps { list-style: none; margin: 0; padding: 0; counter-reset: adim; }
+.info-steps > li { display: grid; grid-template-columns: 26px minmax(0, 1fr) 190px; gap: 0 14px; padding: 16px 0; border-top: 1px solid var(--line); counter-increment: adim; }
+.info-steps > li:first-child { border-top: 0; padding-top: 6px; }
+.info-steps > li:last-child { padding-bottom: 0; }
+.info-steps > li::before { content: counter(adim); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: .8rem; font-weight: 700; }
+.info-steps h3 { margin: 0; line-height: 26px; }
+.info-when { color: var(--muted); font-size: var(--fs-meta); line-height: 1.5; padding-top: 3px; }
+.info-steps .note { margin-top: 10px; }
+
+.info-docs { list-style: none; }
+.info-page ul.info-docs { padding: 0; margin: 0 0 20px; }
+.info-page ul.info-docs:last-child { margin-bottom: 0; }
+.info-docs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 20px; padding: 11px 0; border-bottom: 1px solid var(--line); line-height: 1.5; }
+.info-docs li:last-child { border-bottom: 0; }
+.info-docs strong { display: block; font-weight: 600; }
+.info-docs span { color: var(--muted); font-size: var(--fs-meta); }
+.info-docs .info-get { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: flex-end; font-size: var(--fs-meta); }
+
+.info-faq details { border-top: 1px solid var(--line); }
+.info-faq details:first-of-type { border-top: 0; }
+.info-faq summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
+.info-faq summary:hover { color: var(--accent); }
+.info-faq details > :not(summary) { margin: 0 0 14px 18px; }
+
+@media (max-width: 700px) {
+  .info-facts { grid-template-columns: 1fr; gap: 0; }
+  .info-facts dd { margin-bottom: 10px; }
+  .info-facts > div:last-child dd { margin-bottom: 0; }
+  .info-steps > li { grid-template-columns: 26px minmax(0, 1fr); }
+  .info-when { grid-column: 2; grid-row: 1; padding: 0 0 2px; }
+  .info-steps > li > div { grid-column: 2; }
+  .info-docs li { grid-template-columns: minmax(0, 1fr); }
+  .info-docs .info-get { justify-content: flex-start; }
+}
