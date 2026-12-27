@@ -24,11 +24,18 @@ function Step({ title, when, children }: { title: string; when: string; children
   )
 }
 
-function DocRow({ name, note, children }: { name: string; note: string; children?: ReactNode }) {
+const DownloadIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14" /></svg>
+)
+
+/** Belge satırı: dosyası varsa sağda yalnızca indirme simgesi. file sitedeki dosyadır; boş resmî formlar girişle onDownload üzerinden iner. */
+function DocRow({ name, note, file, onDownload }: { name: string; note: string; file?: string; onDownload?: () => void }) {
+  const label = name + ' indir'
   return (
     <li>
       <div><strong>{name}</strong><span>{note}</span></div>
-      {children && <div className="info-get">{children}</div>}
+      {file && <a className="info-get" href={file} download title={label} aria-label={label}><DownloadIcon /></a>}
+      {onDownload && <button type="button" className="info-get" title={label} aria-label={label} onClick={onDownload}><DownloadIcon /></button>}
     </li>
   )
 }
@@ -36,23 +43,15 @@ function DocRow({ name, note, children }: { name: string; note: string; children
 /** Staj hakkında: süreç, belgeler ve sık sorulanlar. Kaynak: bölüm staj el kitabı, BAÜN staj yönergesi, resmî formlar. */
 export default function InfoPage() {
   const [error, setError] = useState('')
-  const blank = (kind: string, name: string) => (
-    <button type="button" className="link" onClick={() => {
-      setError('')
-      download('/api/forms/blank/' + kind, name + '.pdf').catch(() => setError('Form indirilemedi. Biraz sonra yeniden dene.'))
-    }}>Boş form (PDF)</button>
-  )
+  const blank = (kind: string, name: string) => () => {
+    setError('')
+    download('/api/forms/blank/' + kind, name + '.pdf').catch(() => setError('Form indirilemedi. Biraz sonra yeniden dene.'))
+  }
 
   return (
     <div className="info-page">
       <h1>Staj hakkında</h1>
       <p className="lead">Staj yerini bulmaktan defteri teslim etmeye kadar yapman gerekenler, sırasıyla.</p>
-
-      <dl className="card info-facts">
-        <div><dt>Ne kadar?</dt><dd>2 staj, her biri 20 iş günü</dd></div>
-        <div><dt>Ne zaman?</dt><dd>Genellikle 2. ve 3. sınıftan sonraki yaz</dd></div>
-        <div><dt>Başvuru nereden?</dt><dd>Bu siteden, <Link to="/basvuru/yeni">Yeni başvuru</Link> ile</dd></div>
-      </dl>
 
       <nav className="info-toc" aria-label="Bu sayfada">
         <a href="#adimlar">Adım adım staj</a>
@@ -105,25 +104,19 @@ export default function InfoPage() {
 
         <h3>Başvururken</h3>
         <ul className="info-docs">
-          <DocRow name="EK-1 Staj Kabul Formu" note="Yaz stajı için. İşyeri ve sen imzalarsınız.">{blank('ek1', 'EK-1 Zorunlu Yaz Stajı Kabul Formu')}</DocRow>
-          <DocRow name="EK-1A Staj Kabul Formu" note="Dönem içi staj için, EK-1'in yerine.">{blank('ek1a', 'EK-1A Dönem İçi Staj Kabul Formu')}</DocRow>
+          <DocRow name="EK-1 Staj Kabul Formu" note="Yaz stajı için. İşyeri ve sen imzalarsınız." onDownload={blank('ek1', 'EK-1 Zorunlu Yaz Stajı Kabul Formu')} />
+          <DocRow name="EK-1A Staj Kabul Formu" note="Dönem içi staj için, EK-1'in yerine." onDownload={blank('ek1a', 'EK-1A Dönem İçi Staj Kabul Formu')} />
           <DocRow name="Transkript" note="Yalnızca dönem içi stajda. OBS'den e-imzalı ya da ıslak imzalı al." />
-          <DocRow name="EK-2 İşsizlik Fonu Bilgi Formu" note="Yalnızca ücretli stajda. Kamu kurumlarında gerekmez.">{blank('ek2', 'EK-2 İşsizlik Fonu Katkısı Bilgi Formu')}</DocRow>
+          <DocRow name="EK-2 İşsizlik Fonu Bilgi Formu" note="Yalnızca ücretli stajda. Kamu kurumlarında gerekmez." onDownload={blank('ek2', 'EK-2 İşsizlik Fonu Katkısı Bilgi Formu')} />
           <DocRow name="EK-3 İşsizlik Fonu Listesi" note="Ayrı bir dosya hazırlamazsın. Site oluşturur, sen başvuruda kontrol edersin." />
-          <DocRow name="Staj zorunluluk belgesi" note="İşyeri stajının zorunlu olduğunu gösteren bir yazı isterse."><Ext href={UPLOADS + '1737451599930.pdf'}>PDF</Ext></DocRow>
+          <DocRow name="Staj zorunluluk belgesi" note="İşyeri stajının zorunlu olduğunu gösteren bir yazı isterse." file="/ornekler/staj-zorunluluk-belgesi.pdf" />
         </ul>
 
         <h3>Staj sırasında ve sonunda</h3>
         <ul className="info-docs">
-          <DocRow name="Staj defteri kapağı" note="Defterin ilk sayfası.">
-            <Ext href="/ornekler/staj-defteri-kapagi.pdf">Görüntüle</Ext><a href="/ornekler/staj-defteri-kapagi.docx" download>Word</a>
-          </DocRow>
-          <DocRow name="Staj defteri sayfası" note="Her iş günü için en az bir tane.">
-            <Ext href="/ornekler/staj-defteri-sayfasi.pdf">Görüntüle</Ext><a href="/ornekler/staj-defteri-sayfasi.docx" download>Word</a>
-          </DocRow>
-          <DocRow name="Staj sicil fişi" note="İşyeri doldurur, kaşeler ve kapalı zarfa koyar.">
-            <Ext href="/ornekler/staj-sicil-fisi.pdf">Görüntüle</Ext><Ext href={UPLOADS + '1737451671710.docx'}>Word</Ext>
-          </DocRow>
+          <DocRow name="Staj defteri kapağı" note="Defterin ilk sayfası." file="/ornekler/staj-defteri-kapagi.docx" />
+          <DocRow name="Staj defteri sayfası" note="Her iş günü için en az bir tane." file="/ornekler/staj-defteri-sayfasi.docx" />
+          <DocRow name="Staj sicil fişi" note="İşyeri doldurur, kaşeler ve kapalı zarfa koyar." file="/ornekler/staj-sicil-fisi.docx" />
         </ul>
       </section>
 
@@ -140,6 +133,10 @@ export default function InfoPage() {
 
       <section className="card info-faq" id="sorular">
         <h2>Sık sorulanlar</h2>
+        <details>
+          <summary>Kaç staj yapacağım, ne zaman yapmalıyım?</summary>
+          <p>Her biri 20 iş günü olan 2 staj, toplam 40 iş günü. En uygun zaman 2. ve 3. sınıftan sonraki yazdır; şartları sağlarsan dönem içinde ya da 4. sınıftan sonra da yapabilirsin.</p>
+        </details>
         <details>
           <summary>20 iş günü nasıl hesaplanır?</summary>
           <ul>
