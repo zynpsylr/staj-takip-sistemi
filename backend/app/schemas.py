@@ -146,15 +146,6 @@ class DispatchPreviewOut(BaseModel):
     body: str
 
 
-class SettingsIO(BaseModel):
-    staj_burosu_email: EmailStr
-
-
-class DispatchConfigOut(BaseModel):
-    recipient: EmailStr
-    mode: Literal["smtp", "outbox"]
-
-
 class DispatchOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int

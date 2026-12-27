@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session, selectinload
 from ..config import get_settings
 from ..db import get_db
 from ..models import Application, CalendarEntry, DocKind, Dispatch, InternshipKind, Status, StatusEvent, User
-from ..schemas import (ApplicationOut, CalendarIn, CalendarOut, DefterSummaryOut, DispatchConfigOut, DispatchIn, DispatchMailOut, DispatchOut,
-                       DispatchPreviewOut, CompletedInternshipOut, EndDateOut, ReviewIn, RevisionIn, SettingsIO)
+from ..schemas import (ApplicationOut, CalendarIn, CalendarOut, DefterSummaryOut, DispatchIn, DispatchMailOut, DispatchOut,
+                       DispatchPreviewOut, CompletedInternshipOut, EndDateOut, ReviewIn, RevisionIn)
 from ..security import commission_only, current_user
 from ..services import calendar as cal
 from ..services import submission_policy, workflow
@@ -126,24 +126,6 @@ def request_revision(app_id: int, body: RevisionIn, user: User = Depends(commiss
     return to_out(app)
 
 
-@router.get("/review/dispatch/config", response_model=DispatchConfigOut)
-def dispatch_config(_: User = Depends(commission_only), db: Session = Depends(get_db)):
-    s = get_settings()
-    return DispatchConfigOut(recipient=bureau_email(db), mode="smtp" if s.smtp_host else "outbox")
-
-
-@router.get("/review/settings", response_model=SettingsIO)
-def read_settings(_: User = Depends(commission_only), db: Session = Depends(get_db)):
-    return SettingsIO(staj_burosu_email=bureau_email(db))
-
-
-@router.put("/review/settings", response_model=SettingsIO)
-def write_settings(body: SettingsIO, _: User = Depends(commission_only), db: Session = Depends(get_db)):
-    set_bureau_email(db, str(body.staj_burosu_email))
-    db.commit()
-    return SettingsIO(staj_burosu_email=bureau_email(db))
-
-
 def dispatchable(db: Session, ids: set[int]) -> list[Application]:
     """Seçilen başvurular; biri bile büroya gönderilemeyecek durumdaysa hata verir."""
     apps = list(db.scalars(select(Application).where(Application.id.in_(ids)).order_by(Application.full_name)))
@@ -186,7 +168,10 @@ def dispatch(body: DispatchIn, user: User = Depends(commission_only), db: Sessio
     s = get_settings()
     ids = set(body.application_ids)
     apps = dispatchable(db, ids)
-    recipient = body.recipient or bureau_email(db)
+    default = bureau_email(db)
+    recipient = body.recipient or default
+    if recipient != default:  # gönderim başarısız olursa geri alınır
+        set_bureau_email(db, recipient)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     excel = s.upload_dir / "gonderimler" / f"EK-3_{stamp}_{uuid4().hex[:12]}.xlsx"
     d = Dispatch(sent_by=user.id, recipient=recipient, excel_path=str(excel), application_ids=[a.id for a in apps])

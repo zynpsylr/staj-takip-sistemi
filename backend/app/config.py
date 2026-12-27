@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     outbox_dir: Path = Path("./data/outbox")
     max_upload_mb: int = 15
 
-    # Staj bürosu (sigorta girişleri). Ayarlardan değiştirilebilir.
+    # Staj bürosu (sigorta girişleri). Hoca gönderim penceresinde değiştirebilir.
     staj_burosu_email: str = "mfstaj@balikesir.edu.tr"
 
     # E-posta: smtp_host boşsa e-postalar outbox klasörüne .eml olarak yazılır.

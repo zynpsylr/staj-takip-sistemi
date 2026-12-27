@@ -21,10 +21,8 @@ def setup_apps(client):
 
 def test_bureau_batch_and_excel_are_commission_only(client, monkeypatch):
     hoca, student, first, second = setup_apps(client)
-    config_url = "/api/review/dispatch/config"
-    assert client.get(config_url, headers=student).status_code == 403
-    config = client.get(config_url, headers=hoca).json()
-    assert config["mode"] == "outbox" and "@" in config["recipient"]
+    preview_url = "/api/review/dispatch/preview"
+    assert client.get(preview_url, headers=student, params={"ids": [first]}).status_code == 403
     assert client.post("/api/review/dispatch", headers=student, json={"application_ids": [first]}).status_code == 403
     assert client.post("/api/review/dispatch", headers=hoca, json={"application_ids": [first, second]}).status_code == 409
     assert client.post(f"/api/review/applications/{second}/approve", headers=hoca, files={"file": SIGNED}).status_code == 200
@@ -103,22 +101,6 @@ def test_api_times_are_marked_utc(client):
         assert abs(datetime.now(timezone.utc) - t) < timedelta(minutes=5)
 
 
-def test_bureau_email_setting_is_saved_and_used(client):
-    hoca, student, first, _ = setup_apps(client)
-    assert client.get("/api/review/settings", headers=student).status_code == 403
-    assert client.put("/api/review/settings", headers=student, json={"staj_burosu_email": "x@example.org"}).status_code == 403
-    assert client.put("/api/review/settings", headers=hoca, json={"staj_burosu_email": "yanlis"}).status_code == 422
-    r = client.put("/api/review/settings", headers=hoca, json={"staj_burosu_email": "yeni.buro@example.org"})
-    assert r.status_code == 200 and r.json()["staj_burosu_email"] == "yeni.buro@example.org"
-    assert client.get("/api/review/settings", headers=hoca).json()["staj_burosu_email"] == "yeni.buro@example.org"
-    assert client.get("/api/review/dispatch/config", headers=hoca).json()["recipient"] == "yeni.buro@example.org"
-    before = set(OUTBOX.glob("*.eml"))
-    sent = client.post("/api/review/dispatch", headers=hoca, json={"application_ids": [first]})
-    assert sent.status_code == 201 and sent.json()["recipient"] == "yeni.buro@example.org"
-    new = [BytesParser(policy=policy.default).parsebytes(p.read_bytes()) for p in set(OUTBOX.glob("*.eml")) - before]
-    assert any(str(m["To"]) == "yeni.buro@example.org" for m in new)
-
-
 def test_bureau_preview_then_edited_mail_is_sent(client):
     hoca, student, first, second = setup_apps(client)
     url, params = "/api/review/dispatch/preview", {"ids": [first]}
@@ -150,3 +132,28 @@ def test_bureau_preview_then_edited_mail_is_sent(client):
     assert bureau[0].get_body(("plain",)).get_content().strip() == text
     mail = client.get(f"/api/review/dispatches/{sent.json()['id']}/mail", headers=hoca).json()
     assert mail["subject"] == "Acil: sigorta girişi" and mail["body"] == text
+
+
+def test_changed_recipient_is_remembered_only_after_success(client, monkeypatch):
+    hoca, _, first, second = setup_apps(client)
+    assert client.post(f"/api/review/applications/{second}/approve", headers=hoca, files={"file": SIGNED}).status_code == 200
+    target = "yeni.buro@example.org"
+
+    def current():
+        return client.get("/api/review/dispatch/preview", headers=hoca, params={"ids": [second]}).json()["recipient"]
+
+    def send(app_id, **extra):
+        return client.post("/api/review/dispatch", headers=hoca, json={"application_ids": [app_id], **extra})
+
+    original = current()
+    assert original != target
+    assert send(first, recipient="yanlis").status_code == 422
+    with monkeypatch.context() as m:
+        def fail(*args, **kwargs):
+            raise smtplib.SMTPConnectError(421, "test")
+        m.setattr(commission, "send_mail", fail)
+        assert send(first, recipient=target).status_code == 502
+    assert current() == original
+    assert send(first, recipient=target).status_code == 201
+    assert current() == target
+    assert send(second).json()["recipient"] == target

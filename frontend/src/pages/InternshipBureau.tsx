@@ -46,8 +46,8 @@ export default function InternshipBureau() {
     const ids = [...selected].sort((a, b) => a - b)
     try {
       const preview = await api<DispatchPreview>(`/api/review/dispatch/preview?${idQuery(ids)}`)
-      const kept = draft && idQuery(draft.ids) === idQuery(ids) ? { subject: draft.subject, body: draft.body } : {}
-      setDraft({ ...preview, ...kept, ids })
+      const kept = draft && idQuery(draft.ids) === idQuery(ids) ? { recipient: draft.recipient, subject: draft.subject, body: draft.body } : {}
+      setDraft({ ...preview, ...kept, ids, defaultRecipient: preview.recipient })
       setComposing(true)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'E-posta hazırlanamadı.')
@@ -64,7 +64,7 @@ export default function InternshipBureau() {
     try {
       const result = await api<Dispatch>('/api/review/dispatch', {
         method: 'POST',
-        body: JSON.stringify({ application_ids: draft.ids, recipient: draft.recipient, subject: draft.subject, body: draft.body }),
+        body: JSON.stringify({ application_ids: draft.ids, recipient: draft.recipient.trim(), subject: draft.subject, body: draft.body }),
       })
       setComposing(false)
       setDraft(null)

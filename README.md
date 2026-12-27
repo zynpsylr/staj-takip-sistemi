@@ -175,8 +175,9 @@ Bu geçici girişler başvuruya kaydedilmez ve indirilen resmî şablonu değiş
 ## Staj Bürosu
 
 **Komisyon → Staj Bürosu** ekranında yalnızca onaylanmış ve gönderilmemiş başvurular
-listelenir. Kayıtları seçip **Gönder**'e basınca sağ altta e-posta penceresi açılır: alıcı (Ayarlar'daki
-büro adresi), konu, mesaj ve ekteki EK-3 görünür; konu ve mesaj değiştirilebilir. E-posta ancak penceredeki
+listelenir. Kayıtları seçip **Gönder**'e basınca sağ altta e-posta penceresi açılır: alıcı, konu, mesaj ve
+ekteki EK-3 görünür; alıcı, konu ve mesaj değiştirilebilir. Değiştirilen alıcı, gönderim başarılı olunca sonraki
+gönderimler için de hatırlanır (ilk değer `STAJ_BUROSU_EMAIL`). E-posta ancak penceredeki
 **Gönder** ile gider. Tek bir EK-3 dosyası gönderilir ve daha sonra
 **Gönderim geçmişi** üzerinden indirilebilir. SMTP ayarı yoksa işlem yalnızca yerel test
 kutusu (`.eml`) oluşturur; gerçek e-posta gönderilmez. Gönderim bilgisi sigorta onayı değildir.

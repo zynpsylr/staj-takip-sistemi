@@ -2,7 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { download, idQuery, type DispatchPreview } from '../api'
 import './MailCompose.css'
 
-export type Draft = DispatchPreview & { ids: number[] }
+/** defaultRecipient: pencere açıldığındaki kayıtlı büro adresi. */
+export type Draft = DispatchPreview & { ids: number[]; defaultRecipient: string }
+
+const isEmail = (value: string) => {
+  const input = document.createElement('input')
+  input.type = 'email'
+  input.required = true
+  input.value = value
+  return input.validity.valid
+}
 
 /** Sağ alt köşede açılan e-posta penceresi. Gönder'e basılmadan hiçbir şey gitmez. */
 export function MailCompose({ draft, sending, error, onChange, onSend, onClose }: {
@@ -15,6 +24,7 @@ export function MailCompose({ draft, sending, error, onChange, onSend, onClose }
 }) {
   const message = useRef<HTMLTextAreaElement>(null)
   const [excelError, setExcelError] = useState('')
+  const recipientOk = isEmail(draft.recipient)
 
   useEffect(() => {
     const el = message.current
@@ -39,7 +49,12 @@ export function MailCompose({ draft, sending, error, onChange, onSend, onClose }
         <button type="button" aria-label="Kapat" disabled={sending} onClick={onClose}>×</button>
       </div>
       <div className="mail-compose-fields">
-        <div className="mail-compose-line"><span>Alıcı</span><span className="mail-compose-to">{draft.recipient}</span></div>
+        <label className="mail-compose-line"><span>Alıcı</span>
+          <input type="email" required value={draft.recipient} maxLength={255} disabled={sending}
+            onChange={(e) => onChange({ ...draft, recipient: e.target.value })} />
+        </label>
+        {recipientOk && draft.recipient.trim() !== draft.defaultRecipient
+          && <p className="mail-compose-hint muted small">Sonraki gönderimlerde de bu adres kullanılacak.</p>}
         <label className="mail-compose-line"><span>Konu</span>
           <input value={draft.subject} maxLength={255} disabled={sending}
             onChange={(e) => onChange({ ...draft, subject: e.target.value })} />
@@ -52,7 +67,7 @@ export function MailCompose({ draft, sending, error, onChange, onSend, onClose }
         {(error || excelError) && <p className="error small" role="alert">{error || excelError}</p>}
         <div className="row-between">
           <span className="muted small">{draft.mode === 'outbox' && 'Test modu: gerçek e-posta gitmez.'}</span>
-          <button type="button" disabled={sending || !draft.subject.trim() || !draft.body.trim()} onClick={onSend}>
+          <button type="button" disabled={sending || !recipientOk || !draft.subject.trim() || !draft.body.trim()} onClick={onSend}>
             {sending ? 'Gönderiliyor…' : 'Gönder'}
           </button>
         </div>
