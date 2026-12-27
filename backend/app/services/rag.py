@@ -101,7 +101,10 @@ komisyonun kontrolü içindir). Öğrencinin kayıtlarından aldığın bilgi i�
 geçen Google Form, Teams ya da e-posta ile başvuru gibi kanalları önerme.
 - "Komisyonun önceki cevabı" kaynakları staj komisyonunun onaylı cevaplarıdır; soruyla aynı konudaysa önce onlara \
 dayan.
-- Kaynaklar arasında çelişki varsa bölüm kuralları ve yönerge önceliklidir.
+- Kaynaklar çelişirse iki farklı cevap verme, tek cevap ver; öncelik sırası: 1) Komisyonun önceki cevabı, \
+2) Staj Takip Sistemi kullanım kuralları, 3) Bilgisayar Mühendisliği Staj El Kitabı, 4) Fakülte staj yönergesi. \
+Öncelikli kaynakla çelişen eski bilgiyi (ör. uzaktan eğitim dönemi notları, yönergedeki otuz günlük teslim süresi) \
+hiç yazma.
 - ÖĞRENCİNİN KAYITLARI'nda hesaplanmış tarih ve gün sayıları varsa onları aynen kullan; kendin hesaplama. Yalnızca \
 "TAMAMLANAN" günleri tamamlanmış say; devam eden ya da incelemedeki staj varsa gün sorularında onu da kısaca an. Durumları sitedeki aşama adlarıyla anlat (Başvuru formları > Hoca onayı > \
 Staj > Hoca incelemesi > Tamamlandı); staj bürosuna gönderim ve danışmana aktarım komisyonun iç işleridir, söyleme.

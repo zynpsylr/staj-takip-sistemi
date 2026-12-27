@@ -201,9 +201,9 @@ def test_sss_eslesme_vektor_ve_anahtar_kelime():
 
 def test_gun_cumlesi_kodda_kurulur():
     from app.services.student_context import days_sentence
-    assert days_sentence(40, 20, 20) == ("20 gününü tamamladın, 20 gün eksiğin var. "
+    assert days_sentence(40, 20, 20) == ("Toplam 40 iş günü staj gerekiyor; 20 gününü tamamladın, 20 gün eksiğin var. "
                                         "Devam eden 20 günlük stajın kabul edilince eksiğin kalmayacak.")
-    assert days_sentence(40, 40, 0) == "Zorunlu 40 iş gününün hepsini tamamladın, eksik günün yok."
+    assert days_sentence(40, 40, 0) == "Toplam 40 iş günü staj gerekiyor ve hepsini tamamladın, eksik günün yok."
 
 
 def test_gecmis_takvim_notu():

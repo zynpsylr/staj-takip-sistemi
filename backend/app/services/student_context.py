@@ -146,11 +146,11 @@ def describe(app: Application, n: int, today: date | None = None) -> str:
 def days_sentence(total: int, done: float, planned: float) -> str:
     """Gün sorularının cevabı kodda kurulur; model devam eden stajı tamamlanmış saymasın."""
     if done >= total:
-        text = f"Zorunlu {total} iş gününün hepsini tamamladın, eksik günün yok."
+        text = f"Toplam {total} iş günü staj gerekiyor ve hepsini tamamladın, eksik günün yok."
         if planned:
             text += f" Ayrıca devam eden {planned:g} günlük bir stajın da var."
         return text
-    text = (f"{done:g} gününü tamamladın, {total - done:g} gün eksiğin var." if done
+    text = (f"Toplam {total} iş günü staj gerekiyor; {done:g} gününü tamamladın, {total - done:g} gün eksiğin var." if done
             else f"Henüz tamamlanmış stajın yok; toplam {total} iş günü staj yapman gerekiyor.")
     if planned:
         rest = total - done - planned
