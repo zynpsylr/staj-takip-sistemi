@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..config import get_settings
 from ..db import get_db
@@ -49,7 +49,9 @@ def do_transition(db: Session, app: Application, target: Status, user: User, not
 @router.get("/review/applications", response_model=list[ApplicationOut])
 def list_applications(status: Status | None = None, q: str | None = None,
                       _: User = Depends(commission_only), db: Session = Depends(get_db)):
-    stmt = select(Application).order_by(Application.updated_at.desc())
+    # Belgeler ve geçmiş toplu yüklenir; yoksa her başvuru için ayrı sorgu gider.
+    stmt = (select(Application).options(selectinload(Application.documents), selectinload(Application.events))
+            .order_by(Application.updated_at.desc()))
     if status:
         stmt = stmt.where(Application.status == status)
     else:

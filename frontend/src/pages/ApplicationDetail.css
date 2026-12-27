@@ -29,3 +29,5 @@
 .decision-card .signed-file { margin-bottom: 12px; }
 .review-documents { position: relative; }
 .review-documents .doc-add { position: absolute; right: 16px; top: 44px; margin: 0; }
+.next-review p { margin: 0 0 8px; }
+.next-review .button { width: 100%; }
