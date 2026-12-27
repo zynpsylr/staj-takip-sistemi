@@ -111,7 +111,8 @@ def test_bureau_preview_then_edited_mail_is_sent(client):
     before = set(OUTBOX.glob("*.eml"))
     preview = client.get(url, headers=hoca, params=params).json()
     assert preview["mode"] == "outbox" and "@" in preview["recipient"]
-    assert "1 öğrenci" in preview["subject"] and "Demo Bir" in preview["body"]
+    assert "1 öğrenci" in preview["subject"] and "Demo Bir" in preview["student_list"]
+    assert preview["student_list"] in preview["body"]
     excel = load_workbook(BytesIO(client.get(f"{url}/excel", headers=hoca, params=params).content), read_only=True)
     assert excel.active["B2"].value == "Demo Bir" and excel.active.max_row == 2
     excel.close()

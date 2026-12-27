@@ -144,6 +144,7 @@ class DispatchPreviewOut(BaseModel):
     mode: Literal["smtp", "outbox"]
     subject: str
     body: str
+    student_list: str  # body içindeki öğrenci satırları; seçim değişince arayüz yalnızca bunları yeniler
 
 
 class DispatchOut(BaseModel):

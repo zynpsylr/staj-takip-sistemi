@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { download, idQuery, type DispatchPreview } from '../api'
+import { download, idQuery } from '../api'
+import type { Draft } from '../mailDraft'
 import './MailCompose.css'
-
-/** defaultRecipient: pencere açıldığındaki kayıtlı büro adresi. */
-export type Draft = DispatchPreview & { ids: number[]; defaultRecipient: string }
 
 const isEmail = (value: string) => {
   const input = document.createElement('input')
@@ -14,8 +12,11 @@ const isEmail = (value: string) => {
 }
 
 /** Sağ alt köşede açılan e-posta penceresi. Gönder'e basılmadan hiçbir şey gitmez. */
-export function MailCompose({ draft, sending, error, onChange, onSend, onClose }: {
+export function MailCompose({ draft, ready, focusOnOpen, sending, error, onChange, onSend, onClose }: {
   draft: Draft
+  /** E-posta son seçime göre yenilendi mi; yenilenene kadar gönderilemez. */
+  ready: boolean
+  focusOnOpen: boolean
   sending: boolean
   error: string
   onChange: (draft: Draft) => void
@@ -27,10 +28,10 @@ export function MailCompose({ draft, sending, error, onChange, onSend, onClose }
   const recipientOk = isEmail(draft.recipient)
 
   useEffect(() => {
-    const el = message.current
-    el?.focus()
-    el?.setSelectionRange(0, 0)
-  }, [])
+    if (!focusOnOpen) return
+    message.current?.focus()
+    message.current?.setSelectionRange(0, 0)
+  }, [focusOnOpen])
 
   async function openExcel() {
     setExcelError('')
@@ -60,14 +61,15 @@ export function MailCompose({ draft, sending, error, onChange, onSend, onClose }
             onChange={(e) => onChange({ ...draft, subject: e.target.value })} />
         </label>
         <textarea ref={message} aria-label="Mesaj" value={draft.body} maxLength={20000} disabled={sending}
-          onChange={(e) => onChange({ ...draft, body: e.target.value })} />
+          onChange={(e) => onChange({ ...draft, body: e.target.value, listStale: false })} />
+        {draft.listStale && <p className="mail-compose-hint warn small" role="status">Mesajdaki öğrenci listesi yenilenmedi, kontrol et.</p>}
       </div>
       <div className="mail-compose-foot">
         <button type="button" className="link" onClick={openExcel}>Ek: EK-3 Excel ({draft.ids.length} öğrenci)</button>
         {(error || excelError) && <p className="error small" role="alert">{error || excelError}</p>}
         <div className="row-between">
           <span className="muted small">{draft.mode === 'outbox' && 'Test modu: gerçek e-posta gitmez.'}</span>
-          <button type="button" disabled={sending || !recipientOk || !draft.subject.trim() || !draft.body.trim()} onClick={onSend}>
+          <button type="button" disabled={sending || !ready || !recipientOk || !draft.subject.trim() || !draft.body.trim()} onClick={onSend}>
             {sending ? 'Gönderiliyor…' : 'Gönder'}
           </button>
         </div>

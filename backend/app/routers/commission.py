@@ -136,22 +136,25 @@ def dispatchable(db: Session, ids: set[int]) -> list[Application]:
     return apps
 
 
+def student_lines(apps: list[Application]) -> str:
+    return "\n".join(f"- {a.full_name} ({a.student_no}), {a.start_date:%d.%m.%Y}-{a.end_date:%d.%m.%Y}" for a in apps)
+
+
 def bureau_mail(apps: list[Application]) -> tuple[str, str]:
     """Büroya giden e-postanın hazır metni: (konu, mesaj)."""
-    names = "\n".join(f"- {a.full_name} ({a.student_no}), {a.start_date:%d.%m.%Y}-{a.end_date:%d.%m.%Y}"
-                      for a in apps)
     return (f"Staj sigorta girişi - {len(apps)} öğrenci (Bilgisayar Mühendisliği)",
             "Sayın yetkili,\n\nAşağıdaki öğrencilerin staj sigorta girişlerinin yapılmasını rica ederiz. "
-            f"Bilgiler ekteki EK-3 listesindedir.\n\n{names}\n\nStaj Komisyonu")
+            f"Bilgiler ekteki EK-3 listesindedir.\n\n{student_lines(apps)}\n\nStaj Komisyonu")
 
 
 @router.get("/review/dispatch/preview", response_model=DispatchPreviewOut)
 def dispatch_preview(ids: list[int] = Query(min_length=1), _: User = Depends(commission_only),
                      db: Session = Depends(get_db)):
     """Göndermeden önce hocaya gösterilen e-posta. Hiçbir şey göndermez, kaydetmez."""
-    subject, body = bureau_mail(dispatchable(db, set(ids)))
+    apps = dispatchable(db, set(ids))
+    subject, body = bureau_mail(apps)
     return DispatchPreviewOut(recipient=bureau_email(db), mode="smtp" if get_settings().smtp_host else "outbox",
-                              subject=subject, body=body)
+                              subject=subject, body=body, student_list=student_lines(apps))
 
 
 @router.get("/review/dispatch/preview/excel")

@@ -147,6 +147,8 @@ export interface DispatchPreview {
   mode: 'smtp' | 'outbox'
   subject: string
   body: string
+  /** body içindeki öğrenci satırları. */
+  student_list: string
 }
 
 export interface DispatchMail {
