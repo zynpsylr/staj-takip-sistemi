@@ -1,12 +1,18 @@
 """E-posta gönderimi. SMTP ayarı yoksa e-postalar outbox klasörüne .eml dosyası olarak yazılır."""
 
 import logging
+import re
 import smtplib
+import threading
 import uuid
+from collections import Counter
+from datetime import date
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
 from pathlib import Path
+
+import httpx
 
 from ..config import get_settings
 
@@ -18,7 +24,7 @@ Attachment = Path | tuple[str, bytes, str]  # dosya yolu ya da (ad, içerik, mim
 
 def mail_mode() -> str:
     """"smtp": gerçek gönderim, "test": hepsi MAIL_REDIRECT_TO adresine, "outbox": yalnızca yerel klasör,
-    "demo": herkese açık demo, hiç gönderilmez."""
+    "demo": herkese açık demo, süreç e-postaları gönderilmez."""
     s = get_settings()
     if s.public_demo:
         return "demo"
@@ -67,6 +73,56 @@ def send_mail(to: str, subject: str, body: str, attachments: list[Attachment] | 
     out = s.outbox_dir / f"{uuid.uuid4().hex}.eml"
     out.write_bytes(bytes(msg))
     return out
+
+
+PER_ADDRESS_DAILY = 3
+_relay_lock = threading.Lock()
+_relay_day: date | None = None
+_relay_sent: Counter = Counter()
+
+
+def account_mail_enabled() -> bool:
+    s = get_settings()
+    return not s.public_demo or bool(s.mail_relay_url)
+
+
+def demo_can_mail(to: str) -> bool:
+    """Demoda yalnızca öğrenci numaralı okul adresine gönderilir: büro, hoca ve örnek kayıtlar dışarıda kalır."""
+    local, _, domain = to.lower().partition("@")
+    return domain == get_settings().student_email_domain and re.fullmatch(r"\d{9,12}", local) is not None
+
+
+def _take_relay_slot(to: str) -> None:
+    """Günlük toplam ve adres başına sınır. Sayaç bellektedir; asıl günlük sınırı Apps Script de uygular."""
+    global _relay_day
+    with _relay_lock:
+        if _relay_day != date.today():
+            _relay_day = date.today()
+            _relay_sent.clear()
+        if _relay_sent[to] >= PER_ADDRESS_DAILY or _relay_sent.total() >= get_settings().mail_relay_daily_limit:
+            raise OSError("Demo e-posta sınırı doldu")
+        _relay_sent[to] += 1
+
+
+def send_account_mail(to: str, subject: str, body: str) -> None:
+    """Doğrulama ve şifre yenileme e-postası. Gönderilemezse OSError ya da SMTPException verir."""
+    s = get_settings()
+    if not s.public_demo:
+        send_mail(to, subject, body)
+        return
+    if not s.mail_relay_url or not demo_can_mail(to):
+        raise OSError("Demoda bu adrese e-posta gönderilmez")
+    _take_relay_slot(to.lower())
+    try:
+        # Apps Script cevabı yönlendirmeyle verir
+        resp = httpx.post(s.mail_relay_url, json={"to": to, "subject": subject, "body": body},
+                          timeout=20, follow_redirects=True)
+        ok = resp.status_code == 200 and resp.json().get("ok") is True
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError, AttributeError) as e:
+        # Hata metni gizli adresi içerebilir; günlüğe yalnızca türü yazılır
+        raise OSError(f"E-posta aktarıcısına ulaşılamadı: {type(e).__name__}") from None
+    if not ok:
+        raise OSError(f"E-posta aktarıcısı göndermedi (HTTP {resp.status_code})")
 
 
 def find_outbox_mail(attachment: str) -> tuple[str, str] | None:

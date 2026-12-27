@@ -81,7 +81,7 @@ def test_old_records_get_number_from_email(client):
 def test_failed_verification_mail_does_not_lock_registration(client, numbered, monkeypatch):
     from app.routers import auth
     with monkeypatch.context() as m:
-        m.setattr(auth, "send_mail", fail)
+        m.setattr(auth, "send_account_mail", fail)
         r = register(client)
     assert r.status_code == 201 and r.json()["sent"] is False and "gizli" not in r.text
     assert client.post("/api/auth/login", data={"username": EMAIL, "password": "sifre12345"}).status_code == 403
@@ -140,7 +140,7 @@ def test_forgot_and_reset_password(client, monkeypatch):
         db.commit()
     from app.routers import auth
     with monkeypatch.context() as m:
-        m.setattr(auth, "send_mail", fail)
+        m.setattr(auth, "send_account_mail", fail)
         r = client.post("/api/auth/forgot-password", json={"email": "ali@ogr.balikesir.edu.tr"})
     assert r.status_code == 502 and "gizli" not in r.text
     before = set(OUTBOX.glob("*.eml"))

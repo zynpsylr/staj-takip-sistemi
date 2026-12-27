@@ -24,9 +24,13 @@ class Settings(BaseSettings):
     # Geliştirme/sunum için: açıkken doğrulanmış demo hesapları oluşturulur ve giriş sayfasında
     # tek tıkla giriş düğmeleri görünür. Gerçek kullanımda kapalı olmalı.
     demo_mode: bool = False
-    # Demonun herkese açık yayını için (DEMO_MODE ile birlikte): hiçbir ayarla dışarıya e-posta gitmez,
-    # doğrulama bağlantısı kayıt ekranında gösterilir, boş veritabanı örnek kayıtlarla doldurulur.
+    # Demonun herkese açık yayını için (DEMO_MODE ile birlikte): süreç e-postaları hiçbir ayarla
+    # dışarıya gitmez, doğrulama bağlantısı e-posta gidemezse ekranda gösterilir, boş veritabanı örnek kayıtlarla doldurulur.
     public_demo: bool = False
+    # Demoda hesap e-postalarını (doğrulama, şifre yenileme) HTTPS üzerinden gönderen Google Apps Script adresi;
+    # Render SMTP'yi engeller. Gizli tutulur. Boşsa demoda hiç e-posta gitmez. Kurulum: docs/demo-eposta.md
+    mail_relay_url: str = ""
+    mail_relay_daily_limit: int = 50
     # Doluysa derlenmiş arayüz (frontend/dist) arka uçla aynı adresten sunulur.
     static_dir: Path | None = None
 

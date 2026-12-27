@@ -1,7 +1,9 @@
 """Herkese açık demo: e-posta çıkmaz, örnek kayıtlar oluşur, YZ sınırı ve arayüz sunumu."""
+import re
 import smtplib
 from datetime import date
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -84,7 +86,7 @@ def test_hoca_onaylar_ve_buroya_gonderir_ama_eposta_cikmaz(demo):
 def test_kayit_dogrulama_baglantisi_ekranda(demo):
     body = {"email": "202313709074@ogr.balikesir.edu.tr", "password": "sifre12345", "full_name": "Deneme"}
     r = demo.post("/api/auth/register", json=body).json()
-    assert not r["sent"] and "gönderilmez" in r["message"]
+    assert not r["sent"] and "gönderilemedi" in r["message"]
     token = r["verify_url"].split("token=")[1]
     assert demo.post("/api/auth/verify", params={"token": token}).status_code == 200
     assert demo.post("/api/auth/login", data={"username": body["email"], "password": body["password"]}).status_code == 200
@@ -95,9 +97,78 @@ def test_eposta_vaat_edilmez(demo):
     assert demo.get("/api/auth/demo").json()["public"] is True
     for path in ("resend-verification", "forgot-password"):
         r = demo.post(f"/api/auth/{path}", json={"email": "ogrenci@ogr.balikesir.edu.tr"})
-        assert r.status_code == 200 and "gönderilme" in r.json()["message"]
+        assert r.status_code == 200 and "gönderil" in r.json()["message"]
     with SessionLocal() as db:
         assert db.scalar(select(User).where(User.reset_token.is_not(None))) is None
+
+
+@pytest.fixture()
+def relay(demo, monkeypatch):
+    """Sahte Apps Script: gönderilenleri toplar, cevabı test değiştirir."""
+    state = {"sent": [], "reply": httpx.Response(200, json={"ok": True})}
+
+    def post(url, json, **_):
+        state["sent"].append(json)
+        if isinstance(state["reply"], Exception):
+            raise state["reply"]
+        return state["reply"]
+    monkeypatch.setattr(get_settings(), "mail_relay_url", "https://script.google.com/macros/s/gizli/exec")
+    monkeypatch.setattr(mail.httpx, "post", post)
+    monkeypatch.setattr(mail, "_relay_day", None)
+    return state
+
+
+NEW = {"email": "202313709074@ogr.balikesir.edu.tr", "password": "sifre12345", "full_name": "http://kotu.example"}
+
+
+def test_aktariciyla_dogrulama_ve_sifre_epostasi_gider(demo, relay):
+    r = demo.post("/api/auth/register", json=NEW).json()
+    assert r["sent"] and "verify_url" not in r
+    first = relay["sent"][0]
+    assert first["to"] == NEW["email"] and NEW["full_name"] not in first["body"]
+    token = re.search(r"token=([\w-]+)", first["body"])[1]
+    assert demo.post("/api/auth/verify", params={"token": token}).status_code == 200
+    with SessionLocal() as db:
+        db.scalar(select(User).where(User.email == NEW["email"])).mail_sent_at = None
+        db.commit()
+    demo.post("/api/auth/forgot-password", json={"email": NEW["email"]})
+    token = re.search(r"sifre-yenile\?token=([\w-]+)", relay["sent"][1]["body"])[1]
+    assert demo.post("/api/auth/reset-password", json={"token": token, "password": "yeni-sifre1"}).status_code == 200
+    assert demo.get("/api/auth/demo").json()["mail"] is True
+
+
+@pytest.mark.parametrize("reply", [httpx.Response(200, json={"ok": False}), httpx.Response(200, text="<html>hata</html>"),
+                                   httpx.Response(500), httpx.ConnectError("https://script.google.com/gizli")])
+def test_aktarici_hatasinda_baglanti_ekranda_ve_adres_gunlukte_yok(demo, relay, reply, caplog):
+    relay["reply"] = reply
+    r = demo.post("/api/auth/register", json=NEW).json()
+    assert not r["sent"] and "token=" in r["verify_url"]
+    assert "gizli" not in caplog.text
+
+
+def test_aktarici_yalnizca_numarali_okul_adresine(demo, relay):
+    with SessionLocal() as db:
+        emails = list(db.scalars(select(User.email)))
+    for email in [*emails, get_settings().staj_burosu_email, "mfstaj@balikesir.edu.tr", "biri@gmail.com"]:
+        assert not mail.demo_can_mail(email)
+        demo.post("/api/auth/forgot-password", json={"email": email})
+        with pytest.raises(OSError):
+            mail.send_account_mail(email, "k", "m")
+    hoca = as_role(demo, "commission")
+    waiting = next(a for a in demo.get("/api/review/applications", headers=hoca).json() if a["status"] == "hoca_incelemesinde")
+    demo.post(f"/api/review/applications/{waiting['id']}/approve", headers=hoca, files={"file": PDF})
+    assert demo.post("/api/review/dispatch", headers=hoca, json={"application_ids": [waiting["id"]]}).status_code == 201
+    assert relay["sent"] == []
+
+
+def test_aktarici_sinirlari(demo, relay, monkeypatch):
+    for _ in range(mail.PER_ADDRESS_DAILY):
+        assert demo.post("/api/auth/register", json=NEW).json()["sent"]
+    assert not demo.post("/api/auth/register", json=NEW).json()["sent"]
+    monkeypatch.setattr(get_settings(), "mail_relay_daily_limit", mail.PER_ADDRESS_DAILY + 1)
+    results = [demo.post("/api/auth/register", json={**NEW, "email": f"20231370908{i}@ogr.balikesir.edu.tr"}).json()["sent"]
+               for i in range(2)]
+    assert results == [True, False] and len(relay["sent"]) == mail.PER_ADDRESS_DAILY + 1
 
 
 def test_normal_kurulumda_baglanti_cevapta_yok(client):

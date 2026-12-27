@@ -17,7 +17,7 @@ from ..schemas import RegisterIn, TokenOut, UserOut
 from ..security import create_token, current_user, hash_password, verify_password
 from ..seed import DEMO_ACCOUNTS, DEMO_PASSWORD
 from ..seed import number_in_email
-from ..services.mail import mail_mode, send_mail
+from ..services.mail import account_mail_enabled, demo_can_mail, mail_mode, send_account_mail
 
 router = APIRouter(prefix="/api/auth", tags=["giriş"])
 log = logging.getLogger(__name__)
@@ -30,12 +30,17 @@ RESET_VALID = timedelta(hours=1)
 def _send(user: User, subject: str, text: str) -> bool:
     """E-posta gönderilemezse işlem bozulmaz; kullanıcı tekrar gönderebilir."""
     try:
-        send_mail(user.email, subject, text)
+        send_account_mail(user.email, subject, text)
     except (smtplib.SMTPException, OSError):
         log.warning("Hesap e-postası gönderilemedi", exc_info=True)
         return False
     user.mail_sent_at = datetime.now(timezone.utc)
     return True
+
+
+def _greeting(user: User) -> str:
+    # Demoda adı herkes yazabilir; başkasının adresine serbest metin göndermek için kullanılamasın
+    return "Merhaba" if get_settings().public_demo else f"Merhaba {user.full_name}"
 
 
 def verify_link(user: User) -> str:
@@ -46,7 +51,7 @@ def _verify_mail(user: User) -> bool:
     user.verify_token = secrets.token_urlsafe(24)
     link = verify_link(user)
     return _send(user, "Staj sistemi: e-posta doğrulama",
-                 f"Merhaba {user.full_name},\n\nHesabınızı etkinleştirmek için bağlantıya tıklayın:\n{link}\n")
+                 f"{_greeting(user)},\n\nHesabınızı etkinleştirmek için bağlantıya tıklayın:\n{link}\n")
 
 
 def _recent(user: User) -> bool:
@@ -59,9 +64,9 @@ def _recent(user: User) -> bool:
 
 SENT = "Doğrulama bağlantısı e-posta adresinize gönderildi."
 NOT_SENT = "Hesap oluşturuldu ama doğrulama e-postası gönderilemedi. Biraz sonra giriş sayfasından tekrar gönder."
-DEMO_VERIFY = "Bu demo sürümünde e-posta gönderilmez. Hesabını aşağıdaki bağlantıyla doğrulayabilirsin."
-DEMO_NO_RESEND = "Bu demo sürümünde e-posta gönderilmez. Aynı adresle yeniden kayıt olursan doğrulama bağlantısı ekranda görünür."
-DEMO_NO_RESET = "Bu demo sürümünde e-posta gönderilmediği için şifre yenilenemez. Giriş sayfasındaki hazır hesapları kullanabilirsin."
+DEMO_VERIFY = "Doğrulama e-postası gönderilemedi. Hesabını aşağıdaki bağlantıyla doğrulayabilirsin."
+DEMO_NO_RESEND = "E-posta şu an gönderilemedi. Aynı adresle yeniden kayıt olursan doğrulama bağlantısı ekranda görünür."
+DEMO_NO_RESET = "Bu adres için demoda şifre yenileme e-postası gönderilmez. Giriş sayfasındaki hazır hesapları kullanabilirsin."
 
 
 @router.post("/register", status_code=201)
@@ -92,7 +97,7 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     user.password_hash, user.full_name, user.role, user.student_no = hash_password(body.password), body.full_name, role, student_no
     sent = _verify_mail(user)
     db.commit()
-    if s.public_demo:
+    if s.public_demo and not sent:
         return {"message": DEMO_VERIFY, "sent": False, "verify_url": verify_link(user)}
     return {"message": SENT if sent else NOT_SENT, "sent": sent}
 
@@ -104,7 +109,7 @@ class EmailIn(BaseModel):
 @router.post("/resend-verification")
 def resend_verification(body: EmailIn, db: Session = Depends(get_db)):
     """Doğrulama bağlantısını yeniden gönderir. Adresin kayıtlı olup olmadığı söylenmez."""
-    if get_settings().public_demo:
+    if not account_mail_enabled():
         return {"message": DEMO_NO_RESEND}
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     if user is not None and not user.email_verified:
@@ -112,6 +117,8 @@ def resend_verification(body: EmailIn, db: Session = Depends(get_db)):
             raise HTTPException(429, "Az önce gönderildi. Bir dakika sonra tekrar dene.")
         if not _verify_mail(user):
             db.rollback()
+            if get_settings().public_demo:
+                return {"message": DEMO_NO_RESEND}
             raise HTTPException(502, "E-posta şu an gönderilemedi. Biraz sonra tekrar dene.")
         db.commit()
     return {"message": "Hesap doğrulanmamışsa bağlantı e-posta adresine gönderildi."}
@@ -120,7 +127,7 @@ def resend_verification(body: EmailIn, db: Session = Depends(get_db)):
 @router.post("/forgot-password")
 def forgot_password(body: EmailIn, db: Session = Depends(get_db)):
     """Şifre yenileme bağlantısı (1 saat geçerli). Adresin kayıtlı olup olmadığı söylenmez."""
-    if get_settings().public_demo:
+    if get_settings().public_demo and not (account_mail_enabled() and demo_can_mail(body.email)):
         return {"message": DEMO_NO_RESET}
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     if user is not None:
@@ -130,7 +137,7 @@ def forgot_password(body: EmailIn, db: Session = Depends(get_db)):
         user.reset_expires = datetime.now(timezone.utc) + RESET_VALID
         link = f"{get_settings().public_url}/sifre-yenile?token={user.reset_token}"
         if not _send(user, "Staj sistemi: şifre yenileme",
-                     f"Merhaba {user.full_name},\n\nYeni şifre belirlemek için bağlantıya tıklayın (1 saat geçerli):\n"
+                     f"{_greeting(user)},\n\nYeni şifre belirlemek için bağlantıya tıklayın (1 saat geçerli):\n"
                      f"{link}\n\nBu isteği siz yapmadıysanız bu e-postayı dikkate almayın.\n"):
             db.rollback()
             raise HTTPException(502, "E-posta şu an gönderilemedi. Biraz sonra tekrar dene.")
@@ -217,5 +224,6 @@ def demo_accounts():
     """Giriş sayfasındaki tek tıkla giriş düğmeleri için demo hesapları (yalnızca DEMO_MODE açıkken)."""
     if not get_settings().demo_mode:
         return {"enabled": False, "accounts": []}
-    return {"enabled": True, "public": get_settings().public_demo, "accounts": [{"label": label, "email": email, "password": DEMO_PASSWORD}
+    return {"enabled": True, "public": get_settings().public_demo, "mail": account_mail_enabled(),
+            "accounts": [{"label": label, "email": email, "password": DEMO_PASSWORD}
                                           for label, email, *_ in DEMO_ACCOUNTS]}
