@@ -41,10 +41,7 @@ export function Login() {
 
   return (
     <form className="card narrow" onSubmit={submit}>
-      <div className="brand login-brand">
-        <img src="/baun-logo.png" alt="Balıkesir Üniversitesi logosu" width="64" height="64" />
-        Staj Takip Sistemi
-      </div>
+      <div className="brand login-brand">Staj Takip Sistemi</div>
       <h1>Giriş</h1>
       <label>Okul e-postası<input name="email" type="email" required autoComplete="username" /></label>
       <label>Şifre<input name="password" type="password" required autoComplete="current-password" /></label>
@@ -58,7 +55,7 @@ export function Login() {
       {devLogin && (
         <div className="demo">
           <p className="muted small">{publicDemo
-            ? 'Demo girişi: Hazır hesaplarla girebilir ya da kayıt olabilirsiniz. Demoda e-posta gönderilmez; doğrulama bağlantısı ekranda gösterilir. Yeni kayıtlar site uykuya geçince silinir.'
+            ? 'Demo girişi: Hazır hesaplarla girebilir ya da kayıt olabilirsiniz; gerçek bilgi girmeyin. Demoda e-posta gönderilmez; doğrulama bağlantısı ekranda gösterilir. Yeni kayıtlar site uykuya geçince silinir.'
             : 'Demo girişi: Kayıt ve e-posta doğrulaması çalışıyor. İncelemeyi kolaylaştırmak için hazır hesaplarla da girebilirsiniz.'}</p>
           <div className="row">
             {([['student', 'Öğrenci'], ['commission', 'Hoca']] as const).map(([role, label]) => (

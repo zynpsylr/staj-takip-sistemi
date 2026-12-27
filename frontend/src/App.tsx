@@ -34,7 +34,7 @@ const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 )
 
-// Her sayfada görünür: MAIL_REDIRECT_TO doluyken test modu, PUBLIC_DEMO açıkken demo uyarısı
+// Her sayfada görünür: MAIL_REDIRECT_TO doluyken test modu
 function MailTestBadge() {
   const [mode, setMode] = useState('')
   useEffect(() => {
@@ -42,7 +42,6 @@ function MailTestBadge() {
       .then((r) => setMode(r.mode))
       .catch(() => setMode(''))
   }, [])
-  if (mode === 'demo') return <div className="mail-test" role="status">Demo sürümü: gerçek bilgi girmeyin</div>
   if (mode !== 'test') return null
   return <div className="mail-test" role="status">Test modu: tüm e-postalar test adresine gidiyor</div>
 }
