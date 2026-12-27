@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom'
 import { api, fmtDateTime, type ChatQuestion, type ChatSource, type QuestionStatus } from '../api'
 import { useAuth } from '../App'
 import { QuestionBadge, RichText, Sources } from '../components/ChatParts'
-import { ViewSwitch } from '../components/ViewSwitch'
 import './AssistantPage.css'
 
 interface Msg {
@@ -25,83 +24,33 @@ interface ChatReply {
 }
 
 const STORE = 'staj-asistani'
-const MY_SUGGESTIONS = [
-  'Başvurum ne durumda, sıradaki adımım ne?',
-  'Toplam kaç staj günüm eksik?',
-]
-const SUGGESTIONS = [
-  'Toplam kaç gün staj yapmam gerekiyor?',
-  'Cumartesi günleri staj gününe sayılır mı?',
-  'Staj defterini ne zaman ve nasıl teslim ederim?',
-  'Ücretli stajda hangi formları doldurmalıyım?',
-  'Sorumlu mühendis olmayan bir yerde staj yapabilir miyim?',
-  'Bahar dönemi final sınavları ne zaman?',
-]
-
-/** Öğrenci asistanın cevabını yetersiz bulursa soruyu (isteğe bağlı notla) komisyona iletir. */
-function AskTeacher({ questionId, onDone }: { questionId: number; onDone: (status: QuestionStatus) => void }) {
-  const [open, setOpen] = useState(false)
-  const [note, setNote] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  if (!open)
-    return <button type="button" className="link" onClick={() => setOpen(true)}>Cevap yetmedi, hocaya sor</button>
-  async function submit() {
-    setBusy(true)
-    setError('')
-    try {
-      const q = await api<ChatQuestion>(`/api/chat/questions/${questionId}/forward`, { method: 'POST', body: JSON.stringify({ note }) })
-      onDone(q.status)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
+/** Bildirimden gelinen soru: komisyonun cevabı sohbetin üstünde gösterilir. */
+function AnsweredQuestion({ id, onClose }: { id: number; onClose: () => void }) {
+  const [q, setQ] = useState<ChatQuestion | null>(null)
+  useEffect(() => {
+    api<ChatQuestion[]>('/api/chat/questions').then((all) => setQ(all.find((x) => x.id === id) ?? null)).catch(() => setQ(null))
+  }, [id])
+  if (!q) return null
   return (
-    <div className="ask-form">
-      <textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)}
-        placeholder="İstersen hocaya bir not ekle (ör. benim durumum farklı çünkü…)" aria-label="Hocaya not" />
-      <div className="row">
-        <button type="button" disabled={busy} onClick={submit}>Komisyona ilet</button>
-        <button type="button" className="secondary" onClick={() => setOpen(false)}>Vazgeç</button>
-        {error && <span className="error small">{error}</span>}
+    <div className="card qcard hl answered">
+      <div className="row-between">
+        <strong>{q.question}</strong>
+        <QuestionBadge status={q.status} />
       </div>
-    </div>
-  )
-}
-
-/** Öğrencinin asistana sorduğu sorular ve komisyonun cevapları. */
-function MyQuestions({ highlight }: { highlight: number | null }) {
-  const [items, setItems] = useState<ChatQuestion[] | null>(null)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => { api<ChatQuestion[]>('/api/chat/questions').then(setItems).catch(() => setItems([])) }, [])
-  useEffect(() => { ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, [items])
-  if (items === null) return <p className="muted">Yükleniyor…</p>
-  if (!items.length) return <div className="card"><p className="muted">Henüz asistana soru sormadın.</p></div>
-  return (
-    <div className="qlist">
-      {items.map((q) => (
-        <div key={q.id} ref={q.id === highlight ? ref : undefined} className={`card qcard${q.id === highlight ? ' hl' : ''}`}>
-          <div className="row-between">
-            <strong>{q.question}</strong>
-            <QuestionBadge status={q.status} />
-          </div>
-          <p className="small muted">{fmtDateTime(q.created_at)}</p>
-          {q.teacher_answer && (
-            <div className="teacher-answer">
-              <span className="small">Komisyonun cevabı</span>
-              <RichText text={q.teacher_answer} plain />
-            </div>
-          )}
-          {q.status === 'dogrulandi' && <p className="ok small">Komisyon asistanın cevabını doğru buldu.</p>}
-          {q.status === 'hocaya_iletildi' && <p className="small muted">Komisyon cevapladığında bildirim alacaksın.</p>}
-          <details className="assistant-answer" open={!q.teacher_answer}>
-            <summary>Asistanın cevabı</summary>
-            <RichText text={q.answer} plain />
-          </details>
+      <p className="small muted">{fmtDateTime(q.created_at)}</p>
+      {q.teacher_answer && (
+        <div className="teacher-answer">
+          <span className="small">Komisyonun cevabı</span>
+          <RichText text={q.teacher_answer} plain />
         </div>
-      ))}
+      )}
+      {q.status === 'dogrulandi' && <p className="ok small">Komisyon asistanın cevabını doğru buldu.</p>}
+      {q.status === 'hocaya_iletildi' && <p className="small muted">Komisyon cevapladığında bildirim alacaksın.</p>}
+      <details className="assistant-answer" open={!q.teacher_answer}>
+        <summary>Asistanın cevabı</summary>
+        <RichText text={q.answer} plain />
+      </details>
+      <div><button type="button" className="link" onClick={onClose}>Kapat</button></div>
     </div>
   )
 }
@@ -110,10 +59,8 @@ function MyQuestions({ highlight }: { highlight: number | null }) {
 export default function AssistantPage() {
   const { user } = useAuth()
   const student = user?.role === 'student'
-  const suggestions = student ? [...MY_SUGGESTIONS, ...SUGGESTIONS.slice(0, 4)] : SUGGESTIONS
   const [params, setParams] = useSearchParams()
   const highlight = Number(params.get('soru')) || null
-  const showMine = student && (params.get('sekme') === 'sorularim' || highlight !== null)
   const [messages, setMessages] = useState<Msg[]>(() => {
     try { return JSON.parse(sessionStorage.getItem(STORE) ?? '[]') } catch { return [] }
   })
@@ -151,10 +98,6 @@ export default function AssistantPage() {
     }
   }
 
-  function setStatus(index: number, status: QuestionStatus) {
-    setMessages((ms) => ms.map((m, i) => (i === index ? { ...m, status } : m)))
-  }
-
   function clear() {
     setMessages([])
     sessionStorage.removeItem(STORE)
@@ -177,53 +120,36 @@ export default function AssistantPage() {
             </p>
           )}
         </div>
-        {!showMine && messages.length > 0 && <button type="button" className="secondary" onClick={clear}>Yeni sohbet</button>}
+        {messages.length > 0 && <button type="button" className="secondary" onClick={clear}>Yeni sohbet</button>}
       </div>
 
-      {student && (
-        <ViewSwitch label="Asistan görünümü" options={[
-          { label: 'Sohbet', active: !showMine, onSelect: () => setParams({}) },
-          { label: 'Sorularım', active: showMine, onSelect: () => setParams({ sekme: 'sorularim' }) },
-        ]} />
-      )}
+      {student && highlight && <AnsweredQuestion id={highlight} onClose={() => setParams({})} />}
 
-      {showMine ? <MyQuestions highlight={highlight} /> : (
-        <div className="chat card">
-          <div className="chat-log" aria-live="polite">
-            {messages.length === 0 && (
-              <div className="chat-empty">
-                <p className="muted">Örnek sorular:</p>
-                <div className="suggestions">
-                  {suggestions.map((q) => (
-                    <button type="button" key={q} className="secondary" onClick={() => send(q)}>{q}</button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {messages.map((m, i) => (
-              <div key={i} ref={i === messages.length - 1 ? lastRef : undefined} className={`bubble ${m.role}${m.error ? ' err' : ''}`}>
-                {m.role === 'user' ? <p>{m.content}</p> : <RichText text={m.content} plain />}
-                {m.ai === false && m.sources && <Sources sources={m.sources} open />}
-                {m.status && m.status !== 'cevaplandi' && <div className="bubble-foot"><QuestionBadge status={m.status} /></div>}
-                {m.status === 'cevaplandi' && m.questionId && (
-                  <div className="bubble-foot"><AskTeacher questionId={m.questionId} onDone={(s) => setStatus(i, s)} /></div>
-                )}
-              </div>
-            ))}
-            {busy && <div className="bubble assistant typing" aria-label="Asistan yazıyor"><span /><span /><span /></div>}
-            <div ref={endRef} />
-          </div>
-
-          <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send(input) }}>
-            <textarea ref={inputRef} rows={1} value={input} maxLength={1000} placeholder="Stajla ilgili sorunu yaz…"
-              aria-label="Soru" onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input) }
-              }} />
-            <button type="submit" disabled={busy || !input.trim()}>Gönder</button>
-          </form>
+      <div className="chat card">
+        <div className="chat-log" aria-live="polite">
+          {messages.length === 0 && (
+            <div className="chat-empty"><p className="muted">Stajla ilgili sorunu aşağıya yaz.</p></div>
+          )}
+          {messages.map((m, i) => (
+            <div key={i} ref={i === messages.length - 1 ? lastRef : undefined} className={`bubble ${m.role}${m.error ? ' err' : ''}`}>
+              {m.role === 'user' ? <p>{m.content}</p> : <RichText text={m.content} plain />}
+              {m.ai === false && m.sources && <Sources sources={m.sources} open />}
+              {m.status && m.status !== 'cevaplandi' && <div className="bubble-foot"><QuestionBadge status={m.status} /></div>}
+            </div>
+          ))}
+          {busy && <div className="bubble assistant typing" aria-label="Asistan yazıyor"><span /><span /><span /></div>}
+          <div ref={endRef} />
         </div>
-      )}
+
+        <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send(input) }}>
+          <textarea ref={inputRef} rows={1} value={input} maxLength={1000} placeholder="Stajla ilgili sorunu yaz…"
+            aria-label="Soru" onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input) }
+            }} />
+          <button type="submit" disabled={busy || !input.trim()}>Gönder</button>
+        </form>
+      </div>
     </div>
   )
 }
