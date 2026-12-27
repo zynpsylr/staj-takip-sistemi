@@ -248,3 +248,9 @@ cd backend && python -m pytest -q
 # PostgreSQL ile:
 TEST_DATABASE_URL=postgresql+psycopg://kullanici@localhost:5432/staj python -m pytest -q
 ```
+
+## Logo
+
+`frontend/public/baun-logo.png` ve `favicon.png`, Balıkesir Üniversitesi'nin kendi sitesinden değiştirilmeden alındı
+(`oidb.balikesir.edu.tr/assets/gallery/Balikesir_sade_logo.png` ve `.../favicon/favicon-96x96.png`). Logonun hakları
+üniversiteye aittir; bu site bir ders projesidir, üniversitenin resmî sitesi değildir.

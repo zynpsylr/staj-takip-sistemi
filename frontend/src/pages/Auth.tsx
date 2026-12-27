@@ -41,6 +41,10 @@ export function Login() {
 
   return (
     <form className="card narrow" onSubmit={submit}>
+      <div className="brand login-brand">
+        <img src="/baun-logo.png" alt="Balıkesir Üniversitesi logosu" width="64" height="64" />
+        Staj Takip Sistemi
+      </div>
       <h1>Giriş</h1>
       <label>Okul e-postası<input name="email" type="email" required autoComplete="username" /></label>
       <label>Şifre<input name="password" type="password" required autoComplete="current-password" /></label>
@@ -66,6 +70,7 @@ export function Login() {
           </div>
         </div>
       )}
+      <p className="muted small login-note">Ders projesidir, Balıkesir Üniversitesi'nin resmî sitesi değildir.</p>
     </form>
   )
 }
