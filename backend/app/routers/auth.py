@@ -147,10 +147,8 @@ def reset_password(body: ResetIn, db: Session = Depends(get_db)):
 
 @router.get("/mail-mode")
 def mail_mode_info():
-    """Arayüzdeki test modu şeridi için: e-postalar nereye gidiyor."""
-    s = get_settings()
-    mode = mail_mode()
-    return {"mode": mode, "redirect_to": s.mail_redirect_to if mode == "test" else None}
+    """Arayüzdeki test modu etiketi için. Giriş istemez; bu yüzden test adresini söylemez."""
+    return {"mode": mail_mode()}
 
 
 @router.post("/verify")

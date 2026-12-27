@@ -36,14 +36,14 @@ const Icon = ({ d }: { d: string }) => (
 
 // MAIL_REDIRECT_TO doluyken her sayfada görünür: e-postalar gerçek alıcılara gitmez
 function MailTestBadge() {
-  const [to, setTo] = useState<string | null>(null)
+  const [test, setTest] = useState(false)
   useEffect(() => {
-    api<{ mode: string; redirect_to: string | null }>('/api/auth/mail-mode')
-      .then((r) => setTo(r.mode === 'test' ? r.redirect_to : null))
-      .catch(() => setTo(null))
+    api<{ mode: string }>('/api/auth/mail-mode')
+      .then((r) => setTest(r.mode === 'test'))
+      .catch(() => setTest(false))
   }, [])
-  if (!to) return null
-  return <div className="mail-test" role="status">Test modu: tüm e-postalar {to} adresine gidiyor</div>
+  if (!test) return null
+  return <div className="mail-test" role="status">Test modu: tüm e-postalar test adresine gidiyor</div>
 }
 
 const AuthContext = createContext<AuthState>({ user: null, refresh: async () => {}, logout: () => {} })

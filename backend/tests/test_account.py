@@ -192,20 +192,21 @@ def test_student_submission_survives_mail_failure(client, monkeypatch):
 
 def test_test_mode_sends_everything_to_one_address(client, monkeypatch):
     s = get_settings()
-    assert client.get("/api/auth/mail-mode").json() == {"mode": "outbox", "redirect_to": None}
+    assert client.get("/api/auth/mail-mode").json() == {"mode": "outbox"}
     monkeypatch.setattr(s, "mail_redirect_to", "deneme@gmail.com")
     before = set(OUTBOX.glob("*.eml"))
     register(client, "ali@ogr.balikesir.edu.tr")
     [mail] = new_mails(before)
-    assert client.get("/api/auth/mail-mode").json() == {"mode": "test", "redirect_to": "deneme@gmail.com"}
+    r = client.get("/api/auth/mail-mode")
+    assert r.json() == {"mode": "test"} and "deneme@gmail.com" not in r.text  # adres herkese açık uçta görünmez
     assert str(mail["To"]) == "deneme@gmail.com"
     assert mail["Subject"].startswith("[Test → ali@ogr.balikesir.edu.tr]")
     assert "Asıl alıcı: ali@ogr.balikesir.edu.tr" in mail.get_body(("plain",)).get_content()
 
     monkeypatch.setattr(s, "smtp_host", "smtp.gmail.com")
-    assert client.get("/api/auth/mail-mode").json() == {"mode": "test", "redirect_to": "deneme@gmail.com"}
+    assert client.get("/api/auth/mail-mode").json() == {"mode": "test"}
     monkeypatch.setattr(s, "mail_redirect_to", "")
-    assert client.get("/api/auth/mail-mode").json() == {"mode": "smtp", "redirect_to": None}
+    assert client.get("/api/auth/mail-mode").json() == {"mode": "smtp"}
 
 
 def test_gmail_settings(monkeypatch):

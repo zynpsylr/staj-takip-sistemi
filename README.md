@@ -93,8 +93,8 @@ MAIL_REDIRECT_TO=senin.adresin@gmail.com
 
 `MAIL_FROM` Gmail adresiyle aynı olmalı. `PUBLIC_URL`, e-postadaki doğrulama ve şifre yenileme
 bağlantılarının açacağı adrestir. `MAIL_REDIRECT_TO` doluyken **test modu** açıktır: öğrenciye, hocaya ve
-staj bürosuna gidecek her e-posta yalnızca bu adrese gider, konu satırında asıl alıcı yazar ve sitenin sağ
-alt köşesinde "Test modu" etiketi görünür. Gerçek kullanıma geçerken bu satırı boşalt. Port 465 de
+staj bürosuna gidecek her e-posta yalnızca bu adrese gider, konu satırında asıl alıcı yazar ve sitenin üstünde
+"Test modu" etiketi görünür (test adresi sitede yazmaz). Gerçek kullanıma geçerken bu satırı boşalt. Port 465 de
 desteklenir. `.env` dosyası GitHub'a gönderilmez.
 
 E-posta gönderilemezse öğrencinin başvurusu ve defteri yine kaydedilir, bildirim sitede görünür. Kayıtta
