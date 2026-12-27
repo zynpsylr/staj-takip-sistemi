@@ -65,6 +65,9 @@ class User(Base):
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     verify_token: Mapped[str | None] = mapped_column(String(100), nullable=True)
     student_no: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    reset_token: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    reset_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    mail_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # tekrar gönderim sınırı
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
     applications: Mapped[list["Application"]] = relationship(back_populates="student")

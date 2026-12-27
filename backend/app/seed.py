@@ -5,6 +5,7 @@ Sabit resmi tatiller (1 Ocak, 23 Nisan, ...) services/calendar.py içinde her y�
 Sonraki yılların takvimini komisyon Akademik takvim ekranından ekler.
 """
 
+import re
 from datetime import date
 
 from sqlalchemy import delete, select
@@ -91,4 +92,22 @@ def seed_demo_users(db: Session) -> None:
             db.add(user)
         user.password_hash = hash_password(DEMO_PASSWORD)
         user.role, user.email_verified, user.verify_token = role, True, None
+    db.commit()
+
+
+STUDENT_NO_RE = re.compile(r"^\d{9,12}$")
+
+
+def number_in_email(email: str) -> str | None:
+    """202313709074@ogr.balikesir.edu.tr -> "202313709074"; adı olan adreslerde None."""
+    local = email.split("@")[0]
+    return local if STUDENT_NO_RE.match(local) else None
+
+
+def sync_student_numbers(db: Session) -> None:
+    """Eski kayıtlarda elle yazılmış numara, okul e-postasındaki numarayla değiştirilir (adı olan adreslere dokunulmaz)."""
+    for user in db.scalars(select(User).where(User.role == Role.STUDENT)):
+        number = number_in_email(user.email)
+        if number and user.student_no != number:
+            user.student_no = number
     db.commit()

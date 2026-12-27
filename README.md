@@ -75,6 +75,32 @@ cd frontend && npm install && npm run dev                               # http:/
 e-postalar (doğrulama bağlantısı dahil) `backend/data/outbox/` klasörüne `.eml` olarak yazılır. Kayıttan
 sonra doğrulama bağlantısını oradan açabilirsin.
 
+### Gerçek e-posta (ör. Gmail)
+
+Bilgi işlemden okul SMTP hesabı alınana kadar bir Gmail hesabıyla gönderilebilir. Gmail hesabında
+2 adımlı doğrulamayı aç, Google hesabı > Güvenlik > **Uygulama şifreleri** bölümünden 16 haneli şifre al,
+`backend/.env` dosyasına yaz:
+
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=senin.adresin@gmail.com
+SMTP_PASSWORD=abcd efgh ijkl mnop
+MAIL_FROM=senin.adresin@gmail.com
+PUBLIC_URL=http://localhost:5173
+MAIL_REDIRECT_TO=senin.adresin@gmail.com
+```
+
+`MAIL_FROM` Gmail adresiyle aynı olmalı. `PUBLIC_URL`, e-postadaki doğrulama ve şifre yenileme
+bağlantılarının açacağı adrestir. `MAIL_REDIRECT_TO` doluyken **test modu** açıktır: öğrenciye, hocaya ve
+staj bürosuna gidecek her e-posta yalnızca bu adrese gider, konu satırında asıl alıcı yazar ve sitenin üstünde
+"Test modu" etiketi görünür (test adresi sitede yazmaz). Gerçek kullanıma geçerken bu satırı boşalt. Port 465 de
+desteklenir. `.env` dosyası GitHub'a gönderilmez.
+
+E-posta gönderilemezse öğrencinin başvurusu ve defteri yine kaydedilir, bildirim sitede görünür. Kayıtta
+doğrulama e-postası gitmezse öğrenci giriş ya da kayıt sayfasından **Doğrulama mailini tekrar gönder**
+ile yeniden ister. Giriş sayfasındaki **Şifremi unuttum** 1 saat geçerli bir yenileme bağlantısı gönderir.
+
 ## Windows
 
 İlk kurulum (PowerShell, proje klasöründe):
@@ -106,7 +132,8 @@ Gerçek kullanımda `DEMO_MODE` kapalı olmalıdır.
 
 ## Hesaplar ve roller
 
-- **Öğrenci:** `@ogr.balikesir.edu.tr` uzantılı e-postayla kayıt olur, e-postasını doğrular.
+- **Öğrenci:** öğrenci numaralı okul e-postasıyla kayıt olur (ör. `202313709074@ogr.balikesir.edu.tr`),
+  e-postasını doğrular. Öğrenci numarası adresten alınır, formlarda değiştirilemez.
 - **Staj komisyonu:** `COMMISSION_EMAILS` listesindeki adresle kayıt olan kişi komisyon rolü alır.
 - Danışmanlar sisteme girmez; "Aktar" ile üretilen Excel'i alır (Faz 3).
 

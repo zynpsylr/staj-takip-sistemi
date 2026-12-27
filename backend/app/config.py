@@ -15,6 +15,9 @@ class Settings(BaseSettings):
 
     # Kayıt yalnızca bu alan adlarındaki e-postalara açıktır.
     student_email_domain: str = "ogr.balikesir.edu.tr"
+    # Öğrenci adresinin @ öncesi öğrenci numarası olmalı (ör. 202313709074@ogr.balikesir.edu.tr);
+    # numara adresten alınır ve değiştirilemez. Yalnızca testlerde kapatılır.
+    student_email_number_required: bool = True
     staff_email_domain: str = "balikesir.edu.tr"
     # Virgülle ayrılmış staj komisyonu e-postaları; bu adreslerle kayıt olan kişi komisyon rolü alır.
     commission_emails: str = ""
@@ -38,6 +41,8 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     mail_from: str = "staj-sistemi@balikesir.edu.tr"
+    # Deneme için: doluysa her e-posta (öğrenci, hoca, büro) yalnızca bu adrese gider; konu asıl alıcıyı gösterir.
+    mail_redirect_to: str = ""
     public_url: str = "http://localhost:5173"
 
     # Yapay zeka: "mock" (varsayılan, API anahtarı gerekmez) veya "openai".

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
 from .db import Base, SessionLocal, add_missing_columns, allow_null, engine
 from .routers import applications, auth, chat, commission, forms
-from .seed import seed_calendar, seed_demo_users
+from .seed import seed_calendar, seed_demo_users, sync_student_numbers
 
 
 @asynccontextmanager
@@ -20,6 +20,7 @@ async def lifespan(_: FastAPI):
     allow_null(engine, "applications", ("birth_date", "start_date", "end_date"))
     with SessionLocal() as db:
         seed_calendar(db)
+        sync_student_numbers(db)
         if s.demo_mode:
             seed_demo_users(db)
     if s.calendar_auto:

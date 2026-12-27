@@ -7,6 +7,7 @@ export function Login() {
   const { refresh } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState('')
+  const [unverified, setUnverified] = useState('')
   const [devLogin, setDevLogin] = useState(false)
 
   useEffect(() => {
@@ -18,14 +19,17 @@ export function Login() {
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
-    const body = new URLSearchParams({ username: String(form.get('email')), password: String(form.get('password')) })
-    await signIn('/api/auth/login', { method: 'POST', body })
+    const email = String(form.get('email'))
+    const body = new URLSearchParams({ username: email, password: String(form.get('password')) })
+    await signIn('/api/auth/login', { method: 'POST', body }, email)
   }
 
-  async function signIn(path: string, init: RequestInit) {
+  async function signIn(path: string, init: RequestInit, email = '') {
     setError('')
-    const token = await api<{ access_token: string }>(path, init).catch((err: Error) => {
+    setUnverified('')
+    const token = await api<{ access_token: string }>(path, init).catch((err: Error & { status?: number }) => {
       setError(err.message || 'Giriş yapılamadı')
+      if (err.status === 403) setUnverified(email)
       return null
     })
     if (!token) return
@@ -40,8 +44,12 @@ export function Login() {
       <label>Okul e-postası<input name="email" type="email" required autoComplete="username" /></label>
       <label>Şifre<input name="password" type="password" required autoComplete="current-password" /></label>
       {error && <p className="error">{error}</p>}
+      {unverified && <ResendVerification email={unverified} />}
       <button type="submit">Giriş yap</button>
-      <p className="muted">Hesabın yok mu? <Link to="/kayit">Kayıt ol</Link></p>
+      <p className="muted row-between">
+        <span>Hesabın yok mu? <Link to="/kayit">Kayıt ol</Link></span>
+        <Link to="/sifremi-unuttum">Şifremi unuttum</Link>
+      </p>
       {devLogin && (
         <div className="demo">
           <div className="row">
@@ -60,6 +68,7 @@ export function Login() {
 
 export function Register() {
   const [message, setMessage] = useState('')
+  const [email, setEmail] = useState('')
   const [error, setError] = useState('')
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -73,24 +82,29 @@ export function Register() {
           email: f.get('email'),
           password: f.get('password'),
           full_name: f.get('full_name'),
-          student_no: f.get('student_no') || null,
         }),
       })
+      setEmail(String(f.get('email')))
       setMessage(r.message)
     } catch (err) {
       setError((err as Error).message)
     }
   }
 
-  if (message) return <div className="card narrow"><h1>Kayıt alındı</h1><p>{message}</p></div>
+  if (message) return (
+    <div className="card narrow">
+      <h1>Kayıt alındı</h1>
+      <p>{message}</p>
+      <ResendVerification email={email} />
+      <Link to="/giris">Giriş sayfasına git</Link>
+    </div>
+  )
 
   return (
     <form className="card narrow" onSubmit={submit}>
       <h1>Kayıt ol</h1>
-      <p className="muted">Öğrenciler @ogr.balikesir.edu.tr uzantılı okul e-postasıyla kayıt olur.</p>
       <label>Ad soyad<input name="full_name" required /></label>
-      <label>Okul e-postası<input name="email" type="email" required /></label>
-      <label>Öğrenci numarası<input name="student_no" /></label>
+      <label>Okul e-postası<input name="email" type="email" required placeholder="202313709074@ogr.balikesir.edu.tr" /></label>
       <label>Şifre (en az 8 karakter)<input name="password" type="password" minLength={8} required /></label>
       {error && <p className="error">{error}</p>}
       <button type="submit">Kayıt ol</button>
@@ -120,5 +134,113 @@ export function Verify() {
       <p>{text}</p>
       <Link to="/giris">Giriş sayfasına git</Link>
     </div>
+  )
+}
+
+function ResendVerification({ email }: { email: string }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function resend() {
+    setBusy(true)
+    try {
+      const r = await api<{ message: string }>('/api/auth/resend-verification', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      })
+      setText(r.message)
+    } catch (err) {
+      setText((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <p className="row">
+      <button type="button" className="secondary" disabled={busy} onClick={resend}>Doğrulama mailini tekrar gönder</button>
+      {text && <span className="muted small">{text}</span>}
+    </p>
+  )
+}
+
+export function ForgotPassword() {
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setError('')
+    const f = new FormData(e.currentTarget)
+    try {
+      const r = await api<{ message: string }>('/api/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email: f.get('email') }),
+      })
+      setMessage(r.message)
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
+  if (message) return (
+    <div className="card narrow">
+      <h1>Şifremi unuttum</h1>
+      <p>{message}</p>
+      <Link to="/giris">Giriş sayfasına git</Link>
+    </div>
+  )
+
+  return (
+    <form className="card narrow" onSubmit={submit}>
+      <h1>Şifremi unuttum</h1>
+      <label>Okul e-postası<input name="email" type="email" required autoComplete="username" /></label>
+      {error && <p className="error">{error}</p>}
+      <button type="submit">Şifre yenileme bağlantısı gönder</button>
+      <p className="muted"><Link to="/giris">Giriş sayfasına dön</Link></p>
+    </form>
+  )
+}
+
+export function ResetPassword() {
+  const [params] = useSearchParams()
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setError('')
+    const f = new FormData(e.currentTarget)
+    if (f.get('password') !== f.get('password2')) {
+      setError('Şifreler aynı değil')
+      return
+    }
+    try {
+      const r = await api<{ message: string }>('/api/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ token: params.get('token') ?? '', password: f.get('password') }),
+      })
+      setMessage(r.message)
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
+  if (message) return (
+    <div className="card narrow">
+      <h1>Yeni şifre</h1>
+      <p>{message}</p>
+      <Link to="/giris">Giriş sayfasına git</Link>
+    </div>
+  )
+
+  return (
+    <form className="card narrow" onSubmit={submit}>
+      <h1>Yeni şifre</h1>
+      <label>Yeni şifre (en az 8 karakter)<input name="password" type="password" minLength={8} required autoComplete="new-password" /></label>
+      <label>Yeni şifre (tekrar)<input name="password2" type="password" minLength={8} required autoComplete="new-password" /></label>
+      {error && <p className="error">{error}</p>}
+      <button type="submit">Şifreyi değiştir</button>
+    </form>
   )
 }

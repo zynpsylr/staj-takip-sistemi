@@ -651,3 +651,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 
 .bureau-actions { display: flex; align-items: center; gap: 10px; }
 .bureau-panel .bureau-students { margin-bottom: 0; }
+
+/* E-posta test modu: üstte sabit ince etiket, sayfa düzenini kaydırmaz */
+.mail-test { position: fixed; top: 4px; left: 50%; transform: translateX(-50%); z-index: 50; white-space: nowrap; line-height: 1.2; background: var(--warn-soft); color: #6b3207; border: 1px solid #f0cfa8; border-radius: var(--radius-sm); padding: 4px 12px; font-size: 0.78rem; font-weight: 600; }
+input[readonly] { background: var(--bg); color: var(--muted); }
