@@ -66,7 +66,8 @@ PAGE_NOTES = {
 
 SYSTEM_PROMPT = """İlk satıra yalnızca şu üç etiketten birini yaz, sonra boş bir satır bırakıp cevabı yaz:
 DURUM: CEVAP  (kaynaklarla ya da öğrencinin kayıtlarıyla cevaplayabildin, kısmen de olsa)
-DURUM: BILINMIYOR  (soru stajla ilgili ama cevabı kaynaklarda yok; cevap olarak bunu tek cümleyle söyle)
+DURUM: BILINMIYOR  (soru stajla ilgili ama cevabı kaynaklarda yok; cevap olarak yalnızca bunu tek cümleyle söyle, \
+başka bir yere yönlendirme: soru sistem tarafından staj komisyonuna iletilecek)
 DURUM: KONU_DISI  (soru staj, staj belgeleri, staj tarihleri ya da bu sistemle ilgili değil; ör. e-posta şifresi, \
 yemekhane, ders notu. Cevap olarak yalnızca "Bu soru staj konusu dışında; yalnızca stajla ilgili soruları \
 cevaplayabilirim." yaz)
@@ -194,6 +195,8 @@ def load_chunks(folder: Path) -> list[Chunk]:
             if len(text) < 20:
                 continue
             note = PAGE_NOTES.get(path.name, {}).get(page, "")
+            if note.startswith("yalnızca"):  # başka birimlerin takvim sayfaları aramada yanlış tarih getiriyordu
+                continue
             for piece in splitter.split_text(text):
                 chunks.append(Chunk(len(chunks), path.name, title, page, piece,
                                     Counter(tokenize(f"{title} {note} {piece}")), note))
@@ -377,10 +380,27 @@ def build_context(chunks: list[Chunk]) -> str:
     return "\n\n".join(f"[{i}] {source_label(c)}\n{c.text}" for i, c in enumerate(chunks, 1))
 
 
+# Öğrencilerin kullandığı kısa adlar belgelerdeki resmî adlarla eşleşmiyor ("final" takvimde "Yarıyıl Sonu Sınavları").
+QUERY_SYNONYMS = {
+    "final": "yarıyıl sonu sınavları akademik takvim",
+    "vize": "ara sınav akademik takvim",
+    "bütünl": "bütünleme sınavları akademik takvim",
+    "butunl": "bütünleme sınavları akademik takvim",
+    "tatil": "yarıyıl tatili akademik takvim",
+    "okullar": "derslerin başlaması akademik takvim",
+}
+
+
+def expand_query(text: str) -> str:
+    low = text.replace("İ", "i").replace("I", "ı").lower()
+    extra = [v for k, v in QUERY_SYNONYMS.items() if re.search(rf"\b{k}", low)]
+    return " ".join([text, *dict.fromkeys(extra)])
+
+
 def retrieval_query(message: str, history: list[dict]) -> str:
     """Kısa takip sorularında ("peki dönem içi?") önceki soru da aramaya katılır."""
     prev = [h["content"] for h in history if h.get("role") == "user"][-1:]
-    return " ".join(prev + [message]) if len(message) < 60 else message
+    return expand_query(" ".join(prev + [message]) if len(message) < 60 else message)
 
 
 def mock_answer(chunks: list[Chunk]) -> str:
@@ -435,9 +455,9 @@ def calendar_note(chunks: list[Chunk], today: date) -> str:
     """Takvim kaynağı geldiyse ve takvim yılı bittiyse modele açıkça söyler (kural tek başına yetmiyor)."""
     if today < CALENDAR_END or not any(CALENDAR_FILE_HINT in c.file for c in chunks):
         return ""
-    return (f"NOT: Kaynaklardaki 2025-2026 akademik takviminin bütün tarihleri geçti (bugün {today:%d.%m.%Y}). "
-            "Bu tarihleri geçmiş zamanla anlat (ör. '10-23 Haziran 2026'da yapıldı') ve yeni yılın takviminin "
-            "henüz sistemde olmadığını, güncel tarihler için bölüm sayfasına bakması gerektiğini söyle.\n\n")
+    return (f"NOT: Kaynaklardaki akademik takvim 2025-2026 yılına ait ve tarihleri geçti (bugün {today:%d.%m.%Y}). "
+            "Sorulan tarih bu takvimde varsa önce onu geçmiş zamanla ver (ör. 'Bahar finalleri 10-23 Haziran 2026'da "
+            "yapıldı.'), sonra 2026-2027 takviminin henüz sistemde olmadığını kısaca ekle. Bu durumda DURUM: CEVAP yaz.\n\n")
 
 
 STATUS_RE = re.compile(r"^\s*\**\s*DURUM\s*:\s*\**\s*(CEVAP|BILINMIYOR|BİLİNMİYOR|KONU_DISI|KONU_DIŞI|KONU DIŞI|KONU DISI)\**\s*\n?",

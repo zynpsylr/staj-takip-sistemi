@@ -137,10 +137,23 @@ def test_atif_numaralari():
     assert rag.cited_numbers("Bilgi yok [1, 2, 3, 4, 5].") == set()
 
 
-def test_takvim_sayfasinin_birimi_etikette():
+def test_takvimde_yalnizca_muhendisligin_sayfasi_var():
+    """Başka birimlerin (Tıp vb.) takvim sayfaları yanlış tarih getirdiği için dizine alınmaz."""
     kb = rag.get_kb()
-    tip = [c for c in kb.chunks if c.file.startswith("akademik") and c.page == 3]
-    assert tip and all("Tıp" in rag.source_label(c) for c in tip)
+    pages = {c.page for c in kb.chunks if c.file.startswith("akademik")}
+    assert pages == {1}
+    assert all("Mühendislik" in rag.source_label(c) for c in kb.chunks if c.file.startswith("akademik"))
+
+
+@pytest.mark.parametrize("q", ["finaller ne zaman", "bahar finalleri ne zaman", "butunleme ne zmn", "vizeler ne zaman"])
+def test_kisa_sinav_sorulari_takvimi_bulur(q):
+    top = rag.get_kb().search(rag.retrieval_query(q, []), 3)
+    assert top[0].file.startswith("akademik") and sum(c.file.startswith("akademik") for c in top) >= 2
+
+
+def test_es_anlamli_yalnizca_gerektiginde():
+    assert rag.expand_query("bütün belgeler nerede") == "bütün belgeler nerede"
+    assert "yarıyıl sonu" in rag.expand_query("finaller ne zmn")
 
 
 def test_takip_sorusu_onceki_soruyu_kullanir():
