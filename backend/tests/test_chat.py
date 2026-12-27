@@ -18,8 +18,13 @@ def test_belgeler_okunur_ve_parcalanir():
     kb = rag.get_kb()
     files = {c.file for c in kb.chunks}
     assert {"staj_yonergesi.pdf", "staj_el_kitabi.pdf", "akademik_takvim_2025-2026.pdf",
-            "staj_sicil_fisi.docx", "EK-3_isssizlik_fonu_listesi.xlsx"} <= files
+            "staj_sicil_fisi.docx", "staj_takip_sistemi.txt"} <= files
     assert all(len(c.text) <= rag.CHUNK_SIZE for c in kb.chunks)
+    # EK-3 öğrencinin formu değil (komisyonun ürettiği liste); eski uzaktan eğitim notları alınmaz
+    assert "EK-3_isssizlik_fonu_listesi.xlsx" not in files
+    assert not any("uzaktan eğitim" in c.text.lower() for c in kb.chunks if c.file == "staj_el_kitabi.pdf")
+    xlsx = rag.read_file(next(p for p in rag.KAYNAK_DIR.iterdir() if p.suffix == ".xlsx"))
+    assert "Öğrenci" in xlsx[0][1]
     assert kb.vectors is None  # mock modda embedding yok
 
 

@@ -2,6 +2,8 @@ Staj Takip Sistemi ile staj işlemleri (Bilgisayar Mühendisliği, güncel uygul
 
 Başvuru: Staj başvurusu bu sistemden yapılır. Öğrenci "Yeni başvuru" ile formları doldurur, EK-1 (yaz stajı) ya da EK-1A (dönem içi staj) formunu işyerine imzalatıp kaşeletir, imzalı halini sisteme yükleyip başvuruyu gönderir. Ücretli stajda öğrenci ve firma imzalı EK-2 de yüklenir. Dönem içi stajda OBS'den alınan transkript yüklenir. E-posta ile başvuru kabul edilmez. Google Form artık kullanılmaz.
 
+Ücretli staj belgeleri: Ücretli stajda öğrencinin sisteme yükleyeceği belgeler şunlardır: 1) EK-1 (yaz stajı) ya da EK-1A (dönem içi staj) staj kabul formu, işyerine imzalatılıp kaşeletilmiş; 2) EK-2 Staj Ücretlerine İşsizlik Fonu Katkısı Bilgi Formu, öğrenci ve firma tarafından imzalanmış; 3) dönem içi stajda OBS'den alınan transkript. Kamu kurumlarında staj yapanlar EK-2 doldurmaz. EK-3 İşsizlik Fonu Katkı Listesi öğrencinin doldurduğu bir form değildir; komisyon sistemden üretip staj bürosuna gönderir. Firma, ücret ödendiğini gösteren banka dekontunu staj bitiminde staj bürosuna iletir.
+
 Başvuru süresi: Başvuru staj başlangıcından en az 15 gün önce gönderilmelidir; başlangıca 10 günden az kaldıysa sistem başvuruyu kabul etmez.
 
 Aşamalar: Başvuru formları > Hoca onayı > Staj > Hoca incelemesi > Tamamlandı. Hoca düzeltme isterse öğrenci notu okuyup düzeltir ve yeniden gönderir. Onaylanan başvurunun sigorta girişi için bilgiler komisyon tarafından staj bürosuna gönderilir; öğrenci staja başlamadan önce e-Devlet'ten 4A işe giriş bildirgesini kontrol eder, SGK girişi yoksa staja başlamaz.
@@ -12,6 +14,5 @@ Sicil fişi: Staj sicil fişini işyeri doldurur, kaşeler ve kapalı zarfa koya
 
 Teslim süresi: Staj defteri ve sicil fişi, staj bitiminden sonra en geç 2 ay içinde teslim edilir. Sistem son teslim tarihini bu kurala göre hesaplar. Yönergede geçen "stajı izleyen yarıyılın ilk otuz günü" süresi yerine bölümde bu 2 aylık süre uygulanır.
 
-Eski uygulamalar: El kitabında uzaktan eğitim dönemine ait "sicil fişinin mühürlenmesi gerekmez, e-postayla gönderilebilir" ve "defter Teams'e yüklenir" gibi notlar artık geçerli değildir. Sicil fişi kaşeli/mühürlü kapalı zarfla elden verilir, defter bu sistemden yüklenir.
 
 Sorular: Staj asistanı belgelerde cevabı olmayan soruları staj komisyonuna iletir; hoca cevapladığında öğrenciye bildirim gelir. Öğrenci asistanın cevabını yetersiz bulursa "Hocaya sor" ile soruyu komisyona iletebilir. Stajla ilgisi olmayan sorular (ör. e-posta şifresi, yemekhane) cevaplanmaz.

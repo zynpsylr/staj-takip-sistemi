@@ -55,6 +55,14 @@ TITLES = {
 }
 
 # Sayfanın kime ait olduğu metinden anlaşılmıyorsa etikete eklenir (ör. akademik takvimin Tıp sayfası).
+# Dizine alınmayan kaynaklar: EK-3, komisyonun staj bürosuna sistemden ürettiği listedir, öğrencinin formu değil.
+SKIP_FILES = {"EK-3_isssizlik_fonu_listesi.xlsx"}
+
+# Belgelerdeki geçerliliğini yitirmiş satırlar dizine alınmaz (model "artık geçerli değil" diye de olsa anıyordu).
+OBSOLETE_LINES = {
+    "staj_el_kitabi.pdf": re.compile(r"uzaktan eğitim|eposta ile staj komisyonuna|^\W*Eposta adresi\s*:", re.I),
+}
+
 PAGE_NOTES = {
     "akademik_takvim_2025-2026.pdf": {
         1: "Mühendislik Fakültesi dahil tüm akademik birimler",
@@ -186,7 +194,7 @@ def load_chunks(folder: Path) -> list[Chunk]:
     splitter = RecursiveCharacterTextSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
     chunks: list[Chunk] = []
     for path in sorted(folder.iterdir()):
-        if path.name.startswith(".") or not path.is_file():
+        if path.name.startswith(".") or not path.is_file() or path.name in SKIP_FILES:
             continue
         try:
             pages = read_file(path)
@@ -194,7 +202,10 @@ def load_chunks(folder: Path) -> list[Chunk]:
             log.exception("Kaynak okunamadı: %s", path.name)
             continue
         title = title_for(path.name)
+        obsolete = OBSOLETE_LINES.get(path.name)
         for page, text in pages:
+            if obsolete:
+                text = "\n".join(line for line in text.split("\n") if not obsolete.search(line))
             if len(text) < 20:
                 continue
             note = PAGE_NOTES.get(path.name, {}).get(page, "")
