@@ -474,7 +474,7 @@ def test_unsent_approved_stays_on_bureau_list(client, monkeypatch):
     assert "staj bürosuna gönderilmiştir" in client.get("/api/notifications", headers=student).json()[0]["message"]
 
 
-def test_commission_edits_calendar_and_links(client):
+def test_commission_edits_calendar(client):
     from app.db import SessionLocal
     from app.seed import seed_calendar
     hoca = login(client, "hoca@balikesir.edu.tr")
@@ -493,12 +493,3 @@ def test_commission_edits_calendar_and_links(client):
     labels = [(e["label"], e["start"]) for e in client.get("/api/calendar", headers=student).json()]
     assert (seeded["label"], seeded["start"]) not in labels and (entry["label"], entry["start"]) in labels
 
-    link = {"year": "2027-2028", "url": "https://baunwebapi.balikesir.edu.tr/uploads/ornek.pdf"}
-    assert client.post("/api/calendar/links", headers=student, json=link).status_code == 403
-    assert client.post("/api/calendar/links", headers=hoca, json={**link, "url": "javascript:alert(1)"}).status_code == 422
-    assert client.post("/api/calendar/links", headers=hoca, json={**link, "year": "2027"}).status_code == 422
-    assert client.post("/api/calendar/links", headers=hoca, json=link).status_code == 201
-    assert client.get("/api/calendar/links", headers=student).json() == [link]
-    assert client.delete("/api/calendar/links/2027-2028", headers=student).status_code == 403
-    assert client.delete("/api/calendar/links/2027-2028", headers=hoca).status_code == 204
-    assert client.get("/api/calendar/links", headers=hoca).json() == []

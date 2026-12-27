@@ -179,12 +179,6 @@ class CalendarIn(BaseModel):
         return v
 
 
-class CalendarLinkIO(BaseModel):
-    """Öğrenci İşlerinin yayımladığı akademik takvim PDF'i (hoca yeni yılı ekler)."""
-    year: str = Field(pattern=r"^\d{4}-\d{4}$")
-    url: str = Field(pattern=r"^https://\S+$", max_length=500)
-
-
 class CalendarOut(CalendarIn):
     model_config = ConfigDict(from_attributes=True)
     id: int

@@ -141,10 +141,8 @@ gönderim anında Excel'i üretir.
 - Resmi tatiller sayılmaz, o gün bitişe eklenir. Arife yarım gündür.
 - Dönem içi stajda yalnızca seçilen günler sayılır (haftada en az 3).
 - Sınav ve bütünleme dönemleriyle çakışma uyarı üretir. Yaz stajı en erken bütünlemelerden sonraki pazartesi başlar.
-- Sabit resmi tatiller her yıl için otomatik eklenir. Dini bayramlar, sınav ve ders dönemleri komisyonun
-  "Akademik takvim" ekranındaki Tarihler bölümünden girilir; yeni yılın takvim PDF'inin bağlantısı da aynı
-  ekrandan eklenir. Başlangıç verisi 2025-2026 ve 2026-2027 BAUN akademik takvimleridir. Hocanın sildiği
-  hazır kayıt yeniden eklenmez.
+- Sabit resmi tatiller her yıl için otomatik eklenir. Dini bayramlar, sınav ve ders dönemleri takvim
+  tablosundadır; başlangıç verisi 2025-2026 ve 2026-2027 BAUN akademik takvimleridir.
 - Staj asistanı bu tarihleri "Akademik takvim (sistem kayıtları)" kaynağı olarak kullanır; ayrıca
   2026-2027 takvim PDF'inin Mühendislik Fakültesi sayfasını okur.
 

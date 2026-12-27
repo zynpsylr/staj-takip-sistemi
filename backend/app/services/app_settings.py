@@ -23,8 +23,6 @@ def set_bureau_email(db: Session, email: str) -> None:
         db.add(AppSetting(key=BUREAU_EMAIL, value=email))
 
 
-CALENDAR_LINKS = "takvim_baglantilari"
-
 
 def get_json(db: Session, key: str, default):
     row = db.get(AppSetting, key)
