@@ -16,6 +16,22 @@ Apps Script, siteden gelen isteği alıp e-postayı Gmail'den gönderir. Ücrets
 Adres şifre gibidir: GitHub'a ya da sohbete yazma. Sızarsa Apps Script'te **Dağıt > Dağıtımları yönet** sayfasından
 dağıtımı arşivle ve yenisini oluştur.
 
+## Betiği güncelleme (adres aynı kalır)
+
+1. Projede eski kodu sil, yeni [demo-eposta.js](demo-eposta.js) kodunu yapıştır ve kaydet.
+2. **Dağıt > Dağıtımları yönet**'i aç, mevcut dağıtımda kalem simgesine bas.
+3. **Sürüm** olarak **Yeni sürüm** seç ve **Dağıt**'a bas. "Yeni dağıtım" seçme, o başka bir adres oluşturur.
+
+## E-posta gitmezse
+
+Render'daki **Logs** sayfasında "E-posta aktarıcısı göndermedi" satırı nedeni yazar:
+
+- `alici_uygun_degil`: adres öğrenci numaralı okul adresi değil.
+- `gunluk_sinir`: betiğin günlük 50 sınırı doldu.
+- `mesgul`: betik aynı anda başka istekleri işliyordu.
+- `google_hatasi`: Google'ın kendi hatası, ayrıntısı yanında yazar.
+- `neden bildirilmedi`: betiğin eski sürümü yayında, yukarıdaki gibi güncelle.
+
 ## Ne gider, ne gitmez
 
 - Kayıt doğrulama ve "Şifremi unuttum" e-postaları gider; yalnızca `öğrenci numarası@ogr.balikesir.edu.tr` adreslerine.

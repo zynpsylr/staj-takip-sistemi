@@ -1,6 +1,7 @@
 import logging
 import secrets
 import smtplib
+import threading
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
@@ -8,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -69,8 +71,17 @@ DEMO_NO_RESEND = "E-posta şu an gönderilemedi. Aynı adresle yeniden kayıt ol
 DEMO_NO_RESET = "Bu adres için demoda şifre yenileme e-postası gönderilmez. Giriş sayfasındaki hazır hesapları kullanabilirsin."
 
 
+# Aynı adresin eşzamanlı kayıtları sırayla işlenir (adres, kilitlerden birine düşer)
+_register_locks = [threading.Lock() for _ in range(64)]
+
+
 @router.post("/register", status_code=201)
 def register(body: RegisterIn, db: Session = Depends(get_db)):
+    with _register_locks[hash(body.email.lower()) % len(_register_locks)]:
+        return _register(body, db)
+
+
+def _register(body: RegisterIn, db: Session) -> dict:
     s = get_settings()
     email = body.email.lower()
     domain = email.split("@")[1]
@@ -90,11 +101,18 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == email))
     if user is not None and user.email_verified:
         raise HTTPException(409, "Bu e-posta ile kayıtlı bir hesap var")
+    if user is not None and _recent(user) and verify_password(body.password, user.password_hash):
+        return {"message": SENT, "sent": True}  # düğmeye iki kez basıldı: az önce gönderilen bağlantı geçerli kalır
     if user is None:
         user = User(email=email, role=role)
         db.add(user)
     # Doğrulanmamış kayıt yeniden yapılırsa yenisi geçerli olur: adresi başkası "tutamaz"
     user.password_hash, user.full_name, user.role, user.student_no = hash_password(body.password), body.full_name, role, student_no
+    try:
+        db.commit()  # e-postadan önce: kaydedilemeyen hesaba e-posta gitmesin
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Bu adres için kayıt şu an işleniyor. Biraz sonra tekrar dene.") from None
     sent = _verify_mail(user)
     db.commit()
     if s.public_demo and not sent:

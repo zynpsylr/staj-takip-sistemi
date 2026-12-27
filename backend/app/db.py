@@ -12,7 +12,8 @@ class Base(DeclarativeBase):
 
 def make_engine(url: str):
     kwargs = {"connect_args": {"check_same_thread": False}} if url.startswith("sqlite") else {}
-    return create_engine(url, **kwargs)
+    # Hata iletilerinde sorgu değerleri (adres, ad, şifre özeti, bağlantı kodu) günlüğe yazılmaz
+    return create_engine(url, hide_parameters=True, **kwargs)
 
 
 engine = make_engine(get_settings().database_url)
