@@ -141,6 +141,16 @@ export interface Dispatch {
   application_ids: number[]
 }
 
+/** Göndermeden önce gösterilen e-posta. */
+export interface DispatchPreview {
+  recipient: string
+  mode: 'smtp' | 'outbox'
+  subject: string
+  body: string
+  /** body içindeki öğrenci satırları. */
+  student_list: string
+}
+
 export interface DispatchMail {
   recipient: string
   created_at: string
@@ -233,6 +243,7 @@ export async function download(path: string, filename: string) {
   URL.revokeObjectURL(url)
 }
 
+export const idQuery = (ids: number[]) => ids.map((id) => `ids=${id}`).join('&')
 export const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('tr-TR') : '—')
 export const fmtDateTime = (iso: string) => new Date(iso).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })
 

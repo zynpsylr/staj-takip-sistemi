@@ -1,4 +1,4 @@
-"""Hocanın siteden değiştirdiği ayarlar. Kayıt yoksa .env'deki varsayılan kullanılır."""
+"""Hocanın siteden değiştirdiği değerler (büronun son kullanılan adresi). Kayıt yoksa .env'deki varsayılan kullanılır."""
 
 from sqlalchemy.orm import Session
 

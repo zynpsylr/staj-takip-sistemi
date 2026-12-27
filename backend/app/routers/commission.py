@@ -5,7 +5,7 @@ from uuid import uuid4
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, selectinload
@@ -13,14 +13,14 @@ from sqlalchemy.orm import Session, selectinload
 from ..config import get_settings
 from ..db import get_db
 from ..models import Application, CalendarEntry, DocKind, Dispatch, InternshipKind, Status, StatusEvent, User
-from ..schemas import (ApplicationOut, CalendarIn, CalendarOut, DefterSummaryOut, DispatchConfigOut, DispatchIn, DispatchMailOut, DispatchOut,
-                       CompletedInternshipOut, EndDateOut, ReviewIn, RevisionIn, SettingsIO)
+from ..schemas import (ApplicationOut, CalendarIn, CalendarOut, DefterSummaryOut, DispatchIn, DispatchMailOut, DispatchOut,
+                       DispatchPreviewOut, CompletedInternshipOut, EndDateOut, ReviewIn, RevisionIn)
 from ..security import commission_only, current_user
 from ..services import calendar as cal
 from ..services import submission_policy, workflow
 from ..services.ai import MockProvider, get_provider, read_defter
 from ..services.app_settings import bureau_email, set_bureau_email
-from ..services.excel import completed_bytes, write_ek3
+from ..services.excel import completed_bytes, ek3_bytes, write_ek3
 from ..services.mail import find_outbox_mail, send_mail
 from ..services.review import active_doc, load_periods, save_upload
 from .applications import to_out
@@ -126,22 +126,43 @@ def request_revision(app_id: int, body: RevisionIn, user: User = Depends(commiss
     return to_out(app)
 
 
-@router.get("/review/dispatch/config", response_model=DispatchConfigOut)
-def dispatch_config(_: User = Depends(commission_only), db: Session = Depends(get_db)):
-    s = get_settings()
-    return DispatchConfigOut(recipient=bureau_email(db), mode="smtp" if s.smtp_host else "outbox")
+def dispatchable(db: Session, ids: set[int]) -> list[Application]:
+    """Seçilen başvurular; biri bile büroya gönderilemeyecek durumdaysa hata verir."""
+    apps = list(db.scalars(select(Application).where(Application.id.in_(ids)).order_by(Application.full_name)))
+    if len(apps) != len(ids):
+        raise HTTPException(404, "Bazı başvurular bulunamadı")
+    if not all(workflow.awaiting_dispatch(a) for a in apps):
+        raise HTTPException(409, "Yalnızca komisyon onaylı ve daha önce gönderilmemiş başvurular seçilebilir.")
+    return apps
 
 
-@router.get("/review/settings", response_model=SettingsIO)
-def read_settings(_: User = Depends(commission_only), db: Session = Depends(get_db)):
-    return SettingsIO(staj_burosu_email=bureau_email(db))
+def student_lines(apps: list[Application]) -> str:
+    return "\n".join(f"- {a.full_name} ({a.student_no}), {a.start_date:%d.%m.%Y}-{a.end_date:%d.%m.%Y}" for a in apps)
 
 
-@router.put("/review/settings", response_model=SettingsIO)
-def write_settings(body: SettingsIO, _: User = Depends(commission_only), db: Session = Depends(get_db)):
-    set_bureau_email(db, str(body.staj_burosu_email))
-    db.commit()
-    return SettingsIO(staj_burosu_email=bureau_email(db))
+def bureau_mail(apps: list[Application]) -> tuple[str, str]:
+    """Büroya giden e-postanın hazır metni: (konu, mesaj)."""
+    return (f"Staj sigorta girişi - {len(apps)} öğrenci (Bilgisayar Mühendisliği)",
+            "Sayın yetkili,\n\nAşağıdaki öğrencilerin staj sigorta girişlerinin yapılmasını rica ederiz. "
+            f"Bilgiler ekteki EK-3 listesindedir.\n\n{student_lines(apps)}\n\nStaj Komisyonu")
+
+
+@router.get("/review/dispatch/preview", response_model=DispatchPreviewOut)
+def dispatch_preview(ids: list[int] = Query(min_length=1), _: User = Depends(commission_only),
+                     db: Session = Depends(get_db)):
+    """Göndermeden önce hocaya gösterilen e-posta. Hiçbir şey göndermez, kaydetmez."""
+    apps = dispatchable(db, set(ids))
+    subject, body = bureau_mail(apps)
+    return DispatchPreviewOut(recipient=bureau_email(db), mode="smtp" if get_settings().smtp_host else "outbox",
+                              subject=subject, body=body, student_list=student_lines(apps))
+
+
+@router.get("/review/dispatch/preview/excel")
+def dispatch_preview_excel(ids: list[int] = Query(min_length=1), _: User = Depends(commission_only),
+                           db: Session = Depends(get_db)):
+    return Response(ek3_bytes(dispatchable(db, set(ids))),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="EK-3.xlsx"', "Cache-Control": "no-store"})
 
 
 @router.post("/review/dispatch", response_model=DispatchOut, status_code=201)
@@ -149,12 +170,11 @@ def dispatch(body: DispatchIn, user: User = Depends(commission_only), db: Sessio
     """Seçilen onaylı başvuruları tek EK-3 dosyasıyla tek e-postada staj bürosuna gönderir."""
     s = get_settings()
     ids = set(body.application_ids)
-    apps = db.scalars(select(Application).where(Application.id.in_(ids)).order_by(Application.full_name)).all()
-    if len(apps) != len(ids):
-        raise HTTPException(404, "Bazı başvurular bulunamadı")
-    if not all(workflow.awaiting_dispatch(a) for a in apps):
-        raise HTTPException(409, "Yalnızca komisyon onaylı ve daha önce gönderilmemiş başvurular seçilebilir.")
-    recipient = body.recipient or bureau_email(db)
+    apps = dispatchable(db, ids)
+    default = bureau_email(db)
+    recipient = body.recipient or default
+    if recipient != default:  # gönderim başarısız olursa geri alınır
+        set_bureau_email(db, recipient)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     excel = s.upload_dir / "gonderimler" / f"EK-3_{stamp}_{uuid4().hex[:12]}.xlsx"
     d = Dispatch(sent_by=user.id, recipient=recipient, excel_path=str(excel), application_ids=[a.id for a in apps])
@@ -167,11 +187,8 @@ def dispatch(body: DispatchIn, user: User = Depends(commission_only), db: Sessio
     if claimed.rowcount != len(ids):
         db.rollback()
         raise HTTPException(409, "Seçilen kayıtlardan biri değişti. Listeyi yenileyip tekrar kontrol edin.")
-    names = "\n".join(f"- {a.full_name} ({a.student_no}), {a.start_date:%d.%m.%Y}-{a.end_date:%d.%m.%Y}"
-                      for a in apps)
-    d.subject = f"Staj sigorta girişi - {len(apps)} öğrenci (Bilgisayar Mühendisliği)"
-    d.body = ("Sayın yetkili,\n\nAşağıdaki öğrencilerin staj sigorta girişlerinin yapılmasını rica ederiz. "
-              f"Bilgiler ekteki EK-3 listesindedir.\n\n{names}\n\nStaj Komisyonu")
+    subject, text = bureau_mail(apps)
+    d.subject, d.body = body.subject or subject, body.body or text
     for a in apps:
         if a.status == Status.ONAYLANDI:
             workflow.transition(db, a, Status.BUROYA_GONDERILDI, user, f"Toplu gönderim #{d.id}", email=False)
