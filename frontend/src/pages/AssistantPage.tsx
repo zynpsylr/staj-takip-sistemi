@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { api, fmtDate, fmtDateTime, type ChatQuestion, type ChatSource, type QuestionStatus } from '../api'
 import { useAuth } from '../App'
 import { QuestionBadge, RichText, Sources } from '../components/ChatParts'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import './AssistantPage.css'
 
 interface Msg {
@@ -148,9 +149,11 @@ export default function AssistantPage() {
     }
   }
 
+  const [confirming, setConfirming] = useState(false)
+
   async function clear() {
     if (student) {
-      if (!window.confirm('Asistanla bütün konuşma geçmişin silinsin mi? Bu geri alınamaz.')) return
+      setConfirming(false)
       await api('/api/chat/history', { method: 'DELETE' })
       setHasOlder(false)
       setParams({})
@@ -172,18 +175,17 @@ export default function AssistantPage() {
             Staj yönergesi, el kitabı, akademik takvim, staj formları ve komisyonun önceki cevaplarına göre cevap verir.
             Cevaplayamadığı soruyu staj komisyonuna iletir.
           </p>
-          {student && (
-            <p className="muted small">
-              Kendi stajlarınla ilgili sorular için başvurularının durumunu, tarihlerini, gün sayısını ve işyeri adını
-              kullanır. T.C. kimlik no, telefon, adres, banka ve IBAN bilgilerin yapay zekâya gönderilmez. Konuşman
-              saklanır ve staj komisyonu sorularını görebilir; geçmişi istediğin zaman silebilirsin.
-            </p>
-          )}
         </div>
         {messages.length > 0 && (
-          <button type="button" className="secondary" onClick={clear}>{student ? 'Geçmişi sil' : 'Yeni sohbet'}</button>
+          <button type="button" className="secondary" onClick={student ? () => setConfirming(true) : clear}>
+            {student ? 'Geçmişi sil' : 'Yeni sohbet'}
+          </button>
         )}
       </div>
+
+      <ConfirmDialog open={confirming} title="Konuşma geçmişi silinsin mi?"
+        message="Asistanla bütün konuşman silinir ve geri alınamaz. Komisyona ilettiğin sorular komisyonda kalır."
+        confirmLabel="Geçmişi sil" onConfirm={clear} onCancel={() => setConfirming(false)} />
 
       {student && highlight && loaded && !inLog && <AnsweredQuestion id={highlight} onClose={() => setParams({})} />}
 
