@@ -195,9 +195,6 @@ export default function AssistantPage() {
               {loadingOlder ? 'Yükleniyor…' : 'Daha eski mesajlar'}
             </button>
           )}
-          {loaded && messages.length === 0 && (
-            <div className="chat-empty"><p className="muted">Stajla ilgili sorunu aşağıya yaz.</p></div>
-          )}
           {messages.map((m, i) => {
             const day = dayOf(m)
             const prevUser = messages.slice(0, i).findLast((x) => x.role === 'user')
