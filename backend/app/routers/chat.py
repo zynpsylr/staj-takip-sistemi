@@ -10,7 +10,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import ChatQuestion, ConversationTurn, FaqEntry, QuestionStatus, Role, User
+from ..models import ChatQuestion, FaqEntry, QuestionStatus, Role, User
+from ..models import ConversationTurn
 from ..schemas import UtcDatetime
 from ..security import commission_only, current_user, student_only
 from ..services import questions, rag
