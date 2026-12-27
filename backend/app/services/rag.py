@@ -63,6 +63,19 @@ OBSOLETE_LINES = {
     "staj_el_kitabi.pdf": re.compile(r"uzaktan eğitim|eposta ile staj komisyonuna|^\W*Eposta adresi\s*:", re.I),
 }
 
+# Güncel uygulamaya göre yeniden yazılan cümleler: el kitabı defterin de sekreterliğe verildiğini söylüyor;
+# artık defter sisteme yüklenir, aslı yalnızca hoca isterse elden verilir.
+REWRITES = {
+    "staj_el_kitabi.pdf": [(
+        re.compile(r"Staj Sicil Fişi zarfınız ve Staj Defterini Bölüm\s+Sekreterliğine teslim ediniz\.", re.I),
+        "Staj Sicil Fişi zarfınızı Bölüm Sekreterliğine teslim ediniz; staj defterini Staj Takip Sistemine "
+        "yükleyiniz (defterin aslı yalnızca hoca isterse elden verilir).",
+    ), (
+        re.compile(r"Eğer iki staj yaptıysan ikisini birlikte teslim edebilirsiniz\.", re.I),
+        "Eğer iki staj yaptıysan sicil fişlerini birlikte teslim edebilirsin.",
+    )],
+}
+
 PAGE_NOTES = {
     "akademik_takvim_2025-2026.pdf": {
         1: "Mühendislik Fakültesi dahil tüm akademik birimler",
@@ -206,6 +219,8 @@ def load_chunks(folder: Path) -> list[Chunk]:
         for page, text in pages:
             if obsolete:
                 text = "\n".join(line for line in text.split("\n") if not obsolete.search(line))
+            for pattern, repl in REWRITES.get(path.name, []):
+                text = pattern.sub(repl, text)
             if len(text) < 20:
                 continue
             note = PAGE_NOTES.get(path.name, {}).get(page, "")

@@ -23,6 +23,8 @@ def test_belgeler_okunur_ve_parcalanir():
     # EK-3 öğrencinin formu değil (komisyonun ürettiği liste); eski uzaktan eğitim notları alınmaz
     assert "EK-3_isssizlik_fonu_listesi.xlsx" not in files
     assert not any("uzaktan eğitim" in c.text.lower() for c in kb.chunks if c.file == "staj_el_kitabi.pdf")
+    p12 = " ".join(c.text for c in kb.chunks if c.file == "staj_el_kitabi.pdf" and c.page == 12)
+    assert "staj defterini Staj Takip Sistemine yükleyiniz" in p12 and "Staj Defterini Bölüm" not in p12
     xlsx = rag.read_file(next(p for p in rag.KAYNAK_DIR.iterdir() if p.suffix == ".xlsx"))
     assert "Öğrenci" in xlsx[0][1]
     assert kb.vectors is None  # mock modda embedding yok
