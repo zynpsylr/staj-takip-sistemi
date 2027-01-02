@@ -12,12 +12,12 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..config import get_settings
 from ..db import get_db
-from ..models import Application, CalendarEntry, DocKind, Dispatch, InternshipKind, Notification, Status, StatusEvent, User
+from ..models import Application, CalendarEntry, DocKind, Dispatch, InternshipKind, Notification, RequestKind, RequestStatus, Status, StatusEvent, User
 from ..schemas import (ApplicationOut, CalendarIn, CalendarOut, DefterSummaryOut, DispatchIn, DispatchMailOut, DispatchOut,
-                       DispatchPreviewOut, CompletedInternshipOut, EndDateOut, ReviewIn, RevisionIn)
+                       DispatchPreviewOut, CompletedInternshipOut, EndDateOut, RequestDecisionIn, ReviewIn, RevisionIn)
 from ..security import commission_only, current_user
 from ..services import calendar as cal
-from ..services import submission_policy, workflow
+from ..services import student_requests, submission_policy, workflow
 from ..services.ai import MockProvider, get_provider, read_defter
 from ..services import calendar_import
 from ..services.app_settings import bureau_email, get_json, set_bureau_email
@@ -51,7 +51,8 @@ def do_transition(db: Session, app: Application, target: Status, user: User, not
 def list_applications(status: Status | None = None, q: str | None = None,
                       _: User = Depends(commission_only), db: Session = Depends(get_db)):
     # Belgeler ve geçmiş toplu yüklenir; yoksa her başvuru için ayrı sorgu gider.
-    stmt = (select(Application).options(selectinload(Application.documents), selectinload(Application.events))
+    stmt = (select(Application).options(selectinload(Application.documents), selectinload(Application.events),
+                                        selectinload(Application.requests))
             .order_by(Application.updated_at.desc()))
     if status:
         stmt = stmt.where(Application.status == status)
@@ -115,6 +116,8 @@ def request_revision(app_id: int, body: RevisionIn, user: User = Depends(commiss
     if not (body.note or "").strip():
         raise HTTPException(400, "Öğrenciye ne düzeltmesi gerektiğini yazın")
     app = get_app(db, app_id)
+    if student_requests.pending(app):
+        raise HTTPException(409, "Önce öğrencinin bekleyen talebini sonuçlandır.")
     note = body.note.strip()
     documents = revision_documents(app, body.document_ids)
     if documents:  # notla birlikte bildirimde, e-postada ve öğrencinin ekranında görünür
@@ -124,6 +127,62 @@ def request_revision(app_id: int, body: RevisionIn, user: User = Depends(commiss
     if signed:  # geri alınan onayın imzalı belgesi geçerliliğini yitirir
         signed.active = False
     db.commit()
+    return to_out(app)
+
+
+@router.post("/review/applications/{app_id}/requests/{request_id}", response_model=ApplicationOut)
+def decide_request(app_id: int, request_id: int, body: RequestDecisionIn, user: User = Depends(commission_only),
+                   db: Session = Depends(get_db)):
+    """Öğrencinin değişiklik, iptal ya da sağlık raporu talebini sonuçlandırır."""
+    app = get_app(db, app_id)
+    request = next((r for r in app.requests if r.id == request_id), None)
+    if request is None:
+        raise HTTPException(404, "Talep bulunamadı")
+    if request.status != RequestStatus.BEKLIYOR or app.status not in student_requests.OPEN_STATUSES:
+        raise HTTPException(409, "Bu talep zaten sonuçlandı. Sayfayı yenile.")
+    note = (body.note or "").strip()
+    if not body.accept and not note:
+        raise HTTPException(400, "Öğrenciye neden kabul etmediğini yaz")
+    name = student_requests.NAMES[request.kind]
+    request.status = RequestStatus.KABUL if body.accept else RequestStatus.RET
+    request.response, request.resolved_by, request.resolved_at = note or None, user.id, datetime.now(timezone.utc)
+    suffix = f"\nKomisyon notu: {note}" if note else ""
+    try:
+        if body.accept and request.kind == RequestKind.DEGISIKLIK:
+            # Eski tarih/işyeri için imzalanan formlar geçersizdir: öğrenci yenisini imzalatıp yeniden gönderir
+            for d in app.documents:
+                if d.kind in (DocKind.EK1, DocKind.EK2, DocKind.IMZALI_KABUL):
+                    d.active = False
+            app.dispatch_id = None
+            text = "Değişiklik talebin kabul edildi. Bilgileri güncelle, yeni formu imzalatıp yeniden gönder."
+            workflow.record(db, app, Status.DUZELTME_ISTENDI, user, text + (f"\n{note}" if note else ""),
+                            message="Değişiklik talebiniz kabul edildi. Başvurunuzdaki bilgileri güncelleyip yeni formu imzalatarak "
+                                    "yeniden gönderiniz. Yeni onay gelmeden staja başlamayınız." + suffix)
+        elif body.accept and request.kind == RequestKind.IPTAL:
+            workflow.record(db, app, Status.IPTAL, user, note or None,
+                            message="Staj iptal talebiniz kabul edildi, stajınız iptal edildi." + suffix)
+        else:
+            outcome = "kabul edildi" if body.accept else "kabul edilmedi"
+            message = f"{name} {outcome}."
+            if body.accept:  # sağlık raporu
+                periods = load_periods(db)
+                end = body.end_date or student_requests.suggested_end(app, request, periods)
+                if end < app.end_date:
+                    raise HTTPException(400, "Yeni bitiş tarihi şimdiki bitişten önce olamaz.")
+                days = student_requests.missed_days(app, request, periods)
+                message += f" {days:g} iş günü stajdan sayılmadı."
+                if end != app.end_date:
+                    message += f" Stajın yeni bitişi: {end:%d.%m.%Y}."
+                app.end_date = end
+            db.add(StatusEvent(application=app, from_status=app.status, to_status=app.status, actor_id=user.id,
+                               note=message + (f" Komisyon notu: {note}" if note else "")))
+            db.add(Notification(user_id=app.student_id, application_id=app.id, message=message + suffix))
+            send_mail(app.email, f"Staj başvurusu: {name} {outcome}", message + suffix)
+    except (smtplib.SMTPException, OSError):
+        db.rollback()
+        raise HTTPException(502, "E-posta gönderilemediği için karar kaydedilmedi. Tekrar dene.")
+    db.commit()
+    db.refresh(app)
     return to_out(app)
 
 

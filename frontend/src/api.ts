@@ -12,6 +12,7 @@ export type Status =
   | 'defter_duzeltme_istendi'
   | 'staj_onaylandi'
   | 'aktarildi'
+  | 'iptal_edildi'
 
 export const STATUS_LABELS: Record<Status, string> = {
   taslak: 'Taslak (imza bekleniyor)',
@@ -25,6 +26,7 @@ export const STATUS_LABELS: Record<Status, string> = {
   defter_duzeltme_istendi: 'Defter düzeltme istendi',
   staj_onaylandi: 'Staj onaylandı',
   aktarildi: 'Danışmanlara aktarıldı',
+  iptal_edildi: 'İptal edildi',
 }
 
 export interface User {
@@ -45,7 +47,7 @@ export interface Check {
 
 export interface Doc {
   id: number
-  kind: 'ek1' | 'ek2' | 'imzali_kabul' | 'defter' | 'sicil' | 'transkript'
+  kind: 'ek1' | 'ek2' | 'imzali_kabul' | 'defter' | 'sicil' | 'transkript' | 'rapor'
   original_name: string
   uploaded_at: string
   active: boolean
@@ -88,6 +90,24 @@ export interface ApplicationForm {
   wage: string | null
 }
 
+export type RequestKind = 'degisiklik' | 'iptal' | 'rapor'
+
+/** Onaylanan staj için öğrencinin açtığı talep. */
+export interface StudentRequest {
+  id: number
+  kind: RequestKind
+  status: 'bekliyor' | 'kabul' | 'ret' | 'geri_cekildi'
+  reason: string
+  start: string | null
+  end: string | null
+  response: string | null
+  created_at: string
+  resolved_at: string | null
+  /** Yalnızca komisyona, bekleyen sağlık raporunda. */
+  missed_days: number | null
+  suggested_end: string | null
+}
+
 export interface Application extends ApplicationForm {
   id: number
   status: Status
@@ -101,6 +121,9 @@ export interface Application extends ApplicationForm {
   bureau_state: 'bekliyor' | 'gonderildi' | null
   checks: Check[] | null
   documents: Doc[]
+  requests: StudentRequest[]
+  /** Defter ve sicil fişinin son günü; izleyen yarıyıl takvimde yoksa boş. */
+  handover_deadline: string | null
   events: { from_status: Status | null; to_status: Status; note: string | null; created_at: string }[]
 }
 

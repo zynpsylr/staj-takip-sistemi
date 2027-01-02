@@ -159,6 +159,15 @@ Gerçek kullanımda `DEMO_MODE` kapalı olmalıdır.
   → tamamlanan stajlar Başvurular › Tamamlananlar sekmesinde listelenir ve Excel olarak indirilir
 ```
 
+Onaydan sonra öğrenci başvuru sayfasındaki **Değişiklik ve rapor** bölümünden talep açar, hoca sonuçlandırır:
+
+- **Değişiklik** (staj başlamadan): kabul edilirse eski imzalı formlar geçersiz olur, başvuru düzeltmeye döner; yeniden
+  onaylanınca büroya da yeniden gönderilir.
+- **İptal** (staj bitmeden): kabul edilirse staj "İptal edildi" olur ve toplam güne sayılmaz.
+- **Sağlık raporu** (staj başlayınca): raporlu iş günleri sayılmaz; hoca önerilen yeni bitiş tarihini onaylar ya da değiştirir.
+
+Defter ve sicil fişinin son günü, stajı izleyen yarıyılın ilk 30 günüdür (yönerge, madde 7-d) ve takvimden hesaplanır.
+
 Defterini göndermiş öğrenci büroya sonradan gönderilirse durumu değişmez; gönderim yine işlem geçmişine
 yazılır ve öğrenciye bildirim gider.
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, fmtDate, type Application, type Status } from '../api'
 import { CommissionBadge } from '../components/common'
+import { pendingRequest, REQUEST_NAMES } from '../components/StudentRequests'
 import { ViewSwitch } from '../components/ViewSwitch'
 import { isAwaiting, reviewQueue, waitingSince, warningCount } from '../reviewQueue'
 import CompletedInternships from './CompletedInternships'
@@ -27,7 +28,9 @@ export default function CommissionHome() {
 
   const found = apps?.filter((a) => !DONE.includes(a.status) && matches(a, q))
   const awaiting = found && reviewQueue(found)
-  const inProgress = found?.filter((a) => !isAwaiting(a))
+  // İptal edilenler süreçtekilerin sonunda durur
+  const canceled = (a: Application) => Number(a.status === 'iptal_edildi')
+  const inProgress = found?.filter((a) => !isAwaiting(a)).sort((a, b) => canceled(a) - canceled(b))
 
   const switcher = (
     <ViewSwitch label="Başvuru görünümü" options={[
@@ -79,9 +82,11 @@ function Flags({ app: a }: { app: Application }) {
   const resubmitted = a.status === 'hoca_incelemesinde' && last?.from_status === 'duzeltme_istendi'
   const note = last?.note?.startsWith('Öğrenci notu: ') ? last.note.slice(14) : null
   const warnings = warningCount(a)
+  const request = pendingRequest(a)
   const unfinished = a.status === 'hoca_incelemesinde' && !warnings && a.checks?.some((c) => c.result === 'bilinmiyor')
   return (
     <div className="pill-row">
+      {request && <span className="pill pill-info">{REQUEST_NAMES[request.kind]}</span>}
       {a.status === 'defter_incelemede' && <span className="pill pill-info">Defter yüklendi</span>}
       {warnings > 0 && <span className="pill pill-warn" title={`Ön kontrolde ${warnings} uyarı`}>⚠ {warnings} uyarı</span>}
       {unfinished && <span className="pill pill-warn">⚠ Ön kontrol tamamlanmadı</span>}

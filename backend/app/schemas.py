@@ -3,7 +3,7 @@ from datetime import date, datetime, timezone
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
-from .models import CalendarKind, DocKind, InternshipKind, Role, Status
+from .models import CalendarKind, DocKind, InternshipKind, RequestKind, RequestStatus, Role, Status
 
 # SQLite saat dilimini saklamaz: dilimsiz dönen saatler UTC'dir ve öyle işaretlenir.
 UtcDatetime = Annotated[datetime, AfterValidator(lambda v: v if v.tzinfo else v.replace(tzinfo=timezone.utc))]
@@ -85,6 +85,34 @@ class EventOut(BaseModel):
     created_at: UtcDatetime
 
 
+class StudentRequestOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    kind: RequestKind
+    status: RequestStatus
+    reason: str
+    start: date | None
+    end: date | None
+    document_id: int | None
+    response: str | None
+    created_at: UtcDatetime
+    resolved_at: UtcDatetime | None
+    # Bekleyen sağlık raporunda komisyona gösterilir: sayılmayacak iş günü ve önerilen yeni bitiş
+    missed_days: float | None = None
+    suggested_end: date | None = None
+
+
+class RequestIn(BaseModel):
+    kind: Literal[RequestKind.DEGISIKLIK, RequestKind.IPTAL]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class RequestDecisionIn(BaseModel):
+    accept: bool
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = None
+    end_date: date | None = None  # sağlık raporu kabul edilirken stajın yeni bitişi
+
+
 class ApplicationOut(ApplicationIn):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -99,6 +127,8 @@ class ApplicationOut(ApplicationIn):
     checks: list[dict] | None
     documents: list[DocumentOut] = []
     events: list[EventOut] = []
+    requests: list[StudentRequestOut] = []
+    handover_deadline: date | None = None  # defter ve sicil fişinin son günü; izleyen yarıyıl takvimde yoksa boş
 
 
 class CompletedInternshipOut(BaseModel):

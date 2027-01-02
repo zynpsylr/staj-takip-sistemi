@@ -56,7 +56,8 @@ def test_mock_cevap_kaynak_doner(client):
     body = r.json()
     assert body["ai"] is False
     assert body["sources"] and body["sources"][0]["n"] == 1
-    assert any("iki ay" in s["excerpt"] for s in body["sources"])
+    assert not any("iki ay" in s["excerpt"] for s in body["sources"])  # el kitabındaki eski süre gösterilmez
+    assert any("30 gün" in s["excerpt"] or "otuz günü" in s["excerpt"] for s in body["sources"])
 
 
 def test_kaynak_listesi_ve_dosya(client):
@@ -283,20 +284,25 @@ def test_yz_kapaliyken_kisisel_soruya_ozet(client):
     assert "Sistemdeki staj kayıtların" not in r["answer"]
 
 
-def test_ay_ekleme_ve_defter_son_tarihi():
+def test_defter_son_tarihi():
     from datetime import date
     from types import SimpleNamespace
-    from app.models import InternshipKind, Status
-    from app.services.student_context import add_months, describe
+    from app.models import CalendarKind, InternshipKind, Status
+    from app.services.calendar import Period
+    from app.services.student_context import describe
+    from app.services.submission_policy import handover_deadline
 
-    assert add_months(date(2026, 8, 3), 2) == date(2026, 10, 3)
-    assert add_months(date(2026, 12, 31), 2) == date(2027, 2, 28)
+    terms = [Period(CalendarKind.DERS, date(2026, 9, 14), date(2027, 1, 3), "Güz"),
+             Period(CalendarKind.DERS, date(2027, 2, 8), date(2027, 6, 9), "Bahar")]
+    assert handover_deadline(date(2026, 8, 3), terms) == date(2026, 10, 13)  # yaz stajı: güzün ilk 30 günü
+    assert handover_deadline(date(2026, 12, 11), terms) == date(2027, 3, 9)  # güz içi staj: baharın ilk 30 günü
+    assert handover_deadline(date(2027, 8, 2), terms) is None  # sonraki güz takvimde yok
     app = SimpleNamespace(kind=InternshipKind.YAZ, internship_no=1, status=Status.BUROYA_GONDERILDI,
                           company_name="X", start_date=date(2026, 7, 6), end_date=date(2026, 8, 3), work_days=20,
                           saturday_included=False, paid=False, submitted_at=None, documents=[], checks=[],
-                          commission_note=None)
-    text = describe(app, 1, today=date(2026, 12, 26))
-    assert "03.10.2026 (bu tarih geçti)" in text and "bitti, 145 gün önce" in text
+                          commission_note=None, requests=[])
+    text = describe(app, 1, today=date(2026, 12, 26), periods=terms)
+    assert "13.10.2026 (bu tarih geçti)" in text and "bitti, 145 gün önce" in text
 
 
 def test_ogrenci_sitedeki_asama_adlarini_gorur():

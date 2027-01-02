@@ -80,6 +80,9 @@ export default function InfoPage() {
           <Step title="Hoca onayını bekle" when="Başlangıca 10 gün kaldı ve onay gelmediyse komisyona yaz">
             <p>Hoca başvurunu onaylar ya da düzeltme ister. Sonuç hem buraya bildirim olarak hem de e-postana gelir. Düzeltme istenirse notu oku, düzeltip yeniden gönder.</p>
           </Step>
+          <Step title="Formun aslını sekreterliğe ver" when="Onaydan sonra">
+            <p>Islak imzalı ve kaşeli kabul formunun aslını bölüm sekreterliğine teslim et.</p>
+          </Step>
           <Step title="Sigorta girişini kontrol et" when="Başlangıca 3 gün kala">
             <p>Onaydan sonra sigortanı fakülte yaptırır. e-Devlet'te <Ext href={SGK_URL}>4A işe giriş bildirgesi</Ext> sayfasından girişinin yapıldığını gör, sonra stajının bilgilerini <Ext href="https://obs.balikesir.edu.tr/">OBS</Ext>'deki staj bölümüne yaz.</p>
             <p className="note">Sigorta girişin görünmüyorsa staja başlama, hemen komisyona haber ver.</p>
@@ -87,15 +90,16 @@ export default function InfoPage() {
           <Step title="Stajını yap, defterini günü gününe yaz" when="Staj boyunca">
             <p>Her iş günü için deftere en az bir sayfa yaz ve sayfaları işyeri sorumlusuna imzalatıp kaşelet. Sicil fişini işyerine ver, staj sonunda onlar dolduracak.</p>
           </Step>
-          <Step title="Defteri yükle, sicil fişini elden ver" when="Defter yükleme stajın bitimine 1 gün kala açılır. İkisi için de son gün, bitişten 2 ay sonra">
+          <Step title="Defteri yükle, sicil fişini elden ver" when="Defter yükleme stajın bitimine 1 gün kala açılır. İkisi için de süre, stajı izleyen yarıyılın ilk 30 günü">
             <ul>
               <li><strong>Staj defteri:</strong> tek PDF olarak bu siteye yükle ve hocaya gönder. Kâğıt halini yalnızca hoca isterse verirsin.</li>
               <li><strong>Sicil fişi:</strong> işyerinin kaşeleyip kapattığı zarfı elden teslim et. Zarfın üstüne adını, öğrenci numaranı, bölümünü, işyerini ve staj tarihlerini yaz.</li>
             </ul>
-            <p>Komisyon farklı bir son gün duyurursa o tarih geçerlidir.</p>
+            <p>Yaz stajında bu, güz yarıyılının ilk 30 günüdür. Geciken dosya kabul edilmez. Son günün, başvurunun sayfasında yazar. Komisyon farklı bir son gün duyurursa o tarih geçerlidir.</p>
           </Step>
           <Step title="Sonucu bekle" when="Teslimden sonra">
             <p>Hoca defteri ve sicil fişini inceler. Defterde düzeltme isterse yenisini yüklersin. Onaylanınca stajın <Link to="/">Stajlarım</Link> sayfasında "Tamamlandı" olur.</p>
+            <p>Sonuca itirazın varsa, açıklandıktan sonra 5 iş günü içinde bölüm başkanlığına dilekçe ver.</p>
           </Step>
         </ol>
       </section>
@@ -175,7 +179,12 @@ export default function InfoPage() {
         </details>
         <details>
           <summary>Staj tarihim değişti ya da vazgeçtim. Ne yapmalıyım?</summary>
-          <p>En az 5 gün önceden dilekçeyle <BureauMail /> adresine bildir. Formda yazan gün sayısından fazla staj yapamazsın.</p>
+          <p>Başvurunun sayfasındaki "Değişiklik ve rapor" bölümünden talep aç, kararı komisyon verir. En az 5 gün önceden dilekçeyle <BureauMail /> adresine de bildir.</p>
+          <p>Değişiklik kabul edilirse yeni formu imzalatıp başvurunu yeniden gönderirsin. Yeni onay gelmeden staja başlama. Formda yazan gün sayısından fazla staj yapamazsın.</p>
+        </details>
+        <details>
+          <summary>Staj sırasında sağlık raporu alırsam?</summary>
+          <p>Raporu aldığın gün başvurunun sayfasındaki "Değişiklik ve rapor" bölümünden tarihlerini ve dosyasını gönder. Raporu <BureauMail /> adresine de sen ilet. Komisyon kabul ederse raporlu iş günleri stajdan sayılmaz, eksik kalan günleri sonra tamamlarsın.</p>
         </details>
       </section>
 

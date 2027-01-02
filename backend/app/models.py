@@ -36,6 +36,7 @@ class Status(str, enum.Enum):
     DEFTER_DUZELTME_ISTENDI = "defter_duzeltme_istendi"
     STAJ_ONAYLANDI = "staj_onaylandi"
     AKTARILDI = "aktarildi"
+    IPTAL = "iptal_edildi"  # öğrencinin iptal talebini komisyon kabul etti
 
 
 class DocKind(str, enum.Enum):
@@ -45,6 +46,7 @@ class DocKind(str, enum.Enum):
     DEFTER = "defter"
     SICIL = "sicil"
     TRANSKRIPT = "transkript"  # dönem içi stajda OBS transkripti
+    RAPOR = "rapor"  # staj sırasında alınan sağlık raporu (birden çok olabilir)
 
 
 class CalendarKind(str, enum.Enum):
@@ -140,6 +142,9 @@ class Application(Base):
     events: Mapped[list["StatusEvent"]] = relationship(
         back_populates="application", cascade="all, delete-orphan", order_by="StatusEvent.id"
     )
+    requests: Mapped[list["StudentRequest"]] = relationship(
+        back_populates="application", cascade="all, delete-orphan", order_by="StudentRequest.id"
+    )
 
 
 class Document(Base):
@@ -176,6 +181,41 @@ class StatusEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
     application: Mapped[Application] = relationship(back_populates="events")
+
+
+class RequestKind(str, enum.Enum):
+    DEGISIKLIK = "degisiklik"  # onaylanan stajın tarihi ya da işyeri değişecek
+    IPTAL = "iptal"
+    RAPOR = "rapor"  # staj sırasında alınan sağlık raporu
+
+
+class RequestStatus(str, enum.Enum):
+    BEKLIYOR = "bekliyor"
+    KABUL = "kabul"
+    RET = "ret"
+    GERI_CEKILDI = "geri_cekildi"
+
+
+class StudentRequest(Base):
+    """Onaylanan staj için öğrencinin açtığı talep; kararı komisyon verir."""
+
+    __tablename__ = "student_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
+    kind: Mapped[RequestKind] = mapped_column(Enum(RequestKind, native_enum=False))
+    status: Mapped[RequestStatus] = mapped_column(Enum(RequestStatus, native_enum=False), default=RequestStatus.BEKLIYOR)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    # Yalnızca sağlık raporunda: raporlu günler (ikisi de dahil) ve raporun dosyası
+    start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end: Mapped[date | None] = mapped_column(Date, nullable=True)
+    document_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"), nullable=True)
+    response: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resolved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    application: Mapped[Application] = relationship(back_populates="requests")
 
 
 class Dispatch(Base):

@@ -3,10 +3,14 @@ import type { Application, Status } from './api'
 /** Hocanın bakması gereken durumlar. */
 const AWAITING: Status[] = ['hoca_incelemesinde', 'defter_incelemede']
 
-export const isAwaiting = (a: Application) => AWAITING.includes(a.status)
+const pending = (a: Application) => a.requests.find((r) => r.status === 'bekliyor')
+
+export const isAwaiting = (a: Application) => AWAITING.includes(a.status) || !!pending(a)
 
 /** Başvurunun hocanın önüne son düştüğü an; düzeltilip geri gelen başvuruda yeniden gönderim zamanı. */
 export function waitingSince(a: Application): number {
+  const request = pending(a)
+  if (request) return new Date(request.created_at).getTime()
   const arrival = a.events.filter((e) => e.to_status === a.status).at(-1)?.created_at
   return new Date(arrival ?? a.submitted_at ?? a.created_at).getTime()
 }

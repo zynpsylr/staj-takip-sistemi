@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from '../App'
-import { api, fmtDateTime, type Application } from '../api'
+import { api, fmtDate, fmtDateTime, type Application } from '../api'
 import { AiNotice, appTitle, CommissionBadge, DocumentViewer, History, StatusBadge, Stepper } from '../components/common'
-import { DEFTER_OPEN, DefterUpload } from '../components/DefterUpload'
+import { RequestDecision, StudentRequests } from '../components/StudentRequests'
+import { DEFTER_OPEN, DefterUpload, todayTR } from '../components/DefterUpload'
 import { isAwaiting, nextInQueue, reviewQueue, waitingSince, warningCount } from '../reviewQueue'
 import './ApplicationDetail.css'
 
@@ -152,7 +153,7 @@ function Detail({ id }: { id: string }) {
             {app.submitted_at && <span className="muted small">Gönderim: {fmtDateTime(app.submitted_at)}</span>}
           </div>
         </div>
-        <Stepper status={app.status} student={!commission} />
+        {app.status !== 'iptal_edildi' && <Stepper status={app.status} student={!commission} />}
       </header>
       <section className="review-main">
         {commission && app.status === 'hoca_incelemesinde' && app.checks && <AiNotice checks={app.checks} />}
@@ -166,6 +167,9 @@ function Detail({ id }: { id: string }) {
           <p className="info">Bu başvuru henüz gönderilmedi. <Link to={`/basvuru/${app.id}/adim`}>Tamamla ve gönder</Link></p>
         )}
 
+        {!commission && ['onaylandi', 'buroya_gonderildi'].includes(app.status) && app.start_date > todayTR() && (
+          <p className="info info-sm">Islak imzalı kabul formunun aslını bölüm sekreterliğine teslim et.</p>
+        )}
         {!commission && SICIL.includes(app.status) && (
           <div className="info info-sm">
             {DEFTER_OPEN.includes(app.status) && (
@@ -174,6 +178,9 @@ function Detail({ id }: { id: string }) {
             <p>{app.sicil_received_at
               ? 'Sicil fişinin elden teslimi komisyon tarafından kaydedildi.'
               : 'Sicil fişini kapalı zarfla, kaşeli ve imzalı şekilde komisyona elden teslim et.'}</p>
+            {DEFTER_OPEN.includes(app.status) && <p>Defter ve sicil fişi için son gün: <strong>{app.handover_deadline
+              ? fmtDate(app.handover_deadline)
+              : app.kind === 'yaz' ? 'güz yarıyılının ilk 30 günü' : 'sonraki yarıyılın ilk 30 günü'}</strong></p>}
           </div>
         )}
 
@@ -206,6 +213,7 @@ function Detail({ id }: { id: string }) {
 
       <aside className="review-sidebar">
         {commission && queuedSince !== null && !isAwaiting(app) && <NextReview since={queuedSince} from={listUrl} />}
+        {commission ? <RequestDecision key={app.requests.length} app={app} onChange={setApp} /> : <StudentRequests app={app} onChange={setApp} />}
         {commission && app.status === 'hoca_incelemesinde' && (
           <div className="card decision-card">
             <label>
@@ -218,7 +226,7 @@ function Detail({ id }: { id: string }) {
             </div>
           </div>
         )}
-        {commission && app.status === 'onaylandi' && (
+        {commission && app.status === 'onaylandi' && !isAwaiting(app) && (
           <div className="card">
             <p>Onaylandı. <Link to="/staj-burosu">Staj Bürosu</Link> ekranından diğer onaylılarla birlikte gönderebilirsin.</p>
             <button className="secondary" onClick={() => {

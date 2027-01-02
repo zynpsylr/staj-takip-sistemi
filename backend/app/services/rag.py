@@ -65,11 +65,12 @@ OBSOLETE_LINES = {
 }
 
 # Güncel uygulamaya göre yeniden yazılan cümleler: el kitabı defterin de sekreterliğe verildiğini söylüyor;
-# artık defter sisteme yüklenir, aslı yalnızca hoca isterse elden verilir.
+# artık defter sisteme yüklenir, aslı yalnızca hoca isterse elden verilir. Süre de el kitabındaki iki ay değil,
+# yönergedeki "izleyen yarıyılın ilk otuz günü"dür.
 REWRITES = {
     "staj_el_kitabi.pdf": [(
-        re.compile(r"Staj Sicil Fişi zarfınız ve Staj Defterini Bölüm\s+Sekreterliğine teslim ediniz\.", re.I),
-        "Staj Sicil Fişi zarfınızı Bölüm Sekreterliğine teslim ediniz; staj defterini Staj Takip Sistemine "
+        re.compile(r"Stajı tamamladıktan sonra en geç iki ay içerisinde\s+Staj Sicil Fişi zarfınız ve Staj Defterini Bölüm\s+Sekreterliğine teslim ediniz\.", re.I),
+        "Stajı izleyen yarıyılın ilk otuz günü içinde Staj Sicil Fişi zarfınızı Bölüm Sekreterliğine teslim ediniz; staj defterini Staj Takip Sistemine "
         "yükleyiniz (defterin aslı yalnızca hoca isterse elden verilir).",
     ), (
         re.compile(r"Eğer iki staj yaptıysan ikisini birlikte teslim edebilirsiniz\.", re.I),
@@ -128,7 +129,7 @@ geçen Google Form, Teams ya da e-posta ile başvuru gibi kanalları önerme.
 dayan.
 - Kaynaklar çelişirse iki farklı cevap verme, tek cevap ver; öncelik sırası: 1) Komisyonun önceki cevabı, \
 2) Staj Takip Sistemi kullanım kuralları, 3) Bilgisayar Mühendisliği Staj El Kitabı, 4) Fakülte staj yönergesi. \
-Öncelikli kaynakla çelişen eski bilgiyi (ör. uzaktan eğitim dönemi notları, yönergedeki otuz günlük teslim süresi) \
+Öncelikli kaynakla çelişen eski bilgiyi (ör. uzaktan eğitim dönemi notları, el kitabındaki iki aylık teslim süresi) \
 hiç yazma.
 - ÖĞRENCİNİN KAYITLARI'nda hesaplanmış tarih ve gün sayıları varsa onları aynen kullan; kendin hesaplama. Yalnızca \
 "TAMAMLANAN" günleri tamamlanmış say; devam eden ya da incelemedeki staj varsa gün sorularında onu da kısaca an. Durumları sitedeki aşama adlarıyla anlat (Başvuru formları > Hoca onayı > \

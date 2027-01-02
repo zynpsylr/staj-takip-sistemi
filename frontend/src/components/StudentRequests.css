@@ -1,0 +1,11 @@
+.request-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.request-list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.request-list li:first-child { padding-top: 0; }
+.request-list p, .request-reason { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.request-reason { margin-bottom: 12px; }
+.request-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.request-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; }
+.requests .file-name { overflow-wrap: anywhere; }
+.requests .note { margin: 0 0 12px; }
+.request-list .note { margin: 8px 0 0; }
+.request-send { justify-content: flex-end; }

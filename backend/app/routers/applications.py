@@ -1,17 +1,18 @@
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from ..config import get_settings
 from ..db import get_db
-from ..models import Application, DocKind, Document, InternshipKind, Notification, Role, Status, User
-from ..schemas import ApplicationIn, ApplicationOut, NotificationOut, ReviewIn
+from ..models import (Application, DocKind, Document, InternshipKind, Notification, RequestKind, RequestStatus, Role, Status,
+                      StatusEvent, StudentRequest, User)
+from ..schemas import ApplicationIn, ApplicationOut, NotificationOut, RequestIn, ReviewIn
 from ..security import current_user, student_only
-from ..services import submission_policy, workflow
-from ..services.review import active_doc, fill_dates, run_checks, save_upload
+from ..services import student_requests, submission_policy, workflow
+from ..services.review import active_doc, fill_dates, load_periods, run_checks, save_upload
 
 router = APIRouter(prefix="/api", tags=["öğrenci"])
 
@@ -27,8 +28,16 @@ def to_out(app: Application, *, show_sicil: bool = True) -> ApplicationOut:
         out.checks = [c for c in out.checks if c.get("no") != 13]
     if show_sicil:
         out.bureau_state = workflow.bureau_state(app)
+        report = student_requests.pending(app)
+        if report and report.kind == RequestKind.RAPOR:
+            periods = load_periods(object_session(app))
+            shown = next(r for r in out.requests if r.id == report.id)
+            shown.missed_days = student_requests.missed_days(app, report, periods)
+            shown.suggested_end = student_requests.suggested_end(app, report, periods)
     else:
         out.documents = [d for d in out.documents if d.kind != DocKind.SICIL]
+        if app.status in END_STATUSES:
+            out.handover_deadline = submission_policy.handover_deadline(app.end_date, load_periods(object_session(app)))
     return out
 
 
@@ -176,6 +185,8 @@ def submit_defter(app_id: int, user: User = Depends(student_only), db: Session =
     app = own_app(db, app_id, user)
     if app.status not in END_STATUSES:
         raise HTTPException(409, "Bu başvuru için şu an defter gönderilemez")
+    if student_requests.pending(app):
+        raise HTTPException(409, "Bekleyen talebin sonuçlanmadan defter gönderilemez.")
     ensure_internship_ended(app)
     # Sicil fişi kapalı zarfla elden de getirilebilir; hoca tarayıp kendisi yükler. Zorunlu olan defter.
     doc = active_doc(app, DocKind.DEFTER)
@@ -191,6 +202,67 @@ def submit_defter(app_id: int, user: User = Depends(student_only), db: Session =
                 raise HTTPException(400, "Düzeltme isteğinden sonra yeni defter PDF’si yükleyin.")
     note = "Öğrenci defteri düzeltip yeniden gönderdi" if app.status == Status.DEFTER_DUZELTME_ISTENDI else None
     workflow.transition(db, app, Status.DEFTER_INCELEMEDE, user, note)
+    db.commit()
+    db.refresh(app)
+    return to_out(app, show_sicil=False)
+
+
+def open_request(db: Session, app: Application, kind: RequestKind, user: User, **fields) -> ApplicationOut:
+    request = StudentRequest(application=app, kind=kind, status=RequestStatus.BEKLIYOR, **fields)
+    db.add(request)
+    name = student_requests.NAMES[kind]
+    db.add(StatusEvent(application=app, from_status=app.status, to_status=app.status, actor_id=user.id,
+                       note=f"{name} gönderildi"))
+    # Rapor bir sağlık verisidir: gerekçe ve ayrıntı bildirime ya da e-postaya yazılmaz
+    workflow.notify_commission(db, app, f"{workflow.app_title(app)} ({app.student_no}): {name.lower().replace('i̇', 'i')} "
+                                        "gönderildi, incelemeni bekliyor.")
+    db.commit()
+    db.refresh(app)
+    return to_out(app, show_sicil=False)
+
+
+@router.post("/applications/{app_id}/requests", response_model=ApplicationOut, status_code=201)
+def create_request(app_id: int, body: RequestIn, user: User = Depends(student_only), db: Session = Depends(get_db)):
+    """Onaylanan staj için değişiklik ya da iptal talebi. Kararı komisyon verir; o zamana kadar staj aynen sürer."""
+    app = own_app(db, app_id, user)
+    if problem := student_requests.problem(app, body.kind):
+        raise HTTPException(409, problem)
+    return open_request(db, app, body.kind, user, reason=body.reason)
+
+
+@router.post("/applications/{app_id}/reports", response_model=ApplicationOut, status_code=201)
+def create_report(app_id: int, start: date = Form(...), end: date = Form(...), file: UploadFile = File(...),
+                  user: User = Depends(student_only), db: Session = Depends(get_db)):
+    """Staj sırasında alınan sağlık raporu: raporlu günler ve raporun dosyası."""
+    app = own_app(db, app_id, user)
+    if problem := student_requests.problem(app, RequestKind.RAPOR):
+        raise HTTPException(409, problem)
+    if end < start:
+        raise HTTPException(400, "Raporun bitişi başlangıcından önce olamaz.")
+    if start > app.end_date or end < app.start_date:
+        raise HTTPException(400, "Rapor tarihleri staj tarihlerine denk gelmiyor.")
+    if (end - start).days > 365:
+        raise HTTPException(400, "Rapor tarihlerini kontrol et.")
+    doc = save_upload(db, app, DocKind.RAPOR, file, user, replace=False)
+    db.flush()
+    return open_request(db, app, RequestKind.RAPOR, user, start=start, end=end, document_id=doc.id)
+
+
+@router.delete("/applications/{app_id}/requests/{request_id}", response_model=ApplicationOut)
+def withdraw_request(app_id: int, request_id: int, user: User = Depends(student_only), db: Session = Depends(get_db)):
+    """Öğrenci, komisyon karar vermeden talebini geri çeker."""
+    app = own_app(db, app_id, user)
+    request = next((r for r in app.requests if r.id == request_id), None)
+    if request is None:
+        raise HTTPException(404, "Talep bulunamadı")
+    if request.status != RequestStatus.BEKLIYOR:
+        raise HTTPException(409, "Sonuçlanan talep geri çekilemez")
+    request.status, request.resolved_at = RequestStatus.GERI_CEKILDI, datetime.now(timezone.utc)
+    for d in app.documents:
+        if d.id == request.document_id:
+            d.active = False
+    db.add(StatusEvent(application=app, from_status=app.status, to_status=app.status, actor_id=user.id,
+                       note=f"{student_requests.NAMES[request.kind]} geri çekildi"))
     db.commit()
     db.refresh(app)
     return to_out(app, show_sicil=False)

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, fmtDate, type Application, type Status } from '../api'
 import { nextStep, STUDENT_PHASE_TITLES, studentPhaseIndex } from '../components/common'
+import { pendingRequest, REQUEST_NAMES } from '../components/StudentRequests'
 import { DEFTER_OPEN } from '../components/DefterUpload'
 import { useAuth } from '../App'
 import { draftKey } from './ApplicationWizard'
@@ -9,6 +10,8 @@ import './StudentHome.css'
 
 const SGK_URL = 'https://www.turkiye.gov.tr/sosyal-guvenlik-4a-ise-giris-cikis-bildirgesi'
 const DONE: Status[] = ['staj_onaylandi', 'aktarildi']
+/** Geçmişte görünenler: tamamlanan ve iptal edilen stajlar. */
+const CLOSED: Status[] = [...DONE, 'iptal_edildi']
 const PRE_START_STATES: Status[] = ['onaylandi', 'buroya_gonderildi', 'imzali_belge_yuklendi']
 /** Öğrencinin "Staj" adımı: bu adımda hem SGK hem defter yükleme düğmesi görünür. */
 const STAJ_STEP: Status[] = [...PRE_START_STATES, 'defter_bekleniyor']
@@ -95,8 +98,8 @@ export default function StudentHome() {
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
   const all = apps ?? []
   const drafts = all.filter((a) => a.status === 'taslak').sort((a, b) => b.id - a.id)
-  const history = all.filter((a) => DONE.includes(a.status)).sort((a, b) => b.id - a.id)
-  const ongoing = all.filter((a) => a.status !== 'taslak' && !DONE.includes(a.status)).sort((a, b) => b.id - a.id)
+  const history = all.filter((a) => CLOSED.includes(a.status)).sort((a, b) => b.id - a.id)
+  const ongoing = all.filter((a) => a.status !== 'taslak' && !CLOSED.includes(a.status)).sort((a, b) => b.id - a.id)
   const draftCount = drafts.length + (localDraft ? 1 : 0)
 
   return (
@@ -116,6 +119,7 @@ export default function StudentHome() {
       {ongoing.map((a) => {
         const action = getAction(a, today)
         const hint = getHint(a, action)
+        const request = pendingRequest(a)
         return (
           <section key={a.id} className="ongoing-card">
             <div className="ongoing-head">
@@ -138,6 +142,7 @@ export default function StudentHome() {
             </div>
             <Segments status={a.status} />
             {hint && <p className="ongoing-hint"><span aria-hidden="true">⚠</span> {hint}</p>}
+            {request && <p className="ongoing-hint">{REQUEST_NAMES[request.kind]}: komisyonun kararı bekleniyor.</p>}
           </section>
         )
       })}
@@ -183,7 +188,9 @@ export default function StudentHome() {
                 <div className="row-main">
                   <div className="row-title-line">
                     <Link to={'/basvuru/' + a.id} className="row-title">{a.company_name || kindLabel(a)}</Link>
-                    <span className="badge badge-phase-done">✓ Tamamlandı</span>
+                    {a.status === 'iptal_edildi'
+                      ? <span className="badge badge-iptal_edildi">İptal edildi</span>
+                      : <span className="badge badge-phase-done">✓ Tamamlandı</span>}
                   </div>
                   <p className="muted row-sub">{kindLabel(a)} · {a.work_days} iş günü{dates(a)}</p>
                 </div>
