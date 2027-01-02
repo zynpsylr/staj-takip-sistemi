@@ -179,12 +179,12 @@ export default function InfoPage() {
         </details>
         <details>
           <summary>Staj tarihim değişti ya da vazgeçtim. Ne yapmalıyım?</summary>
-          <p>Başvurunun sayfasındaki "Değişiklik ve rapor" bölümünden talep aç, kararı komisyon verir. En az 5 gün önceden dilekçeyle <BureauMail /> adresine de bildir.</p>
+          <p>Başvurunun sayfasındaki "Değişiklik iste" ya da "Stajı iptal et" butonundan talep aç, kararı komisyon verir. En az 5 gün önceden dilekçeyle <BureauMail /> adresine de bildir.</p>
           <p>Değişiklik kabul edilirse yeni formu imzalatıp başvurunu yeniden gönderirsin. Yeni onay gelmeden staja başlama. Formda yazan gün sayısından fazla staj yapamazsın.</p>
         </details>
         <details>
           <summary>Staj sırasında sağlık raporu alırsam?</summary>
-          <p>Raporu aldığın gün başvurunun sayfasındaki "Değişiklik ve rapor" bölümünden tarihlerini ve dosyasını gönder. Raporu <BureauMail /> adresine de sen ilet. Komisyon kabul ederse raporlu iş günleri stajdan sayılmaz, eksik kalan günleri sonra tamamlarsın.</p>
+          <p>Raporu aldığın gün başvurunun sayfasındaki "Sağlık raporu bildir" butonundan tarihlerini ve dosyasını gönder. Raporu <BureauMail /> adresine de sen ilet. Komisyon kabul ederse raporlu iş günleri stajdan sayılmaz, eksik kalan günleri sonra tamamlarsın.</p>
         </details>
       </section>
 

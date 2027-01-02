@@ -16,9 +16,9 @@ Teslim süresi: Staj defteri (sisteme yükleyerek) ve sicil fişi (kapalı zarfl
 
 Kabul formunun aslı: Hoca başvuruyu onayladıktan sonra öğrenci, ıslak imzalı ve kaşeli kabul formunun (EK-1 ya da EK-1A) aslını Bölüm Sekreterliğine teslim eder.
 
-Değişiklik ve iptal: Onaylanan stajın tarihi ya da işyeri değişecekse veya staj iptal edilecekse öğrenci başvurunun sayfasındaki "Değişiklik ve rapor" bölümünden talep açar; kararı komisyon verir. Değişiklik talebi staj başlamadan önce açılır. Kabul edilirse öğrenci bilgileri günceller, yeni formu imzalatıp yeniden gönderir ve yeni onay gelmeden staja başlamaz. Ayrıca en az 5 gün önceden dilekçeyle mfstaj@balikesir.edu.tr adresine de bildirir.
+Değişiklik ve iptal: Onaylanan stajın tarihi ya da işyeri değişecekse veya staj iptal edilecekse öğrenci başvurunun sayfasındaki "Değişiklik iste" ya da "Stajı iptal et" butonundan talep açar; kararı komisyon verir. Değişiklik talebi staj başlamadan önce açılır. Kabul edilirse öğrenci bilgileri günceller, yeni formu imzalatıp yeniden gönderir ve yeni onay gelmeden staja başlamaz. Ayrıca en az 5 gün önceden dilekçeyle mfstaj@balikesir.edu.tr adresine de bildirir.
 
-Sağlık raporu: Staj sırasında rapor alan öğrenci, raporu aldığı gün başvurunun sayfasındaki "Değişiklik ve rapor" bölümünden rapor tarihlerini ve dosyasını gönderir, raporu staj bürosuna da (mfstaj@balikesir.edu.tr) kendisi iletir. Komisyon kabul ederse raporlu iş günleri stajdan sayılmaz ve eksik günler sonra tamamlanır.
+Sağlık raporu: Staj sırasında rapor alan öğrenci, raporu aldığı gün başvurunun sayfasındaki "Sağlık raporu bildir" butonundan rapor tarihlerini ve dosyasını gönderir, raporu staj bürosuna da (mfstaj@balikesir.edu.tr) kendisi iletir. Komisyon kabul ederse raporlu iş günleri stajdan sayılmaz ve eksik günler sonra tamamlanır.
 
 Sonuca itiraz: Staj değerlendirme sonucuna, ilan edildiği tarihten itibaren 5 iş günü içinde bölüm başkanlığına dilekçeyle itiraz edilir.
 

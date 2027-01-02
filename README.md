@@ -159,7 +159,7 @@ Gerçek kullanımda `DEMO_MODE` kapalı olmalıdır.
   → tamamlanan stajlar Başvurular › Tamamlananlar sekmesinde listelenir ve Excel olarak indirilir
 ```
 
-Onaydan sonra öğrenci başvuru sayfasındaki **Değişiklik ve rapor** bölümünden talep açar, hoca sonuçlandırır:
+Onaydan sonra öğrenci başvuru sayfasındaki küçük butonlardan talep açar, hoca sonuçlandırır:
 
 - **Değişiklik** (staj başlamadan): kabul edilirse eski imzalı formlar geçersiz olur, başvuru düzeltmeye döner; yeniden
   onaylanınca büroya da yeniden gönderilir.

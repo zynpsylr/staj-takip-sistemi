@@ -83,9 +83,17 @@ export function StudentRequests({ app, onChange }: { app: Application; onChange:
   const ready = form === 'rapor' ? !!(start && end && file && start <= end) : !!reason.trim()
   const soon = form !== 'rapor' && (Date.parse(app.start_date) - Date.parse(today)) / 86_400_000 < 5
 
+  const buttons = !form && choices.length > 0 && (
+    <div className="request-choices">
+      {choices.map(([kind, label]) => <button key={kind} type="button" className="secondary request-open" onClick={() => show(kind)}>{label}</button>)}
+    </div>
+  )
+  // Talep yokken yalnızca küçük butonlar görünür; form tıklanınca açılır.
+  if (!form && !app.requests.length) return <div className="requests">{buttons}</div>
+
   return (
     <div className="card requests">
-      <h2>Değişiklik ve rapor</h2>
+      {app.requests.length > 0 && <h2>Taleplerin</h2>}
       {app.requests.length > 0 && <ul className="request-list">{app.requests.map((r) => <RequestRow key={r.id} request={r} />)}</ul>}
       {waiting && open && (
         <button type="button" className="secondary" disabled={busy}
@@ -93,14 +101,10 @@ export function StudentRequests({ app, onChange }: { app: Application; onChange:
           Talebi geri çek
         </button>
       )}
-      {!form && choices.length > 0 && (
-        <div className="request-choices">
-          {choices.map(([kind, label]) => <button key={kind} type="button" className="secondary" onClick={() => show(kind)}>{label}</button>)}
-        </div>
-      )}
+      {buttons}
       {form && (
         <form onSubmit={(e) => { e.preventDefault(); void send() }}>
-          <h3>{REQUEST_NAMES[form]}</h3>
+          <h2>{REQUEST_NAMES[form]}</h2>
           {form === 'rapor' ? (
             <>
               <div className="request-dates">
