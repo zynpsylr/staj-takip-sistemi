@@ -60,8 +60,7 @@ export function Login() {
 
   return (
     <form className="card narrow" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget; run(() => submit(form)) }}>
-      <div className="brand login-brand">Staj Takip Sistemi</div>
-      <h1>Giriş</h1>
+      <h1>Giriş yap</h1>
       <label>Okul e-postası<input name="email" type="email" required autoComplete="username" /></label>
       <label>Şifre<input name="password" type="password" required autoComplete="current-password" /></label>
       {error && <p className="error">{error}</p>}

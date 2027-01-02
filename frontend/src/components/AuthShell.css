@@ -1,0 +1,38 @@
+main:has(> .auth) { max-width: none; padding: 0; }
+.auth { --logo-teal: #5fd0d3; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; }
+.auth-plain { display: block; min-height: 0; }
+.auth-plain .auth-side { display: none; }
+
+.auth-brand { display: flex; align-items: center; gap: 14px; }
+.auth-brand img { flex: none; border-radius: 50%; }
+.auth-brand div { display: grid; line-height: 1.35; }
+.auth-brand strong { font-size: 1.15rem; }
+.auth-brand span { font-size: var(--fs-meta); }
+
+.auth-side { display: flex; flex-direction: column; justify-content: space-between; gap: 36px; padding: 44px clamp(32px, 5vw, 80px); background: var(--navy); color: #fff; }
+.auth-title { max-width: 17em; margin: 0 0 30px; font-size: clamp(1.5rem, 2.3vw, 2rem); font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; text-wrap: balance; }
+.auth-process ol { margin: 0; padding: 0; list-style: none; }
+.auth-process li { position: relative; display: grid; padding: 0 0 20px 32px; }
+.auth-process li::before { content: ''; position: absolute; left: 0; top: 5px; width: 13px; height: 13px; box-sizing: border-box; border: 2px solid var(--logo-teal); border-radius: 50%; }
+.auth-process li:not(:last-child)::after { content: ''; position: absolute; left: 5.5px; top: 22px; bottom: 0; width: 2px; background: #ffffff38; }
+.auth-process li:last-child { padding-bottom: 0; }
+.auth-process li:last-child::before { background: var(--logo-teal); }
+.auth-process li span { color: #d3deeb; font-size: var(--fs-meta); }
+.auth-info { align-self: flex-start; color: #fff; text-underline-offset: 3px; }
+.auth-side :focus-visible { outline-color: #fff; }
+
+.auth-form { display: grid; align-content: center; justify-items: center; padding: 32px 24px; }
+.auth-form > .narrow { width: 100%; margin: 0; padding: 26px 28px; }
+
+.public-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; color: var(--navy); }
+.public-head .auth-brand img { width: 48px; height: 48px; }
+
+@media (max-width: 820px) {
+  .auth { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .auth-side { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 16px 20px; }
+  .auth-side .auth-brand img { width: 46px; height: 46px; }
+  .auth-process { display: none; }
+  .auth-info { align-self: center; font-size: var(--fs-meta); }
+  .auth-form { align-content: start; padding: 20px 14px 32px; }
+  .auth-form > .narrow { padding: 20px 18px; }
+}

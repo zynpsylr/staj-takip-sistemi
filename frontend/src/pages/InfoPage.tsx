@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../App'
 import { download } from '../api'
 import './InfoPage.css'
 
@@ -42,11 +43,13 @@ function DocRow({ name, note, file, onDownload }: { name: string; note: string; 
 
 /** Staj hakkında: süreç, belgeler ve sık sorulanlar. Kaynak: bölüm staj el kitabı, BAÜN staj yönergesi, resmî formlar. */
 export default function InfoPage() {
+  const { user } = useAuth()
   const [error, setError] = useState('')
-  const blank = (kind: string, name: string) => () => {
+  // Boş resmî formlar girişle iner; girişsiz ziyaretçiye simge gösterilmez.
+  const blank = (kind: string, name: string) => user ? () => {
     setError('')
     download('/api/forms/blank/' + kind, name + '.pdf').catch(() => setError('Form indirilemedi. Biraz sonra yeniden dene.'))
-  }
+  } : undefined
 
   return (
     <div className="info-page">
@@ -99,7 +102,7 @@ export default function InfoPage() {
 
       <section className="card" id="belgeler">
         <h2>Belgeler ve formlar</h2>
-        <p className="section-note">EK-1, EK-1A ve EK-2'yi başvururken site senin bilgilerinle doldurur. Boş halleri bakmak isteyenler için.</p>
+        <p className="section-note">EK-1, EK-1A ve EK-2'yi başvururken site senin bilgilerinle doldurur. {user ? 'Boş halleri bakmak isteyenler için.' : 'Boş hallerini giriş yapınca indirebilirsin.'}</p>
         {error && <p className="error" role="alert">{error}</p>}
 
         <h3>Başvururken</h3>
@@ -186,6 +189,7 @@ export default function InfoPage() {
           <li><Ext href="https://mf.balikesir.edu.tr/staj-evraklari">Fakültenin staj evrakları sayfası</Ext></li>
         </ul>
         <p className="muted small">Bu sayfa yukarıdaki kaynaklardan derlendi. Bir çelişki görürsen resmî belgeler ve komisyonun duyuruları geçerlidir.</p>
+        {!user && <p className="muted small">Ders projesidir, Balıkesir Üniversitesi'nin resmî sitesi değildir.</p>}
       </section>
     </div>
   )

@@ -11,6 +11,7 @@ import CommissionHome from './pages/CommissionHome'
 import InternshipBureau from './pages/InternshipBureau'
 import { ForgotPassword, Login, Register, ResetPassword, Verify } from './pages/Auth'
 import StudentHome from './pages/StudentHome'
+import AuthShell, { PublicHeader } from './components/AuthShell'
 import { NotificationBell, UserFoot } from './components/Topbar'
 
 interface AuthState {
@@ -115,11 +116,14 @@ export default function App() {
               )}
               <main>
                 <Routes>
-                  <Route path="/giris" element={<Login />} />
-                  <Route path="/kayit" element={<Register />} />
-                  <Route path="/dogrula" element={<Verify />} />
-                  <Route path="/sifremi-unuttum" element={<ForgotPassword />} />
-                  <Route path="/sifre-yenile" element={<ResetPassword />} />
+                  <Route element={<AuthShell />}>
+                    <Route path="/giris" element={<Login />} />
+                    <Route path="/kayit" element={<Register />} />
+                    <Route path="/dogrula" element={<Verify />} />
+                    <Route path="/sifremi-unuttum" element={<ForgotPassword />} />
+                    <Route path="/sifre-yenile" element={<ResetPassword />} />
+                  </Route>
+                  {!user && <Route path="/bilgi" element={<><PublicHeader /><InfoPage /></>} />}
                   {!user && <Route path="*" element={<Navigate to="/giris" replace />} />}
                   {user?.role === 'student' && (
                     <>
