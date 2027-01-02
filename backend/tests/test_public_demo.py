@@ -76,13 +76,14 @@ def test_ornek_tarihler_bugune_gore(day):
 @pytest.mark.parametrize("day", [date(2026, 8, 25), date(2026, 9, 20), date(2026, 12, 27), date(2027, 2, 10), date(2027, 7, 10)])
 def test_ornek_ogrencinin_defter_suresi_gecmemis(client, day):
     from app.services.review import load_periods
-    from app.services.student_context import add_months
+    from app.services.submission_policy import handover_deadline
     with SessionLocal() as db:
         periods = load_periods(db)
     kind, start, weekdays = demo_data.recent_internship(day, periods)
     end = demo_data.cal.compute_end_date(start, 20, periods, False, weekdays)
     assert start.weekday() == 0 and end < day
-    assert (add_months(end, 2) - day).days >= 15
+    due = handover_deadline(end, periods)  # 2027 güz yarıyılı başlangıç takviminde yok
+    assert due is None or (due - day).days >= 15
     assert (kind.value == "donem_ici") == bool(weekdays)
 
 

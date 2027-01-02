@@ -1,5 +1,5 @@
 main:has(> .auth) { max-width: none; padding: 0; }
-.auth { --logo-teal: #5fd0d3; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; }
+.auth { --logo-teal: #5fd0d3; display: grid; grid-template-columns: minmax(340px, 3fr) minmax(0, 5fr); min-height: 100vh; }
 .auth-plain { display: block; min-height: 0; }
 .auth-plain .auth-side { display: none; }
 

@@ -15,7 +15,9 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..models import Application, DocKind, InternshipKind, Status, User
-from .submission_policy import MIN_LEAD_DAYS, NORMAL_LEAD_DAYS
+from . import student_requests
+from .review import load_periods
+from .submission_policy import MIN_LEAD_DAYS, NORMAL_LEAD_DAYS, handover_deadline
 
 S = Status
 
@@ -47,9 +49,12 @@ def status_label(status: Status) -> str:
         return "Düzeltme istendi"
     if status == S.DEFTER_DUZELTME_ISTENDI:
         return "Defter düzeltme istendi"
+    if status == S.IPTAL:
+        return "İptal edildi"
     return phase(status)[1]
 
 
+SEKRETERLIK = "Islak imzalı kabul formunun aslını bölüm sekreterliğine ver."
 SGK = "Staja başlamadan önce e-Devlet'ten SGK girişini kontrol et; giriş yoksa staja başlama."
 DEFTER = ("Staj bitince staj defterini yükleyip hocaya gönder; sicil fişini firma doldurup kapalı zarfla verir, "
           "zarfı elden teslim et.")
@@ -58,14 +63,15 @@ NEXT_STEP = {
     S.TASLAK: "Formları doldur, EK-1'i işyerine imzalatıp kaşelet, yükle ve başvuruyu gönder.",
     S.DUZELTME_ISTENDI: "Hoca düzeltme istedi: notu oku, düzeltip yeniden gönder.",
     S.HOCA_INCELEMESINDE: "Başvurun hocanın incelemesinde; bir şey yapman gerekmiyor. Sonuç e-postayla da gelir.",
-    S.ONAYLANDI: f"{SGK} {DEFTER}",
-    S.BUROYA_GONDERILDI: f"{SGK} {DEFTER}",
+    S.ONAYLANDI: f"{SEKRETERLIK} {SGK} {DEFTER}",
+    S.BUROYA_GONDERILDI: f"{SEKRETERLIK} {SGK} {DEFTER}",
     S.IMZALI_BELGE_YUKLENDI: f"{SGK} {DEFTER}",
     S.DEFTER_BEKLENIYOR: "Staj defterini yükleyip hocaya gönder; sicil fişini kapalı zarfla elden teslim et.",
     S.DEFTER_INCELEMEDE: "Defterin hocanın incelemesinde; bir şey yapman gerekmiyor.",
     S.DEFTER_DUZELTME_ISTENDI: "Hoca defterde düzeltme istedi: notu oku, defteri yeniden yükle.",
     S.STAJ_ONAYLANDI: "Staj süreci tamamlandı.",
     S.AKTARILDI: "Staj süreci tamamlandı.",
+    S.IPTAL: "Bu staj iptal edildi; toplam güne sayılmaz. Yeni staj için yeni başvuru yap.",
 }
 
 DOC_NAMES = {DocKind.EK1: "imzalı EK-1/EK-1A", DocKind.EK2: "imzalı EK-2", DocKind.DEFTER: "staj defteri",
@@ -92,12 +98,6 @@ def _missing_docs(app: Application) -> list[str]:
     return [DOC_NAMES[k] for k in need if k not in have]
 
 
-def add_months(d: date, months: int) -> date:
-    y, m = divmod(d.month - 1 + months, 12)
-    month_days = [31, 29 if (d.year + y) % 4 == 0 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-    return date(d.year + y, m + 1, min(d.day, month_days[m]))
-
-
 DEFTER_WAITING = {S.ONAYLANDI, S.BUROYA_GONDERILDI, S.IMZALI_BELGE_YUKLENDI, S.DEFTER_BEKLENIYOR,
                   S.DEFTER_DUZELTME_ISTENDI}
 
@@ -112,11 +112,12 @@ def timing(app: Application, today: date) -> str:
     return f" (bitti, {(today - app.end_date).days} gün önce)"
 
 
-def describe(app: Application, n: int, today: date | None = None) -> str:
+def describe(app: Application, n: int, today: date | None = None, periods=()) -> str:
     kind = "yaz stajı (EK-1)" if app.kind == InternshipKind.YAZ else "dönem içi staj (EK-1A)"
     lines = [
         f"Staj kaydı {n}: {app.internship_no}. staj, {kind}",
-        f"- Durum: {status_label(app.status)} (aşama {phase(app.status)[0]}/5: {phase(app.status)[1]})",
+        f"- Durum: {status_label(app.status)}"
+        + ("" if app.status == S.IPTAL else f" (aşama {phase(app.status)[0]}/5: {phase(app.status)[1]})"),
         f"- İşyeri: {app.company_name or 'girilmemiş'}",
         f"- Tarihler: {_d(app.start_date)} - {_d(app.end_date)}, {app.work_days:g} iş günü"
         + (", cumartesi dahil" if app.saturday_included else "") + timing(app, today or date.today()),
@@ -126,11 +127,15 @@ def describe(app: Application, n: int, today: date | None = None) -> str:
         lines.append(f"- Gönderim süresi: en geç {app.start_date - timedelta(days=NORMAL_LEAD_DAYS):%d.%m.%Y} önerilir; "
                      f"{app.start_date - timedelta(days=MIN_LEAD_DAYS):%d.%m.%Y} sonrasında başvuru gönderilemez")
     if app.status in DEFTER_WAITING and app.end_date:
-        due = add_months(app.end_date, 2)
-        late = " (bu tarih geçti)" if (today or date.today()) > due else ""
-        lines.append(f"- Defter ve sicil fişi son teslim (bitişten 2 ay sonra, el kitabı kuralı): {due:%d.%m.%Y}{late}")
+        due = handover_deadline(app.end_date, periods)
+        late = " (bu tarih geçti)" if due and (today or date.today()) > due else ""
+        lines.append("- Defter ve sicil fişi son teslim (stajı izleyen yarıyılın ilk 30 günü): "
+                     + (f"{due:%d.%m.%Y}{late}" if due else "izleyen yarıyılın başlangıcı takvimde henüz yok"))
     if app.submitted_at:
         lines.append(f"- Gönderilme: {app.submitted_at:%d.%m.%Y}")
+    request = student_requests.pending(app)
+    if request:
+        lines.append(f"- {student_requests.NAMES[request.kind]}: komisyonun kararını bekliyor")
     missing = _missing_docs(app)
     if missing:
         lines.append("- Eksik belgeler: " + ", ".join(missing))
@@ -179,7 +184,8 @@ def student_summary(db: Session, user: User) -> str:
                 "menüdeki \"Yeni başvuru\" ile formları doldur, EK-1'i işyerine imzalatıp kaşelet, yükle ve gönder.")
     done = sum(a.work_days for a in apps if a.status in DONE)
     planned = sum(a.work_days for a in apps if a.status in IN_PROGRESS)
-    parts = [describe(a, i) for i, a in enumerate(apps, 1)]
+    periods = load_periods(db)
+    parts = [describe(a, i, periods=periods) for i, a in enumerate(apps, 1)]
     left_now = max(total - done, 0)
     summary = (f"Gün özeti: zorunlu toplam {total} iş günü. Komisyonca kabul edilip TAMAMLANAN: {done:g} gün. "
                f"Şu an eksik: {left_now:g} gün.")

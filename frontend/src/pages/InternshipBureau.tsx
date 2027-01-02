@@ -1,5 +1,6 @@
 import { MailCompose } from '../components/MailCompose'
 import { mergeDraft, type Draft } from '../mailDraft'
+import { pendingRequest, REQUEST_NAMES } from '../components/StudentRequests'
 import { ViewSwitch } from '../components/ViewSwitch'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -142,7 +143,8 @@ export default function InternshipBureau() {
               <li key={row.id}>
                 <input type="checkbox" aria-label={`${row.full_name} seç`} checked={selected.includes(row.id)}
                   disabled={locked} onChange={() => toggle(row.id)} />
-                <div><Link to={`/basvuru/${row.id}`}>{row.full_name}</Link><div className="muted small">{row.student_no} · {row.company_name}</div></div>
+                <div><Link to={`/basvuru/${row.id}`}>{row.full_name}</Link><div className="muted small">{row.student_no} · {row.company_name}</div>
+                  {pendingRequest(row) && <div className="warn small">{REQUEST_NAMES[pendingRequest(row)!.kind]} bekliyor, göndermeden önce sonuçlandır</div>}</div>
                 <div className="muted small">{fmtDate(row.start_date)} – {fmtDate(row.end_date)}</div>
               </li>
             ))}

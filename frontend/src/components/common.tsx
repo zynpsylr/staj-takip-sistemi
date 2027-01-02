@@ -147,6 +147,7 @@ const DOC_LABELS: Record<Doc['kind'], string> = {
   defter: 'Staj defteri',
   sicil: 'Staj sicil fişi',
   transkript: 'Transkript',
+  rapor: 'Sağlık raporu',
 }
 
 /** Kayıtların adı: "Öğrenci adı - Şirket adı". */
@@ -157,7 +158,7 @@ export const docLabel = (doc: Doc['kind'], kind: Application['kind']) =>
   doc === 'ek1' && kind === 'donem_ici' ? 'EK-1A (imzalı)' : DOC_LABELS[doc]
 
 const FORM_KINDS: Doc['kind'][] = ['ek1', 'imzali_kabul', 'ek2']
-const LATER: Doc['kind'][] = ['defter', 'sicil', 'transkript']
+const LATER: Doc['kind'][] = ['defter', 'sicil', 'transkript', 'rapor']
 
 /** Belgeleri indirmeden sayfanın içinde gösterir. Yalnızca yüklenmiş belgeler görünür. */
 export function DocumentViewer({ docs, kind, appId, studentNo, summaryUrl }: { docs: Doc[]; kind: Application['kind']; appId?: number; studentNo?: string; summaryUrl?: string }) {
@@ -297,7 +298,7 @@ export function History({ app, student = false, newestFirst = false }: { app: Ap
   // Durumu değiştirmeyen kayıtlar (sicil fişi teslimi, sonradan büroya gönderim) kendi notuyla başlık olur
   const info = (e: Application['events'][number]) => e.from_status === e.to_status && !!e.note
   const events = app.events.filter((e) => e.to_status !== 'taslak' && (!student || (
-    !['buroya_gonderildi', 'aktarildi'].includes(e.to_status) && !(info(e) && e.note === BUREAU_NOTE))))
+    info(e) ? e.note !== BUREAU_NOTE : !['buroya_gonderildi', 'aktarildi'].includes(e.to_status))))
   if (newestFirst) events.reverse()
   return (
     <ul className="history">

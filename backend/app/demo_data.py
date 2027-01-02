@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .models import (Application, ChatQuestion, Dispatch, DocKind, Document, InternshipKind, Notification, QuestionStatus,
-                     Role, Status as S, StatusEvent, User)
+                     RequestKind, RequestStatus, Role, Status as S, StatusEvent, StudentRequest, User)
 from .seed import DEMO_ACCOUNTS
 from .services import calendar as cal
 from .services import workflow
@@ -61,7 +61,7 @@ def last_summer(today: date) -> date:
 
 
 def recent_internship(today: date, periods: list[cal.Period]) -> tuple[InternshipKind, date, list[int] | None]:
-    """Yeni bitmiş staj: defterin 2 aylık teslim süresi dolmamış olsun. Yaz stajı eskidiyse dönem içi staj."""
+    """Yeni bitmiş staj: defterin teslim süresi (izleyen yarıyılın ilk 30 günü) dolmamış olsun. Yaz stajı eskidiyse dönem içi staj."""
     start = last_summer(today)
     if 3 <= (today - cal.compute_end_date(start, 20, periods)).days <= 40:
         return InternshipKind.YAZ, start, None
@@ -187,6 +187,13 @@ def seed_demo_data(db: Session, today: date | None = None) -> bool:
     for a in apps:  # stajların tarihleri farklı olduğu için her biri ayrı gönderimdir
         if S.BUROYA_GONDERILDI in STEPS[a.status]:
             _dispatch(db, [a], hoca)
+    # Hocanın önünde bir değişiklik talebi de görünsün
+    a = next(a for a in apps if a.status == S.ONAYLANDI)
+    when = _at(today - timedelta(days=1))
+    db.add(StudentRequest(application=a, kind=RequestKind.DEGISIKLIK, status=RequestStatus.BEKLIYOR, created_at=when,
+                          reason="İşyeri stajın bir hafta sonra başlamasını istiyor. Yalnızca tarihler değişecek."))
+    db.add(StatusEvent(application=a, from_status=a.status, to_status=a.status, actor_id=a.student_id,
+                       note="Değişiklik talebi gönderildi", created_at=when))
     db.add(ChatQuestion(student_id=apps[1].student_id, status=QuestionStatus.HOCAYA_ILETILDI, ai=False, answer="",
                         question="Stajımı iki farklı şirkette 10'ar gün olarak yapabilir miyim?"))
     db.commit()

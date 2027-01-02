@@ -100,7 +100,7 @@ button.link { height: auto; padding: 0; border: 0; background: none; color: var(
 
 /* Durum rozetleri */
 .badge { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: #eef1f5; color: #3c4657; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
-.badge-taslak { background: #eef1f5; color: var(--muted); }
+.badge-taslak, .badge-iptal_edildi { background: #eef1f5; color: var(--muted); }
 .badge-hoca_incelemesinde, .badge-defter_incelemede, .badge-buroya_gonderildi { background: var(--accent-soft); color: var(--accent); }
 .badge-duzeltme_istendi, .badge-defter_duzeltme_istendi { background: var(--warn-soft); color: var(--warn); }
 .badge-onaylandi, .badge-imzali_belge_yuklendi, .badge-staj_onaylandi, .badge-aktarildi { background: var(--ok-soft); color: var(--ok); }

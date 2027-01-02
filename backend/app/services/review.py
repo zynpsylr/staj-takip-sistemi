@@ -22,7 +22,8 @@ def load_periods(db: Session) -> list[cal.Period]:
     return [cal.Period(r.kind, r.start, r.end, r.label) for r in rows]
 
 
-def save_upload(db: Session, app: Application, kind: DocKind, file: UploadFile, user: User) -> Document:
+def save_upload(db: Session, app: Application, kind: DocKind, file: UploadFile, user: User,
+                *, replace: bool = True) -> Document:
     s = get_settings()
     ext = ALLOWED_TYPES.get(file.content_type or "")
     if ext is None:
@@ -35,7 +36,7 @@ def save_upload(db: Session, app: Application, kind: DocKind, file: UploadFile, 
     path = folder / f"{kind.value}-{uuid.uuid4().hex}{ext}"
     path.write_bytes(data)
     for old in app.documents:
-        if old.kind == kind and old.active:
+        if replace and old.kind == kind and old.active:
             old.active = False
     doc = Document(application=app, kind=kind, original_name=file.filename or path.name,
                    stored_path=str(path), content_type=file.content_type, uploaded_by=user.id)
@@ -51,7 +52,7 @@ def previous_days(db: Session, app: Application) -> float:
     """Aynı öğrencinin diğer (reddedilmemiş) stajlarının toplam günü."""
     others = db.scalars(select(Application).where(Application.student_id == app.student_id,
                                                   Application.id != app.id)).all()
-    return sum(o.work_days for o in others if o.status not in (Status.DUZELTME_ISTENDI, Status.TASLAK))
+    return sum(o.work_days for o in others if o.status not in (Status.DUZELTME_ISTENDI, Status.TASLAK, Status.IPTAL))
 
 
 def run_checks(db: Session, app: Application, applied_on: date | None = None) -> None:

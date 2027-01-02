@@ -40,6 +40,7 @@ LABELS = {
     S.DEFTER_DUZELTME_ISTENDI: "Defter düzeltme istendi",
     S.STAJ_ONAYLANDI: "Staj onaylandı",
     S.AKTARILDI: "Danışmanlara aktarıldı",
+    S.IPTAL: "İptal edildi",
 }
 
 MESSAGES = {
@@ -48,7 +49,7 @@ MESSAGES = {
     S.ONAYLANDI: (
         "Staj başvurunuz onaylandı. Komisyonun imzaladığı belge bu e-postanın ekinde ve başvuru sayfanızdadır. "
         "Staj başlangıcından 3 gün önce e-Devlet'ten 4A işe giriş bildirgenizi kontrol ediniz; "
-        "SGK girişi yoksa staja başlamayınız."
+        "SGK girişi yoksa staja başlamayınız. Islak imzalı kabul formunun aslını bölüm sekreterliğine teslim ediniz."
     ),
     S.BUROYA_GONDERILDI: "Bilgileriniz sigorta girişi için staj bürosuna gönderilmiştir.",
     S.IMZALI_BELGE_YUKLENDI: (
@@ -66,9 +67,11 @@ def bureau_state(app: Application) -> str | None:
 
     Hoca onaylamış ama büroya hiç gönderilmemiş başvuru, sonraki aşamalara geçmiş olsa da bekler.
     """
-    if app.status in (S.TASLAK, S.HOCA_INCELEMESINDE, S.DUZELTME_ISTENDI):
+    if app.status in (S.TASLAK, S.HOCA_INCELEMESINDE, S.DUZELTME_ISTENDI, S.IPTAL):
         return None
-    steps = {e.to_status for e in app.events}
+    # Değişiklik için geri dönen başvuru yeniden onaylanınca büroya da yeniden gönderilir
+    last = max((i for i, e in enumerate(app.events) if e.to_status == S.DUZELTME_ISTENDI), default=-1)
+    steps = {e.to_status for e in app.events[last + 1:]}
     if app.dispatch_id is not None or S.BUROYA_GONDERILDI in steps:
         return "gonderildi"
     return "bekliyor" if S.ONAYLANDI in steps else None
@@ -94,8 +97,8 @@ def transition(db: Session, app: Application, target: Status, actor: User, note:
 
 
 def record(db: Session, app: Application, target: Status, actor: User, note: str | None = None, *, email: bool = True,
-           attachments: list[Attachment] | None = None) -> None:
-    """Geçişi doğrulamadan kaydeder (ilk başvuru oluşturma için)."""
+           attachments: list[Attachment] | None = None, message: str | None = None) -> None:
+    """Geçişi doğrulamadan kaydeder (ilk başvuru ve kabul edilen talepler için). message: hazır metnin yerine."""
     db.add(StatusEvent(application=app, from_status=app.status if app.id else None,
                        to_status=target, actor_id=actor.id, note=note))
     app.status = target
@@ -104,8 +107,9 @@ def record(db: Session, app: Application, target: Status, actor: User, note: str
     # Danışmanlara aktarım hocanın işi: öğrenci için süreç staj onayıyla tamamlanır, bildirim gitmez
     if target in (S.TASLAK, S.AKTARILDI):
         return
-    message = MESSAGES.get(target, f"Başvurunuzun durumu: {LABELS[target]}")
-    if note and target in (S.ONAYLANDI, S.DUZELTME_ISTENDI, S.DEFTER_DUZELTME_ISTENDI, S.STAJ_ONAYLANDI):
+    custom = message is not None
+    message = message or MESSAGES.get(target, f"Başvurunuzun durumu: {LABELS[target]}")
+    if not custom and note and target in (S.ONAYLANDI, S.DUZELTME_ISTENDI, S.DEFTER_DUZELTME_ISTENDI, S.STAJ_ONAYLANDI):
         message += f"\nKomisyon notu: {note}"
     in_app = message.replace("bu e-postanın ekinde ve başvuru sayfanızdadır", "başvuru sayfanızdadır")
     db.add(Notification(user_id=app.student_id, application_id=app.id, message=in_app))
